@@ -20,6 +20,15 @@ it('eski mülakat adresi yeni adrese kalıcı yönlenir', async () => {
   });
 });
 
+it('eski SSS adresleri sayfa akışı başlamadan Havuz karşılıklarına kalıcı yönlenir', async () => {
+  expect(await nextConfig.redirects?.()).toEqual(
+    expect.arrayContaining([
+      { source: '/sss', destination: '/havuz', permanent: true },
+      { source: '/sss/:id', destination: '/havuz/:id', permanent: true },
+    ]),
+  );
+});
+
 // Next.js 16 sunucu eylemi gövde sınırı varsayılan 1 MB'dır; 5 MB PDF yüklemek için artırılır.
 describe('next.config: sunucu eylemi gövde sınırı', () => {
   it('belge sınırını (5 MB) ve çok parçalı form zarfını karşılar, makul bir üst sınırı aşmaz', () => {

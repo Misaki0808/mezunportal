@@ -11,6 +11,7 @@ import type { listHavuzModeration } from '@/server/services/havuz-moderation';
 type Reports = Awaited<ReturnType<typeof listHavuzModeration>>['reports'];
 export function HavuzReports({ reports }: { reports: Reports }) {
   const t = useTranslations('havuz');
+  const ui = useTranslations('ui');
   const router = useRouter();
   const action = useAction();
   const [choice, setChoice] = useState<{ id: string; decision: 'REMOVE' | 'DISMISS' }>();
@@ -38,12 +39,17 @@ export function HavuzReports({ reports }: { reports: Reports }) {
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="secondary"
+                aria-label={ui('namedAction', { action: t('resolve'), target: report.reason })}
                 onClick={() => setChoice({ id: report.id, decision: 'DISMISS' })}
               >
                 {t('resolve')}
               </Button>
               <Button
                 variant="secondary"
+                aria-label={ui('namedAction', {
+                  action: t('removeReported'),
+                  target: report.reason,
+                })}
                 onClick={() => setChoice({ id: report.id, decision: 'REMOVE' })}
               >
                 {t('removeReported')}

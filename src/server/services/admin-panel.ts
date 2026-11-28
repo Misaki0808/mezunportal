@@ -103,9 +103,14 @@ export async function getAdminOverview(
       const pendingExperiences = await tx.experience.count({
         where: { status: 'PENDING', departmentIdAtWrite: { in: departmentIds } },
       });
-      const pendingFaqRequests = await tx.faqRequest.count({
-        where: { status: 'OPEN', departmentIdAtWrite: { in: departmentIds } },
-      });
+      // Alanın adı eski API sözleşmesinden gelir; yönetim kartı artık Havuz kuyruğunu gösterir.
+      const havuzScope = {
+        status: { in: ['REVIEW', 'WAITING'] },
+        departmentIdAtWrite: { in: departmentIds },
+      } satisfies Prisma.HavuzQuestionWhereInput;
+      const pendingFaqRequests =
+        (await tx.havuzQuestion.count({ where: havuzScope })) +
+        (await tx.havuzAnswer.count({ where: havuzScope }));
       const pendingJobPostings = await tx.jobPosting.count({
         where: { status: 'PENDING', departmentIdAtWrite: { in: departmentIds } },
       });
@@ -145,6 +150,15 @@ export async function getAdminOverview(
       const openJobReports = await tx.jobPostingReport.count({
         where: jobPostingReportScopeWhere(departmentIds, 'OPEN'),
       });
+      const openHavuzReports = await tx.havuzReport.count({
+        where: {
+          status: 'OPEN',
+          OR: [
+            { question: { departmentIdAtWrite: { in: departmentIds } } },
+            { answer: { departmentIdAtWrite: { in: departmentIds } } },
+          ],
+        },
+      });
       const suspendedUsers = await tx.user.count({
         where: { deletedAt: null, ...suspendedWhere(now), ...userScope },
       });
@@ -177,7 +191,7 @@ export async function getAdminOverview(
           pendingReferrals,
           pendingCampusEvents,
           pendingAlumniStories: Number(pendingAlumniStoriesRows[0]!.count),
-          openReports: openExperienceReports + openJobReports,
+          openReports: openExperienceReports + openJobReports + openHavuzReports,
           suspendedUsers,
           openUnmatchedValues: unmatched,
         },

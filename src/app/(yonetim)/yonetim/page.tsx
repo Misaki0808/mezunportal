@@ -57,6 +57,7 @@ export default async function AdminOverviewPage() {
   const queueCounts: Partial<Record<(typeof links)[number]['key'], number | null>> = {
     documents: counts.pendingGraduationDocuments,
     experiences: counts.pendingExperiences,
+    faq: counts.pendingFaqRequests,
     jobPostings: counts.pendingJobPostings,
     referrals: counts.pendingReferrals,
     alumniStory: counts.pendingAlumniStories,

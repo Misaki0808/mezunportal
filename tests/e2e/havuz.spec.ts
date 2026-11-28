@@ -4,7 +4,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../src/generated/prisma/client';
 import { expect, test } from './fixture';
 import { loginAs } from './login';
-import { waitForHydratedControl, waitForHydratedForm } from './hydration';
+import { waitForHydratedForm } from './hydration';
 
 const db = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
@@ -86,8 +86,12 @@ test('Havuz gönderisi bekler, başka üyeye gizlidir; yayından sonra cevap ve 
     });
     await page.reload();
     await expect(page.getByText(answerText)).toBeVisible();
-    await waitForHydratedControl(page, 'En iyi cevap seç');
-    await page.getByRole('button', { name: 'En iyi cevap seç', exact: true }).click();
+    const selectBest = page.getByRole('button', { name: /^En iyi cevap seç:/ });
+    await expect(selectBest.locator('xpath=ancestor::div[@data-hydrated][1]')).toHaveAttribute(
+      'data-hydrated',
+      'true',
+    );
+    await selectBest.click();
     await expect(page.getByText('En iyi cevap', { exact: true })).toBeVisible();
     if (evidence)
       for (const width of [390, 1440]) {
@@ -188,6 +192,9 @@ test('SSS arşivinde eski soran ve cevaplayan HTML ve RSC yanıtına girmez', as
   const redirect = await page.request.get(`/sss/${old.id}`, { maxRedirects: 0 });
   expect(redirect.status()).toBe(308);
   expect(new URL(redirect.headers().location!, page.url()).pathname).toBe(`/havuz/${old.id}`);
+  const indexRedirect = await page.request.get('/sss', { maxRedirects: 0 });
+  expect(indexRedirect.status()).toBe(308);
+  expect(new URL(indexRedirect.headers().location!, page.url()).pathname).toBe('/havuz');
 });
 
 test('toplu çağrı sözcüklü soru yalnız bölüm yöneticisi onayından sonra görünür', async ({
@@ -226,8 +233,11 @@ test('toplu çağrı sözcüklü soru yalnız bölüm yöneticisi onayından son
           fullPage: true,
         });
       }
-    await waitForHydratedControl(admin, 'Yayımla');
-    await row.getByRole('button', { name: 'Yayımla' }).click();
+    await expect(row.locator('xpath=ancestor::section[@data-hydrated][1]')).toHaveAttribute(
+      'data-hydrated',
+      'true',
+    );
+    await row.getByRole('button', { name: /^Yayımla:/ }).click();
     await expect(row).toHaveCount(0);
     await expect
       .poll(

@@ -37,6 +37,9 @@ type Props = {
 export function HavuzControls(props: Props) {
   const hydrated = useHydrated();
   const t = useTranslations('havuz');
+  const ui = useTranslations('ui');
+  const named = (actionName: string) =>
+    ui('namedAction', { action: actionName, target: props.text });
   const router = useRouter();
   const action = useAction();
   const [editing, setEditing] = useState(false);
@@ -65,6 +68,7 @@ export function HavuzControls(props: Props) {
         {!props.isMine && props.published && (
           <Button
             variant="secondary"
+            aria-label={named(props.kind === 'QUESTION' ? t('interest') : t('like'))}
             loading={action.busy}
             onClick={() => void action.run(toggle, { onOk: refresh })}
           >
@@ -74,6 +78,7 @@ export function HavuzControls(props: Props) {
         {props.canSelect && props.published && (
           <Button
             variant="secondary"
+            aria-label={named(props.isSelected ? t('clearBest') : t('selectBest'))}
             loading={action.busy}
             onClick={() =>
               void action.run(() => selectHavuzAnswer({ id: props.id }), {
@@ -86,17 +91,29 @@ export function HavuzControls(props: Props) {
           </Button>
         )}
         {props.isMine && props.canEdit && (
-          <Button variant="secondary" onClick={() => setEditing(true)}>
+          <Button
+            variant="secondary"
+            aria-label={named(t('edit'))}
+            onClick={() => setEditing(true)}
+          >
             {t('edit')}
           </Button>
         )}
         {props.isMine && (
-          <Button variant="secondary" onClick={() => setDeleting(true)}>
+          <Button
+            variant="secondary"
+            aria-label={named(t('delete'))}
+            onClick={() => setDeleting(true)}
+          >
             {t('delete')}
           </Button>
         )}
         {!props.isMine && props.published && (
-          <Button variant="secondary" onClick={() => setReporting(true)}>
+          <Button
+            variant="secondary"
+            aria-label={named(t('report'))}
+            onClick={() => setReporting(true)}
+          >
             {t('report')}
           </Button>
         )}

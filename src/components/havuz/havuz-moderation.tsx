@@ -11,6 +11,7 @@ type Queue = Awaited<ReturnType<typeof listHavuzModeration>>;
 export function HavuzModeration({ queue }: { queue: Queue }) {
   const hydrated = useHydrated();
   const t = useTranslations('havuz');
+  const ui = useTranslations('ui');
   const action = useAction();
   const router = useRouter();
   const items = [
@@ -42,6 +43,7 @@ export function HavuzModeration({ queue }: { queue: Queue }) {
                 {item.status === 'REVIEW' && (
                   <Button
                     variant="secondary"
+                    aria-label={ui('namedAction', { action: t('publish'), target: item.text })}
                     loading={action.busy}
                     onClick={() =>
                       void action.run(
@@ -56,6 +58,7 @@ export function HavuzModeration({ queue }: { queue: Queue }) {
                 )}
                 <Button
                   variant="secondary"
+                  aria-label={ui('namedAction', { action: t('reject'), target: item.text })}
                   loading={action.busy}
                   onClick={() =>
                     void action.run(
