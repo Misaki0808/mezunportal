@@ -168,9 +168,9 @@ LLM çıktısı güvenilmeyen girdidir; yalnız profil alanlarına öneri olur, 
 | Eylem | Kime | Puan | Gecikme |
 |---|---|---|---|
 | Deneyim yayınlandı | yazar | 5 | — |
-| SSS sorusu SSS'ye alındı | soran | 2 | — |
-| SSS cevabı en iyi seçildi | mentor | 5 | — |
-| SSS'ye katılım (yayınlanan talepte seçilmeyen cevap) | mentor | 1 | — |
+| Havuz sorusu yayımlandı | soran | 2 | — |
+| Havuz cevabı en iyi seçildi | cevaplayan | 5 | — |
+| Havuz'a katılım (seçilmemiş yayınlı cevap) | cevaplayan | 1 | — |
 | CV incelemesi tamamlandı ve “faydalı” işaretlendi | mentor | 3 | — |
 | Online görüşme gerçekleşti (iki taraf onayı) | mentor | 10 | — |
 | Yüz yüze görüşme gerçekleşti (iki taraf onayı) | mentor | 15 | 7 gün |

@@ -49,7 +49,7 @@ Prisma şemasıdır; tür bazlı alanlar ve taslak/yayına hazır ayrımı `src/
 Taslak eksik olabilir; gönderimden itibaren türün zorunlu alanları ve moderasyon kararının tutarlılığı
 SQL CHECK'lerle korunur. `interviewQuestions` NULL olmayan tek boyutlu bir dizidir; JSON başvuru
 adımları kapalı nesnelerden oluşur. Aynı kişi/hedef için tek açık şikâyet kısmi benzersiz indeksle korunur.
-Şimdilik şikâyetin tek hedef türü deneyimdir ve FK ile bağlıdır; SSS kendi sözleşmesinde genişletir.
+Deneyim, ilan ve Havuz şikâyetlerinin hedef bağlantıları ve kısmi benzersizlik kuralları şemada ve migration'lardadır.
 `Company` sözlüğü P1-05 ile vardır; deneyimin `companyId` FK bağlantısını P1-08 ekler. Arama vektörü/indeksi de P1-08'dedir.
 
 

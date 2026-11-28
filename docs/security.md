@@ -84,11 +84,12 @@ ve akademisyen açabilir; öğrenci eşiği K-08. Yönetici yetkisi ayrı tablod
 |---|---|---|---|---|---|
 | Kendi profili, CV, görünürlük | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Deneyim yaz / taslak / moderasyona gönder | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Yayınlanmış deneyim, SSS ve ilan okuma | ✓ (K-07) | ✓ | ✓ | ✓ | ✓ |
+| Yayınlanmış deneyim, Havuz ve ilan okuma | ✓ (K-07) | ✓ | ✓ | ✓ | ✓ |
 | İlan yaz / gönder / çek (mezun ve akademisyen; 4. sınıf ve üstü öğrenci yalnız dış bağlantılı) | ✓ (yalnız `URL`) | ✓ | — | — | — |
 | Mentor dizini; randevu, CV inceleme, iletişim talebi | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Müsaitlik, randevu onayı, CV incelemesi, SSS cevabı | — | ✓ | — | — | — |
-| Deneyim/SSS/ilan moderasyonu, şikâyet kuyruğu | — | — | kendi bölümü | fakülte | hepsi |
+| Müsaitlik, randevu onayı, CV incelemesi | — | ✓ | — | — | — |
+| Havuz sorusu ve cevabı | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Deneyim/Havuz/ilan moderasyonu, şikâyet kuyruğu | — | — | kendi bölümü | fakülte | hepsi |
 | Mezun belgesi onayı, rol düzeltme, askıya alma | — | — | kendi bölümü | fakülte | hepsi |
 | Rapor, Excel dışa aktarma, metrik paneli | — | — | kendi bölümü | fakülte | hepsi |
 | Puan kuralları, sözlükler, yönetici atama, şüphe kararı | — | — | — | — | ✓ |
