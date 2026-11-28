@@ -864,7 +864,7 @@ it('günde en çok 3 gönderim (kart 572): 4. gönderim reddedilir, taslak kalı
   expect(
     await service.submitExperience(db, other, { experienceId: another.id }, NOW),
   ).toMatchObject({ status: 'PENDING' });
-  // 24 saat sonra sayaç yenilenir.
+  // Ertesi İstanbul takvim gününde sayaç yenilenir.
   const tomorrow = new Date(NOW.getTime() + 25 * 3_600_000);
   expect(
     await service.submitExperience(db, author, { experienceId: rows[3]!.id }, tomorrow),
@@ -915,4 +915,81 @@ it('moderasyonla hesap silme yarışında yayın anonim kalır veya içerik sili
   if (stored)
     expect(stored).toMatchObject({ authorId: null, isAnonymous: true, status: 'PUBLISHED' });
   expect(await db.experience.count({ where: { authorId: author } })).toBe(0);
+});
+
+it('İstanbul 00:00 gönderim sayacını yeniler; UTC gece yarısı yenilemez, taslak hakkı harcamaz (kart 586)', async () => {
+  const author = await member(institution.deptA1);
+  const before = new Date('2030-06-17T20:59:59.999Z');
+  const midnight = new Date('2030-06-17T21:00:00.000Z');
+  const rows = [];
+  for (let i = 0; i < 7; i++)
+    rows.push(
+      await service.saveExperienceDraft(
+        db,
+        author,
+        {
+          departmentId: institution.deptA1,
+          isAnonymous: true,
+          content: { type: 'DAILY_LIFE', whatLearned: 'Kütüphanede çalışma düzenim' },
+        },
+        before,
+      ),
+    );
+  for (const row of rows.slice(0, 3))
+    await service.submitExperience(db, author, { experienceId: row.id }, before);
+  await expect(
+    service.submitExperience(db, author, { experienceId: rows[3]!.id }, before),
+  ).rejects.toMatchObject({ code: 'EXPERIENCE_DAILY_LIMIT' });
+  for (const row of rows.slice(3, 6))
+    expect(
+      await service.submitExperience(db, author, { experienceId: row.id }, midnight),
+    ).toMatchObject({ status: 'PENDING' });
+  await expect(
+    service.submitExperience(
+      db,
+      author,
+      { experienceId: rows[6]!.id },
+      new Date('2030-06-18T00:00:00Z'),
+    ),
+  ).rejects.toMatchObject({ code: 'EXPERIENCE_DAILY_LIMIT' });
+  expect((await db.experience.findUniqueOrThrow({ where: { id: rows[6]!.id } })).status).toBe(
+    'DRAFT',
+  );
+  expect(
+    await service.submitExperience(
+      db,
+      author,
+      { experienceId: rows[6]!.id },
+      new Date('2030-06-18T21:00:00Z'),
+    ),
+  ).toMatchObject({ status: 'PENDING' });
+});
+it('Günlük hayat dışında sekiz türün eksik hazır kaydı ham SQL ile reddedilir (kart 586)', async () => {
+  const author = await member(institution.deptA1);
+  for (const type of [
+    'INTERNSHIP',
+    'ERASMUS',
+    'COMPETITION',
+    'HACKATHON',
+    'CLUB',
+    'CERTIFICATE',
+    'GRADUATE_STUDY',
+    'STUDY_ABROAD',
+  ] as const) {
+    const row = await db.experience.create({
+      data: {
+        authorId: author,
+        departmentIdAtWrite: institution.deptA1,
+        type,
+        whatLearned: 'Örnek',
+        status: 'DRAFT',
+      },
+    });
+    const denied =
+      await db.$executeRaw`UPDATE "Experience" SET "status"='PENDING' WHERE "id"=${row.id}`.then(
+        () => false,
+        (error: unknown) => String(error).includes('Experience_ready_check'),
+      );
+    expect(denied, type).toBe(true);
+  }
 });

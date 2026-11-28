@@ -230,7 +230,7 @@ export async function getCompany(
           user: {
             deletedAt: null,
             ...notSuspended(now),
-            ...listedMentorUser,
+            ...listedMentorUser(now),
             memberships: {
               some: {
                 endedAt: null,

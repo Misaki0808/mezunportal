@@ -17,6 +17,7 @@ import { markHelpful } from './cv-review-request';
 import { buildDataExport } from './dataExport';
 import { reviewExperience } from './experience';
 import { submitFeedback } from './feedback';
+import { mentorRatings } from './feedback-summary';
 import {
   awardForCvReview,
   awardForExperience,
@@ -1012,3 +1013,94 @@ describe('hesap silme ve veri dökümü', () => {
     expect(mentorEntry).toMatchObject({ points: 10, counterpartId: null });
   });
 });
+
+it.each(['ONLINE', 'IN_PERSON'] as const)(
+  'birleşik geri bildirim ve öğrenci mentor: %s üç sorulu 4.5 değerlendirme, yarım katkı puanı ve üç yazar eşiği bağımsız',
+  async (mode) => {
+    const inst = await createInstitution(db);
+    async function student() {
+      const id = await createUser(db);
+      await addMembership(db, {
+        userId: id,
+        departmentId: inst.deptA1,
+        role: 'STUDENT',
+        entryYear: 2027,
+      });
+      await grantRequiredConsents(db, id);
+      return id;
+    }
+    const mentor = await student();
+    const awarded: { id: string; points: number; multiplierPercent: number }[] = [];
+    for (let i = 0; i < 4; i++) {
+      if (i === 3)
+        await addMembership(db, {
+          userId: mentor,
+          departmentId: inst.deptA1,
+          role: 'ALUMNI',
+          graduationYear: 2030,
+        });
+      const mentee = await student();
+      const startsAt = new Date(Date.UTC(2030, 5, 10 + i, 9));
+      const row = await db.appointment.create({
+        data: {
+          mentorId: mentor,
+          menteeId: mentee,
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + 3600000),
+          expiresAt: new Date(startsAt.getTime() - 86400000),
+          decidedAt: new Date(startsAt.getTime() - 86400000),
+          status: 'CONFIRMED',
+          mode,
+        },
+      });
+      const common = {
+        appointmentId: row.id,
+        happened: true,
+        answers: ['POSITIVE', 'PARTIAL', 'POSITIVE'] as ['POSITIVE', 'PARTIAL', 'POSITIVE'],
+        note: null,
+      };
+      await submitFeedback(db, mentor, { ...common, rating: 0.5 }, now);
+      expect(await db.pointEntry.count({ where: { sourceId: row.id } })).toBe(0);
+      await submitFeedback(db, mentee, { ...common, rating: 4.5 }, now);
+      expect((await db.appointment.findUniqueOrThrow({ where: { id: row.id } })).status).toBe(
+        'COMPLETED',
+      );
+      const entry = await db.pointEntry.findFirstOrThrow({
+        where: { sourceId: row.id, userId: mentor },
+      });
+      expect(entry).toMatchObject({
+        basePoints: mode === 'ONLINE' ? 10 : 15,
+        multiplierPercent: i < 3 ? 50 : 100,
+        points: i < 3 ? (mode === 'ONLINE' ? 5 : 7) : mode === 'ONLINE' ? 10 : 15,
+      });
+      expect(await awardForSession({ db, now: () => now }, row.id)).toMatchObject({
+        created: false,
+        skipped: 'DUPLICATE',
+      });
+      awarded.push({
+        id: entry.id,
+        points: entry.points,
+        multiplierPercent: entry.multiplierPercent,
+      });
+      expect(
+        await db.sessionFeedback.findUniqueOrThrow({
+          where: { appointmentId_authorId: { appointmentId: row.id, authorId: mentee } },
+        }),
+      ).toMatchObject({
+        ratingHalf: 9,
+        answerOne: 'POSITIVE',
+        answerTwo: 'PARTIAL',
+        answerThree: 'POSITIVE',
+      });
+      const rating = (await mentorRatings(db, [mentor])).get(mentor);
+      if (i < 2) expect(rating).toBeUndefined();
+      else expect(rating).toEqual({ average: 4.5, count: i + 1 });
+    }
+    const saved = await db.pointEntry.findMany({
+      where: { id: { in: awarded.map((row) => row.id) } },
+      select: { id: true, points: true, multiplierPercent: true },
+      orderBy: { id: 'asc' },
+    });
+    expect(saved).toEqual([...awarded].sort((a, b) => a.id.localeCompare(b.id)));
+  },
+);

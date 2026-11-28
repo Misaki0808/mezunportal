@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { Prisma } from '@/generated/prisma/client';
 import { codedRateLimited, type ErrorCode } from '@/lib/errors';
+import { istanbulDayStart } from '../rules/istanbul-day';
 
 /**
  * Sabit pencereli hız sınırı, Better Auth'un `RateLimit` tablosunda (süreçler arası ve yeniden başlatmada
@@ -12,6 +13,8 @@ export type RateLimitRule = {
   readonly name: string;
   readonly limit: number;
   readonly windowMs: number;
+  /** Yalnız bu kural İstanbul 00:00'da yenilenir; diğer sabit pencereler değişmez. */
+  readonly istanbulCalendarDay?: boolean;
 };
 
 export const RATE_LIMITS = {
@@ -37,7 +40,12 @@ export const RATE_LIMITS = {
   /** Hesap adı değişikliği (kart 353): her değişiklik işlem kaydı yazar; kullanıcı başına saatte 10. */
   accountName: { name: 'account-name', limit: 10, windowMs: 60 * 60 * 1000 },
   /** Deneyim gönderimi (kart 572): kişi başına günde 3 (onaya gönderme anı). */
-  experienceSubmit: { name: 'experience-submit', limit: 3, windowMs: 24 * 60 * 60 * 1000 },
+  experienceSubmit: {
+    name: 'experience-submit',
+    limit: 3,
+    windowMs: 24 * 60 * 60 * 1000,
+    istanbulCalendarDay: true,
+  },
   /** İlan şikâyeti (P2-04): kullanıcı başına günde 10. */
   jobPostingReport: { name: 'job-posting-report', limit: 10, windowMs: 24 * 60 * 60 * 1000 },
 } as const satisfies Record<string, RateLimitRule>;
@@ -71,7 +79,9 @@ export async function consumeRateLimitBy(
     throw new RangeError('invalid cost');
   const key = `app:${rule.name}:${subjectId}`;
   const nowMs = BigInt(now.getTime());
-  const windowStart = nowMs - BigInt(rule.windowMs);
+  const windowStart = rule.istanbulCalendarDay
+    ? BigInt(istanbulDayStart(now).getTime())
+    : nowMs - BigInt(rule.windowMs);
   const rows = await db.$queryRaw<{ count: number }[]>`
     INSERT INTO "RateLimit" ("id", "key", "count", "lastRequest")
     VALUES (gen_random_uuid()::text, ${key}, ${cost}, ${nowMs})
@@ -91,7 +101,9 @@ export async function peekRateLimit(
   now: Date = new Date(),
 ): Promise<{ used: number; remaining: number }> {
   const key = `app:${rule.name}:${subjectId}`;
-  const windowStart = BigInt(now.getTime()) - BigInt(rule.windowMs);
+  const windowStart = rule.istanbulCalendarDay
+    ? BigInt(istanbulDayStart(now).getTime())
+    : BigInt(now.getTime()) - BigInt(rule.windowMs);
   const rows = await db.$queryRaw<{ count: number; lastRequest: bigint }[]>`
     SELECT "count", "lastRequest" FROM "RateLimit" WHERE "key" = ${key}`;
   const row = rows[0];

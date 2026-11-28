@@ -1112,3 +1112,34 @@ it('mentor puanı iki değerlendirmede kart ve profilde gizli; üçte yalnız or
     expect(JSON.stringify(value)).not.toContain('answerOne');
   }
 });
+
+it('öğrenci mentorun güncel sınıfı her aramada denetlenir; Eylül sınırı ve düzeltme hesaba katılır (kart 586)', async () => {
+  const viewer = await member();
+  for (const [entryYear, classOffset, listed] of [
+    [null, 0, false],
+    [2030, 3, false],
+    [2029, -1, false],
+    [2029, 0, false],
+    [2028, 0, false],
+    [2027, 0, true],
+    [2026, 0, true],
+    [2020, -3, true],
+  ] as const) {
+    const userId = await mentor({ role: 'STUDENT' });
+    await db.membership.updateMany({ where: { userId }, data: { entryYear, classOffset } });
+    expect(ids(await search(viewer)).includes(userId), String([entryYear, classOffset])).toBe(
+      listed,
+    );
+  }
+  const crossing = await mentor({ role: 'STUDENT' });
+  await db.membership.updateMany({
+    where: { userId: crossing },
+    data: { entryYear: 2028, classOffset: 0 },
+  });
+  expect(
+    ids(await search(viewer, {}, { now: () => new Date('2030-08-31T20:59:59.999Z') })),
+  ).not.toContain(crossing);
+  expect(
+    ids(await search(viewer, {}, { now: () => new Date('2030-08-31T21:00:00.000Z') })),
+  ).toContain(crossing);
+});

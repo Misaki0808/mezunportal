@@ -113,7 +113,7 @@ export function visibleMentorWhere(
       },
       // Şirket/unvan metni searchMentors içinde yalnız güncel pozisyonda aranır.
       AND: [
-        listedMentorUser,
+        listedMentorUser(now),
         ...positionClauses.map((clause) => ({ positions: { some: clause } })),
       ],
       // Yalnız ADLI deneyim: anonim deneyim mentoru hiçbir süzgeçte ele vermez.

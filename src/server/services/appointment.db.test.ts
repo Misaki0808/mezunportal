@@ -6,6 +6,7 @@ import { isCodedError } from '@/lib/errors';
 import { createTestPrisma } from '@/test/db';
 import {
   addMembership,
+  addGrant,
   createInstitution,
   createUser,
   grantRequiredConsents,
@@ -30,6 +31,9 @@ import {
   type AppointmentDeps,
 } from './appointment';
 import { createRecordingNotifier } from './appointment-notifier';
+import { correctMembership } from './admin-users';
+import { loadActor } from '../permissions/actor';
+import { searchMentors } from './mentor-directory';
 import { approvedCountsThisMonth } from './mentor-load';
 import { settleEvents } from './event';
 
@@ -1400,3 +1404,75 @@ it('inceleyici: dolan geçerli slot 20 yarışta ve kazanan commitinden sonra he
     );
   }
 }, 60_000);
+
+it('yönetici yıl düzeltince mentor dizin/slot/talepten düşer; iki ileri randevu ve ayarları korunur (kart 586)', async () => {
+  const h = harness();
+  const mentor = await person('STUDENT', inst.deptA1, undefined, 2027);
+  await saveMentorSettings(h.deps, mentor, {
+    monthlyCapacity: 6,
+    sessionMinutes: 30,
+    meetingModes: ['ONLINE'],
+    inPersonNote: null,
+    isActive: true,
+  });
+  await saveAvailability(h.deps, mentor, {
+    rules: [{ weekday: 3, startMinute: 600, endMinute: 720, mode: null }],
+  });
+  const first = await person(),
+    second = await person(),
+    viewer = await person();
+  const confirmed = await ask(h, first, mentor, WED_10);
+  await respondAppointment(h.deps, mentor, { appointmentId: confirmed.id, decision: 'CONFIRM' });
+  const requested = await ask(h, second, mentor, WED_1030);
+  const admin = await person('ACADEMIC');
+  await addGrant(db, { userId: admin, scope: 'DEPARTMENT', departmentId: inst.deptA1 });
+  await grantRequiredConsents(db, admin);
+  const membership = await db.membership.findFirstOrThrow({
+    where: { userId: mentor, role: 'STUDENT', endedAt: null },
+  });
+  const correct = async (entryYear: number) =>
+    correctMembership(h.deps, admin, {
+      membershipId: membership.id,
+      changes: { entryYear },
+      reason: 'Giriş yılı doğrulanan belgeye göre düzeltildi.',
+    });
+  await correct(2029); // 3. sınıf → 1. sınıf
+  const settings = await getMyMentorSettings(h.deps, mentor);
+  expect(settings).toMatchObject({
+    eligible: false,
+    openAppointments: 2,
+    settings: { isActive: true },
+  });
+  expect(settings.rules).toHaveLength(1);
+  const actor = await loadActor(db, viewer, NOW);
+  if (!actor) throw new Error('Fixture aktörü yok');
+  const list = await searchMentors({ db, now: () => NOW }, actor, {
+    page: 1,
+    pageSize: 50,
+    onlyAvailable: false,
+  });
+  expect(list.items.map((row) => row.userId)).not.toContain(mentor);
+  await expectCode(listSlots(h.deps, viewer, { mentorId: mentor }), 'RESOURCE_NOT_FOUND');
+  await expectCode(ask(h, viewer, mentor, WED_11), 'RESOURCE_NOT_FOUND');
+  expect((await dbRow(confirmed.id)).status).toBe('CONFIRMED');
+  expect((await dbRow(requested.id)).status).toBe('REQUESTED');
+  await correct(2027);
+  expect((await listSlots(h.deps, viewer, { mentorId: mentor })).slots.length).toBeGreaterThan(0);
+  expect((await ask(h, viewer, mentor, WED_11)).status).toBe('REQUESTED');
+});
+it('bırak/dön doğrulanmamış ve askıda üyeye yetki vermez (kart 586)', async () => {
+  const h = harness();
+  const pending = await createUser(db);
+  await addMembership(db, {
+    userId: pending,
+    departmentId: inst.deptA1,
+    role: 'STUDENT',
+    entryYear: 2027,
+    status: 'PENDING',
+  });
+  await expectCode(setMentorActive(h.deps, pending, { isActive: false }), 'AUTH_NOT_VERIFIED');
+  const banned = await person('STUDENT', inst.deptA1, undefined, 2027);
+  await db.user.update({ where: { id: banned }, data: { banned: true } });
+  await expectCode(setMentorActive(h.deps, banned, { isActive: true }), 'AUTH_ACCOUNT_SUSPENDED');
+  expect(await db.mentorProfile.count({ where: { userId: { in: [pending, banned] } } })).toBe(0);
+});

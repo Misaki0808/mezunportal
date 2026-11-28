@@ -359,3 +359,31 @@ describe('referans şüphe örüntüleri', () => {
     ).toEqual([]);
   });
 });
+
+it('öğrenci mentorun yarım puanı kayıt adedi değil gerçek toplamla taranır', () => {
+  const now = new Date('2030-06-17T06:00:00Z');
+  const entries = [5, 2, 1].map((points, index) => ({
+    id: String(index),
+    points,
+    eventAt: now,
+    counterpartId: 'same',
+  }));
+  expect(detectBurst(entries)).toBeNull();
+  expect(detectSingleCounterpart(entries, now)).toBeNull();
+  expect(
+    detectSingleCounterpart(
+      entries.map((row) => ({ ...row, points: 5 })),
+      now,
+    ),
+  ).toMatchObject({ points: 15, sharePercent: 100 });
+  const synced = entries.map((row) => ({
+    entryId: row.id,
+    counterpartId: 'same',
+    eventAt: now,
+    mentorFeedbackAt: now,
+    menteeFeedbackAt: now,
+  }));
+  expect(
+    detectSyncFeedback(synced, now, (id) => entries.find((row) => row.id === id)!.points),
+  ).toMatchObject({ points: 8, syncedCount: 3 });
+});

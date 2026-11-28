@@ -36,7 +36,7 @@ export const REPORT_STATUSES = ['OPEN', 'RESOLVED', 'DISMISSED'] as const;
 export const EXPERIENCE_READ_SCOPE = 'VERIFIED_UNIVERSITY_MEMBERS' as const;
 /**
  * Kişi başına günde en çok 3 deneyim GÖNDERİMİ (onaya gönderme anı; taslak kaydetmek saymaz). Deneyimler zaten yönetici onayından
- * geçtiği için yalnız gönderim hızı sınırlanır (kart 572). Sayaç `RateLimit` altyapısındadır (24 saatlik sabit pencere).
+ * geçtiği için yalnız gönderim hızı sınırlanır (kart 572/586). Sayaç `RateLimit` altyapısındadır; İstanbul takvim günüyle yenilenir.
  */
 export const EXPERIENCE_SUBMIT_RATE_LIMIT = { maxRequests: 3, windowSeconds: 86_400 } as const;
 /** Kullanıcı başına 24 saatte 10 şikâyet; süreçler arası sayaç P1-07 servisinde RateLimit'e bağlanır. */

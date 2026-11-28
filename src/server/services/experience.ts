@@ -213,7 +213,7 @@ export async function submitExperience(
     await consumeRateLimit(
       tx,
       {
-        name: RATE_LIMITS.experienceSubmit.name,
+        ...RATE_LIMITS.experienceSubmit,
         limit: EXPERIENCE_SUBMIT_RATE_LIMIT.maxRequests,
         windowMs: EXPERIENCE_SUBMIT_RATE_LIMIT.windowSeconds * 1000,
       },

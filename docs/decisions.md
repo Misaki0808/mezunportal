@@ -1342,8 +1342,9 @@ mentor olamaz (`MENTOR_NOT_ELIGIBLE`). Arayüz adı “Öğrenci mentor” oldu;
 - **Listede görünme:** öğrenci mentor en az bir müsaitlik kuralı eklemeden dizinde, şirket mentor sayımında ve açılış sayacında görünmez
   (otomatik açılan boş profiller listeyi doldurmasın); tek ortak koşul `services/mentor-listing.ts`'tedir. Mezun/akademisyen kuralı değişmedi.
 - **Kime mentorluk:** öğrenci mentor kendisi hariç her öğrenciye (1-4. sınıf) randevu verebilir, başka mentordan randevu alabilir; kısıt yoktur,
-  bekçi testi eklendi. Bilinen sınır: sınıfını sonradan 3'ün altına düzelten öğrencinin açık profili kendiliğinden kapanmaz (uygunluk
-  yalnız mentor ayarı kaydedilirken denetlenir; mevcut davranışla aynı).
+  bekçi testi eklendi. Kart 586: güncel sınıf uygunluğu ortak `mentor-listing` koşulunda her istekte denetlenir; sınıfı sonradan
+  3'ün altına düzeltilen öğrenci dizinden çıkar, slot/talep RESOURCE_NOT_FOUND alır. Profil tercihi ve ileri randevular korunur;
+  sınıfı yeniden uygun olunca aktif profil ve müsaitlikle tekrar görünür. Saat çağırandan gelir (`rules/classYear`).
 - **Yarım puan:** öğrenci mentorun görüşme puanı (`SESSION_ONLINE`, `SESSION_IN_PERSON`) mezun/akademisyenin yarısıdır; diğer eylemler aynı.
   `PointEntry` kısıtı (puan = taban × çarpan / 100, çarpan 0–100 tam sayı) yüzünden yarım çarpana yazılır: görüşme çarpanı bir kez daha
   yarıya inip **aşağı yuvarlanır** (100→50, 50→25, 25→12), puan tek aşağı yuvarlamayla çıkar (online 5/2/1, yüz yüze 7/3/1). Aşağı
@@ -1355,7 +1356,8 @@ mentor olamaz (`MENTOR_NOT_ELIGIBLE`). Arayüz adı “Öğrenci mentor” oldu;
 değildir, yalnız ne öğrenildiği zorunludur; form türe göre sadeleşir, filtrede ve kartta görünür. `/deneyimler` ve `/deneyim/yeni` her
 deneyimin değerli olduğunu söyleyen kısa bir teşvik metni gösterir (1. sınıf da yazabilir). Deneyimi zaten her doğrulanmış üye yazabiliyordu.
 - **Günlük sınır:** kişi başı en çok 3 deneyim gönderimi; sayım onaya gönderme anındadır ve mevcut `RateLimit` altyapısını kullanır
-  (`experience-submit`, sabit 24 saatlik pencere: ilk gönderimle başlar, takvim günü değildir). Aşınca kararlı kod
+  (`experience-submit`, İstanbul takvim günü: 00:00 İstanbul'da sıfırlanır; kart 586 PM kararı). Ortak başlangıç yardımcısı
+  `rules/istanbul-day.ts` `istanbulDayStart`'tır; diğer hız sınırlarının sabit pencereleri değişmez. Aşınca kararlı kod
   `EXPERIENCE_DAILY_LIMIT` döner ve işlem geri alınır. Neden yalnız gönderim sınırı: deneyim zaten yönetici onayından geçtiği için ayrıca
   bekleme süresi konmadı (kullanıcının onayladığı PM önerisi).
 - **Puan:** “Günlük hayat” deneyimi de diğer deneyimler gibi yayınlanınca 5 puan (`EXPERIENCE_PUBLISHED`) verir (PM kararı); günde 3 sınırı ve yönetici
