@@ -1310,3 +1310,9 @@ taşınır, açık eski talepler eski tablolarda kalır. 15 dakikalık bekleme, 
 5 soru/20 cevap ve Türkçe katlanmış toplu çağrı sözcüklerinde bölüm yöneticisi onayı kötüye kullanımı
 yavaşlatır. Merak ve beğeni kişiye birer kez, kendi içeriği hariçtir; beğeni puan getirmez. Soranın
 en iyi cevabı değiştirmesi veya kaldırması puanı aynı işlemde düzeltir.
+
+## 2026-11-28 · Görüşme sonrası değerlendirme
+
+Yalnız iki tarafın da gerçekleşti dediği (COMPLETED) görüşmeler mentor ortalaması ve öğrenci özetinde sayılır. Mentor ortalaması geçerli bütün puanlardan hesaplanır; ardışık iki görünümün farkı son puanı yaklaşık ele verebilir, eşikle çözülemeyen bu risk kabul edildi.
+
+İki taraf birbirinden bağımsız üç sabit soruyu ve 0,5–5 arası yarım adımlı puanı yanıtlar; gerçekleşmeyen görüşmede bu alanlar boş kalır. Eski kayıtlar korunur. Puan küçük tam sayı olarak yarım birimlerde saklanır. Mentor için yalnız öğrenci puanlarının ortalaması ve adedi en az üç farklı öğrencinin puanı varsa gösterilir; tekil yanıt ve not karşı tarafa verilmez. Talep alan mentora öğrencinin özeti en az iki farklı başka mentorun yanıtıyla açılır; kendi yanıtını toplamdan çıkarma yoluyla diğer mentoru çözmesini önlemek için mevcut mentorun yanıtı özetten çıkarılır. Ham yanıtlar yalnız öğrencinin güncel bölüm kapsamındaki yöneticidedir. Hesap silinince diğer tarafın silinen kişiyi tarif edebilen cevapları, puanı ve notu temizlenir; gerçekleşme kanıtı korunur.
