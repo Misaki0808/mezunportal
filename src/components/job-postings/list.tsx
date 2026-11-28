@@ -143,13 +143,7 @@ export function PostingCard({ posting }: { posting: JobPostingCard }) {
  * İki bölüm (kişisel / dışarıdan ilanlar) sekmeleri. Sekmeler adres değiştirir (`?tur=`), bu yüzden bağlantıdır ve paylaşılabilir;
  * arama ve süzgeçler korunur, sayfa sıfırlanır. Sayılar aynı arama ve süzgeçlere göredir. Telefonda iki eşit sekme (≥ 44 px).
  */
-function SectionTabs({
-  filters,
-  page,
-}: {
-  filters: SearchJobPostingsInput;
-  page: JobPostingPage;
-}) {
+function SectionTabs({ filters, page }: { filters: SearchJobPostingsInput; page: JobPostingPage }) {
   const t = useTranslations('jobs');
   const tabs = [
     { section: 'PERSONAL', label: t('sectionPersonal'), count: page.counts.personal },
@@ -172,7 +166,9 @@ function SectionTabs({
               className={`press-control flex min-h-11 flex-col items-center justify-center rounded-control px-2 py-1 text-center text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary sm:flex-row sm:gap-2 sm:text-base ${current ? 'bg-primary text-on-primary shadow-sm' : 'text-fg hover:bg-surface'}`}
             >
               <span>{tab.label}</span>
-              <span className={`text-xs sm:text-sm ${current ? 'text-on-primary' : 'text-fg-muted'}`}>
+              <span
+                className={`text-xs sm:text-sm ${current ? 'text-on-primary' : 'text-fg-muted'}`}
+              >
                 ({tab.count})
               </span>
             </Link>
@@ -215,7 +211,10 @@ export function PostingList({
   const otherSection = section === 'PERSONAL' ? ('EXTERNAL' as const) : ('PERSONAL' as const);
   const otherCount = section === 'PERSONAL' ? page.counts.external : page.counts.personal;
   const otherLabel = otherSection === 'PERSONAL' ? 'sectionPersonal' : 'sectionExternal';
-  const kinds = section === 'PERSONAL' ? (['INTERNSHIP', 'JOB', 'PROJECT'] as const) : (['INTERNSHIP', 'JOB'] as const);
+  const kinds =
+    section === 'PERSONAL'
+      ? (['INTERNSHIP', 'JOB', 'PROJECT'] as const)
+      : (['INTERNSHIP', 'JOB'] as const);
   const filterFields = (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <Field label={t('department')}>
@@ -560,9 +559,11 @@ export function PostingList({
             title={t(
               filtered
                 ? 'emptyTitle'
-                : section === 'PERSONAL'
-                  ? 'emptyPersonalTitle'
-                  : 'emptyExternalTitle',
+                : otherCount === 0
+                  ? 'emptyNoneTitle'
+                  : section === 'PERSONAL'
+                    ? 'emptyPersonalTitle'
+                    : 'emptyExternalTitle',
             )}
             description={
               otherCount > 0

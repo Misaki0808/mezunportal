@@ -232,7 +232,9 @@ export function PostingEditor({ context, initial, save, submit }: Props) {
       const fields = parsed.error.issues
         .map((issue) => (issue.path[0] === 'content' ? issue.path[1] : issue.path[0]))
         .filter((field): field is string => typeof field === 'string')
-        .map((field) => (field === 'companyId' ? 'organizationName' : field));
+        .map((field) =>
+          field === 'companyId' ? 'organizationName' : field === 'applyMethod' ? 'section' : field,
+        );
       const ordered = postingStepFields.flat().filter((field) => fields.includes(field));
       const invalidUrl = parsed.error.issues.some(
         (issue) => issue.message === 'JOB_POSTING_URL_INVALID',
@@ -262,13 +264,18 @@ export function PostingEditor({ context, initial, save, submit }: Props) {
         onFailure: (failure) => {
           const serverFields = Object.keys(failure.fieldErrors ?? {}).map((key) => {
             const field = key.replace(/^content\./, '').split('.')[0]!;
-            return field === 'companyId' ? 'organizationName' : field;
+            // Başvuru yolu ayrı bir alan değil, "Ne paylaşıyorsun?" seçiminden türer.
+            return field === 'companyId'
+              ? 'organizationName'
+              : field === 'applyMethod'
+                ? 'section'
+                : field;
           });
           const ordered = postingStepFields.flat().filter((field) => serverFields.includes(field));
           const mapped = {
             JOB_POSTING_DEADLINE_INVALID: 'deadlineOn',
             JOB_POSTING_TARGET_INVALID: 'targetDepartmentIds',
-            JOB_POSTING_URL_INVALID: method === 'URL' ? 'applyUrl' : 'applyMethod',
+            JOB_POSTING_URL_INVALID: method === 'URL' ? 'applyUrl' : 'section',
             JOB_POSTING_APPLY_METHOD_FORBIDDEN: 'kind',
           } as const;
           const fallback = mapped[failure.errorCode as keyof typeof mapped];
@@ -387,7 +394,9 @@ export function PostingEditor({ context, initial, save, submit }: Props) {
                     />
                     <span>
                       <span className="block font-medium">
-                        {t(value === 'PERSONAL' ? 'sectionChoicePersonal' : 'sectionChoiceExternal')}
+                        {t(
+                          value === 'PERSONAL' ? 'sectionChoicePersonal' : 'sectionChoiceExternal',
+                        )}
                       </span>
                       <span className="mt-0.5 block text-sm text-fg-muted">
                         {t(

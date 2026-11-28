@@ -46,7 +46,7 @@ export function sectionHref(filters: SearchJobPostingsInput, section: JobPosting
 
 /** Ekrandaki sıralama: ilk hataya odaklanmak ve sunucudan gelen yolu aynı adıma taşımak için. */
 export const postingStepFields = [
-  ['section', 'kind', 'title', 'organizationName', 'departmentId'],
+  ['section', 'applyMethod', 'kind', 'title', 'organizationName', 'departmentId'],
   [
     'description',
     'location',
@@ -55,7 +55,6 @@ export const postingStepFields = [
     'targetDepartmentIds',
     'tagIds',
     'targetGrades',
-    'applyMethod',
     'applyUrl',
   ],
 ] as const;
@@ -127,7 +126,9 @@ export function parseJobFilters(
           : {}),
     ...(params.get('location') ? { location: params.get('location') } : {}),
     ...(params.get('kind') ? { kind: params.get('kind') } : {}),
-    ...(sectionFromParam(params.get('tur')) ? { section: sectionFromParam(params.get('tur')) } : {}),
+    ...(sectionFromParam(params.get('tur'))
+      ? { section: sectionFromParam(params.get('tur')) }
+      : {}),
     ...(params.get('remote') === 'true' ? { remote: true } : {}),
     ...(params.get('withinDays') ? { withinDays: Number(params.get('withinDays')) } : {}),
     ...(params.get('page') ? { page: Number(params.get('page')) } : {}),

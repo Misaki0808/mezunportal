@@ -97,7 +97,7 @@ it('aralık dışı sayfada sayaç ile "henüz ilan yok" çelişmez: bu sayfa bo
   expect(screen.queryByText('Henüz ilan bulunamadı')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'İlk sayfaya dön' })).toHaveAttribute(
     'href',
-    '/ilanlar?q=staj',
+    '/ilanlar?q=staj&tur=kisisel',
   );
 });
 it('filtreyle ilan bulunamayınca sayaç ve temizleme kalır, "henüz paylaşılmadı" denmez', () => {
@@ -189,17 +189,19 @@ it('ilan paylaşamayan üyeye (1-2-3. sınıf) paylaşma sunulmaz, nedeni ve yol
       'İlanları 4. sınıflar ve mezunlar paylaşabilir. Gördüğün bir ilanı 4. sınıftan bir arkadaşına iletebilirsin.',
     ),
   ).toBeVisible();
-  // Açıklamada "sen de paylaşabilirsin" yalnız paylaşabilene söylenir.
-  expect(screen.queryByText(/sen de paylaşabilirsin/)).not.toBeInTheDocument();
+  // Açıklamada "İlan paylaşabilirsin" yalnız paylaşabilene söylenir.
+  expect(screen.queryByText(/İlan paylaşabilirsin/)).not.toBeInTheDocument();
   expect(
-    screen.getByText('Topluluğun paylaştığı ilanlar; her ilan bölüm onayından geçer.'),
+    screen.getByText(
+      'Topluluğun paylaştığı ilanlar: kişilerin kendi açtıkları ve başka sitelerden gelenler. Her ilan bölüm onayından geçer.',
+    ),
   ).toBeInTheDocument();
   expect(screen.getByRole('option', { name: 'Örnek Kurum' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /Sonraki/ }).getAttribute('href')).toContain(
     'organizationName=',
   );
 });
-it('ilan paylaşabilen üyeye paylaşma çağrısı ve "sen de paylaşabilirsin" açıklaması gösterilir; 1-2-3. sınıf nedeni gösterilmez', () => {
+it('ilan paylaşabilen üyeye paylaşma çağrısı ve "İlan paylaşabilirsin" açıklaması gösterilir; 1-2-3. sınıf nedeni gösterilmez', () => {
   renderWithToasts(
     <PostingList
       canPost
@@ -210,7 +212,9 @@ it('ilan paylaşabilen üyeye paylaşma çağrısı ve "sen de paylaşabilirsin"
   );
   expect(screen.getAllByRole('link', { name: 'İlan paylaş' }).length).toBeGreaterThan(0);
   expect(screen.getByRole('link', { name: 'İlanlarım' })).toBeInTheDocument();
-  expect(screen.getByText(/sen de paylaşabilirsin/)).toBeInTheDocument();
+  expect(
+    screen.getByText(/İlan paylaşabilirsin; her ilan bölüm onayından geçer/),
+  ).toBeInTheDocument();
   expect(screen.queryByText(/4\. sınıflar ve mezunlar paylaşabilir/)).not.toBeInTheDocument();
 });
 it('ilan hızlı yongası önceki arama ve kurumu korur, sayfayı sıfırlar', () => {
@@ -228,7 +232,7 @@ it('ilan hızlı yongası önceki arama ve kurumu korur, sayfayı sıfırlar', (
   expect(remote).toHaveAttribute('aria-pressed', 'false');
   fireEvent.click(remote);
   expect(listNavigation.push).toHaveBeenCalledWith(
-    '/ilanlar?q=staj&organizationName=%C3%96rnek+Kurum&remote=true',
+    '/ilanlar?q=staj&organizationName=%C3%96rnek+Kurum&remote=true&tur=kisisel',
   );
 });
 it('seçili ilan yongası temaya duyarlı yazı rengi kullanır (koyu temada okunur)', () => {
@@ -267,7 +271,7 @@ it('arama taslağı hızlı filtreyle URL’ye taşınır; tek karakter alan hat
   expect(search).toHaveAccessibleDescription(/En az 2 karakter/);
   fireEvent.change(search, { target: { value: 'veri' } });
   fireEvent.click(remote);
-  expect(listNavigation.push).toHaveBeenCalledWith('/ilanlar?q=veri&remote=true');
+  expect(listNavigation.push).toHaveBeenCalledWith('/ilanlar?q=veri&remote=true&tur=kisisel');
 });
 it('detayda yalnız güvenli dış bağlantı ve yazarın kimliği yoktur', () => {
   renderWithToasts(
