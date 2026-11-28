@@ -1,9 +1,10 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button, Field, Modal, Textarea } from '@/components/ui';
 import { useAction } from '@/components/ui/use-action';
+import { useHydrated } from '@/hooks/use-hydrated';
 import {
   HAVUZ_CATEGORIES,
   havuzReportSchema,
@@ -34,6 +35,7 @@ type Props = {
   isSelected?: boolean;
 };
 export function HavuzControls(props: Props) {
+  const hydrated = useHydrated();
   const t = useTranslations('havuz');
   const router = useRouter();
   const action = useAction();
@@ -46,6 +48,8 @@ export function HavuzControls(props: Props) {
     props.category ?? 'OTHER',
   );
   const [invalid, setInvalid] = useState(false);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
   const refresh = () => router.refresh();
   const toggle = () =>
     props.kind === 'QUESTION'
@@ -56,7 +60,7 @@ export function HavuzControls(props: Props) {
       ? deleteHavuzQuestion({ id: props.id })
       : deleteHavuzAnswer({ id: props.id });
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div data-hydrated={hydrated ? 'true' : undefined} className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap gap-2">
         {!props.isMine && props.published && (
           <Button
@@ -67,18 +71,18 @@ export function HavuzControls(props: Props) {
             {props.kind === 'QUESTION' ? t('interest') : t('like')}
           </Button>
         )}
-        {props.canSelect && props.published && !props.isSelected && (
+        {props.canSelect && props.published && (
           <Button
             variant="secondary"
             loading={action.busy}
             onClick={() =>
               void action.run(() => selectHavuzAnswer({ id: props.id }), {
-                success: t('selected'),
+                success: (result) => (result.selected ? t('selected') : t('selectionCleared')),
                 onOk: refresh,
               })
             }
           >
-            {t('selectBest')}
+            {props.isSelected ? t('clearBest') : t('selectBest')}
           </Button>
         )}
         {props.isMine && props.canEdit && (
@@ -141,6 +145,7 @@ export function HavuzControls(props: Props) {
             });
             if (!parsed.success) {
               setInvalid(true);
+              reasonRef.current?.focus();
               return;
             }
             setInvalid(false);
@@ -158,6 +163,7 @@ export function HavuzControls(props: Props) {
             {(control) => (
               <Textarea
                 {...control}
+                ref={reasonRef}
                 value={reason}
                 onChange={(event) => {
                   setReason(event.target.value);
@@ -166,6 +172,11 @@ export function HavuzControls(props: Props) {
               />
             )}
           </Field>
+          {action.error && (
+            <p role="alert" className="text-danger">
+              {action.error}
+            </p>
+          )}
           <Button type="submit" loading={action.busy}>
             {t('reportSubmit')}
           </Button>
@@ -182,6 +193,7 @@ export function HavuzControls(props: Props) {
                 : updateHavuzAnswerSchema.safeParse({ id: props.id, text });
             if (!parsed.success) {
               setInvalid(true);
+              textRef.current?.focus();
               return;
             }
             setInvalid(false);
@@ -227,6 +239,7 @@ export function HavuzControls(props: Props) {
             {(control) => (
               <Textarea
                 {...control}
+                ref={textRef}
                 value={text}
                 onChange={(event) => {
                   setText(event.target.value);
@@ -235,6 +248,11 @@ export function HavuzControls(props: Props) {
               />
             )}
           </Field>
+          {action.error && (
+            <p role="alert" className="text-danger">
+              {action.error}
+            </p>
+          )}
           <Button type="submit" loading={action.busy}>
             {t('save')}
           </Button>

@@ -1,5 +1,5 @@
 import 'server-only';
-import type { Prisma, PrismaClient } from '@/generated/prisma/client';
+import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import {
   createHavuzAnswerSchema,
   createHavuzQuestionSchema,
@@ -13,6 +13,7 @@ import {
   type UpdateHavuzQuestion,
 } from '@/contracts/havuz';
 import { codedNotFound } from '@/lib/errors';
+import messages from '../../../messages/tr.json';
 import { createPermissions } from '../permissions/guards';
 import type { Actor } from '../permissions/actor';
 import { HAVUZ_PUBLICATION_DELAY_MS, requiresHavuzReview } from '../rules/havuz';
@@ -57,7 +58,7 @@ async function questionInScope(tx: Tx, actor: Actor, id: string, lock = false) {
       department: { faculty: { universityId: { in: universityIds } } },
       OR: [
         { status: 'PUBLISHED' },
-        { authorId: actor.userId, status: { in: ['WAITING', 'REVIEW'] } },
+        { authorId: actor.userId, status: { in: ['WAITING', 'REVIEW', 'REJECTED'] } },
       ],
     },
   });
@@ -71,7 +72,7 @@ async function answerInScope(tx: Tx, actor: Actor, id: string, lock = false) {
   await questionInScope(tx, actor, answer.questionId);
   if (
     answer.status !== 'PUBLISHED' &&
-    !(answer.authorId === actor.userId && ['WAITING', 'REVIEW'].includes(answer.status))
+    !(answer.authorId === actor.userId && ['WAITING', 'REVIEW', 'REJECTED'].includes(answer.status))
   )
     throw codedNotFound('RESOURCE_NOT_FOUND');
   return answer;
@@ -99,6 +100,7 @@ export async function createHavuzQuestion(
         authorRole: membership.role,
         status: pendingStatus(parsed.text),
         visibleAt: nowOf(now),
+        createdAt: now,
       },
       select: { id: true, status: true, visibleAt: true },
     });
@@ -126,6 +128,7 @@ export async function createHavuzAnswer(
         authorRole: membership.role,
         status: pendingStatus(parsed.text),
         visibleAt: nowOf(now),
+        createdAt: now,
       },
       select: { id: true, status: true, visibleAt: true },
     });
@@ -202,7 +205,15 @@ export async function deleteHavuzQuestion(
       answers.map((answer) => answer.id),
       now,
     );
-    await tx.havuzQuestion.update({ where: { id }, data: { status: 'DELETED' } });
+    await tx.havuzQuestion.update({
+      where: { id },
+      data: {
+        status: 'DELETED',
+        text: messages.privacyScreens.erasedPersonalText,
+        authorId: null,
+        authorRole: null,
+      },
+    });
     return { deleted: true };
   });
 }
@@ -218,7 +229,16 @@ export async function deleteHavuzAnswer(
     if (row.authorId !== userId) throw codedNotFound('RESOURCE_NOT_FOUND');
     const { revokeHavuzSource } = await import('./havuz-points');
     await revokeHavuzSource(tx, 'FAQ_ANSWER', [id], now);
-    await tx.havuzAnswer.update({ where: { id }, data: { status: 'DELETED', isSelected: false } });
+    await tx.havuzAnswer.update({
+      where: { id },
+      data: {
+        status: 'DELETED',
+        isSelected: false,
+        text: messages.privacyScreens.erasedPersonalText,
+        authorId: null,
+        authorRole: null,
+      },
+    });
     return { deleted: true };
   });
 }
@@ -338,7 +358,10 @@ export async function searchHavuz(
       where: {
         id: { in: found.ids },
         department: { faculty: { universityId: { in: universityIds } } },
-        OR: [{ status: 'PUBLISHED' }, { authorId: userId, status: { in: ['WAITING', 'REVIEW'] } }],
+        OR: [
+          { status: 'PUBLISHED' },
+          { authorId: userId, status: { in: ['WAITING', 'REVIEW', 'REJECTED'] } },
+        ],
       },
       select: questionSelect,
     });
@@ -359,13 +382,18 @@ export async function getHavuzQuestion(
 ) {
   const { id } = havuzTargetSchema.parse(input);
   return withMember(db, userId, now, async (tx, actor) => {
+    // Kaldırma/yayın değişikliğiyle detayın gönderilmesi aynı içerik kilidi altında sıralanır.
+    await tx.$queryRaw`SELECT "id" FROM "HavuzQuestion" WHERE "id" = ${id} FOR SHARE`;
     await questionInScope(tx, actor, id);
     const universityIds = await viewerUniversityIds(tx, actor);
     const row = await tx.havuzQuestion.findFirst({
       where: {
         id,
         department: { faculty: { universityId: { in: universityIds } } },
-        OR: [{ status: 'PUBLISHED' }, { authorId: userId, status: { in: ['WAITING', 'REVIEW'] } }],
+        OR: [
+          { status: 'PUBLISHED' },
+          { authorId: userId, status: { in: ['WAITING', 'REVIEW', 'REJECTED'] } },
+        ],
       },
       select: questionSelect,
     });
@@ -377,18 +405,39 @@ export async function getHavuzQuestion(
           department: { faculty: { universityId: { in: universityIds } } },
           OR: [
             { status: 'PUBLISHED' },
-            { authorId: userId, status: { in: ['WAITING', 'REVIEW'] } },
+            { authorId: userId, status: { in: ['WAITING', 'REVIEW', 'REJECTED'] } },
           ],
         },
-        OR: [{ status: 'PUBLISHED' }, { authorId: userId, status: { in: ['WAITING', 'REVIEW'] } }],
+        OR: [
+          { status: 'PUBLISHED' },
+          { authorId: userId, status: { in: ['WAITING', 'REVIEW', 'REJECTED'] } },
+        ],
       },
       select: answerSelect,
       orderBy: [{ isSelected: 'desc' }, { likes: { _count: 'desc' } }, { createdAt: 'asc' }],
       take: 100,
     });
+    const answerIds = answers.map((answer) => answer.id);
+    if (answerIds.length)
+      await tx.$queryRaw`SELECT "id" FROM "HavuzAnswer" WHERE "id" IN (${Prisma.join(answerIds)}) ORDER BY "id" FOR SHARE`;
+    // Kilit alınırken kaldırılmış cevaplar son okumada yer almaz.
+    const current = answerIds.length
+      ? await tx.havuzAnswer.findMany({
+          where: {
+            id: { in: answerIds },
+            questionId: id,
+            OR: [
+              { status: 'PUBLISHED' },
+              { authorId: userId, status: { in: ['WAITING', 'REVIEW', 'REJECTED'] } },
+            ],
+          },
+          select: answerSelect,
+        })
+      : [];
+    const byId = new Map(current.map((answer) => [answer.id, publicAnswer(answer, userId)]));
     return {
       ...publicQuestion(row, userId),
-      answers: answers.map((answer) => publicAnswer(answer, userId)),
+      answers: answerIds.flatMap((answerId) => (byId.has(answerId) ? [byId.get(answerId)!] : [])),
     };
   });
 }
@@ -408,6 +457,17 @@ export async function selectHavuzAnswer(
       select: { questionId: true },
     });
     if (!candidate) throw codedNotFound('RESOURCE_NOT_FOUND');
+    // Aynı sorunun seçimleri önce sıralanır; etkilenen yazarların kilitleri içerik kilidinden önce alınır.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${candidate.questionId}, 575))::text AS locked`;
+    const authorRows = await tx.havuzAnswer.findMany({
+      where: { questionId: candidate.questionId, OR: [{ id }, { isSelected: true }] },
+      select: { authorId: true },
+    });
+    const authorIds = [
+      ...new Set(authorRows.flatMap((row) => (row.authorId ? [row.authorId] : []))),
+    ].sort();
+    if (authorIds.length)
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" IN (${Prisma.join(authorIds)}) ORDER BY "id" FOR SHARE`;
     const question = await questionInScope(tx, actor, candidate.questionId, true);
     if (question.status !== 'PUBLISHED' || question.authorId !== userId)
       throw codedNotFound('RESOURCE_NOT_FOUND');
@@ -419,7 +479,11 @@ export async function selectHavuzAnswer(
     const previous = await tx.havuzAnswer.findFirst({
       where: { questionId: question.id, isSelected: true, status: 'PUBLISHED' },
     });
-    if (previous?.id === answer.id) return { selected: true };
+    if (previous?.id === answer.id) {
+      await tx.havuzAnswer.update({ where: { id: previous.id }, data: { isSelected: false } });
+      await setHavuzAnswerAward(tx, previous, question.authorId, false, now);
+      return { selected: false };
+    }
     if (previous) {
       await tx.havuzAnswer.update({ where: { id: previous.id }, data: { isSelected: false } });
       await setHavuzAnswerAward(tx, previous, question.authorId, false, now);

@@ -1301,3 +1301,12 @@ en az üç farklı yazar eşiği değişmez; bu değişiklik yalnız adlandırma
 Yeni kayıtta e-posta yerel kısmındaki ayraçlar ad parçalarını belirtir; bitişik yazımda en uzun yaygın Türkçe ad öneki ve
 kalan en az üç harf ayrılır. Kalan bölüm de yaygın bir adsa yanlış bölmeyi azaltmak için ayrılmaz. Bu yalnız düzeltilebilir
 bir tahmindir; mevcut hesapların ve kimlik sağlayıcısından gelen adların üzerine yazılmaz.
+
+## 2026-11-29 · Havuz (kart 575)
+
+SSS yerine üniversite içindeki doğrulanmış kullanıcıların soru ve cevap yazdığı Havuz gelir; yeni
+gönderilerde ad, rol ve bölüm görünür. Yayımlanmış eski SSS içeriği yalnız kimliksiz arşiv olarak
+taşınır, açık eski talepler eski tablolarda kalır. 15 dakikalık bekleme, kullanıcı başına 24 saatte
+5 soru/20 cevap ve Türkçe katlanmış toplu çağrı sözcüklerinde bölüm yöneticisi onayı kötüye kullanımı
+yavaşlatır. Merak ve beğeni kişiye birer kez, kendi içeriği hariçtir; beğeni puan getirmez. Soranın
+en iyi cevabı değiştirmesi veya kaldırması puanı aynı işlemde düzeltir.

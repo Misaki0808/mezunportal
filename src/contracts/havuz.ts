@@ -51,3 +51,12 @@ export type HavuzTarget = z.input<typeof havuzTargetSchema>;
 export type HavuzReportInput = z.input<typeof havuzReportSchema>;
 export type HavuzModerateInput = z.input<typeof havuzModerateSchema>;
 export type SearchHavuzInput = z.input<typeof searchHavuzSchema>;
+
+export const resolveHavuzReportSchema = z
+  .object({
+    id: havuzIdSchema,
+    decision: z.enum(['REMOVE', 'DISMISS']),
+    reason: userTextSchema(3, 1000, 'VALIDATION_INVALID'),
+  })
+  .strict();
+export type ResolveHavuzReportInput = z.input<typeof resolveHavuzReportSchema>;

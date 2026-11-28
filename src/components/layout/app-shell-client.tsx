@@ -57,6 +57,7 @@ type NavId =
   | 'alumni'
   | 'appointments'
   | 'experiences'
+  | 'havuz'
   | 'events'
   | 'courses'
   | 'profile'
@@ -70,6 +71,7 @@ const MAIN_ITEMS: readonly { id: NavId; href: string; icon: ReactNode }[] = [
   { id: 'alumni', href: '/mezunlar', icon: <BadgeCheckIcon /> },
   { id: 'appointments', href: '/randevular', icon: <CalendarIcon /> },
   { id: 'experiences', href: '/deneyimler', icon: <FileTextIcon /> },
+  { id: 'havuz', href: '/havuz', icon: <InboxIcon /> },
   { id: 'events', href: '/etkinlikler', icon: <MapPinIcon /> },
   { id: 'courses', href: '/ders-rehberi', icon: <BookOpenIcon /> },
 ];
@@ -89,7 +91,7 @@ const TAB_ITEMS: readonly { id: TabId; href: string; icon: ReactNode }[] = [
 ];
 
 /** "Menü" alt sayfasının keşfet grubu: alt çubukta yeri olmayan ekranlar (kimlik `MAIN_ITEMS` ile aynı). */
-const MENU_EXPLORE_IDS: readonly NavId[] = ['experiences', 'alumni', 'events', 'courses'];
+const MENU_EXPLORE_IDS: readonly NavId[] = ['experiences', 'havuz', 'alumni', 'events', 'courses'];
 
 /** Erişim bayrağına bağlı öğe: bayrak kapalıyken hem yan menüde hem telefon Menü'sünde çizilmez. */
 const COURSE_GUIDE_ID: NavId = 'courses';

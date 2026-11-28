@@ -46,7 +46,7 @@ export default async function AdminOverviewPage() {
     { key: 'auditLog', href: '/yonetim/islem-kaydi', visible: capabilities.auditLog },
     { key: 'documents', href: '/yonetim/belge-kuyrugu', visible: true },
     { key: 'experiences', href: '/yonetim/deneyimler', visible: true },
-    { key: 'faq', href: '/yonetim/sss', visible: true },
+    { key: 'faq', href: '/yonetim/havuz', visible: true },
     { key: 'jobPostings', href: '/yonetim/ilanlar', visible: true },
     { key: 'referrals', href: '/yonetim/referanslar', visible: true },
     { key: 'yearAlumni', href: '/yonetim/yilin-mezunu', visible: true },
@@ -56,7 +56,6 @@ export default async function AdminOverviewPage() {
   const queueCounts: Partial<Record<(typeof links)[number]['key'], number | null>> = {
     documents: counts.pendingGraduationDocuments,
     experiences: counts.pendingExperiences,
-    faq: counts.pendingFaqRequests,
     jobPostings: counts.pendingJobPostings,
     referrals: counts.pendingReferrals,
     alumniStory: counts.pendingAlumniStories,

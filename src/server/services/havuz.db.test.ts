@@ -126,3 +126,251 @@ it('bekleme, üniversite, yazar, inceleme, sınır ve bölüm moderasyonu birlik
     ),
   ).toBe('RATE_LIMITED');
 });
+
+it('cevap, beğeni, onay seçimi ve şikâyet yalnız izinli kapsamda, puanlar yarışta tekil kalır', async () => {
+  const inst = await createInstitution(db);
+  const user = async (departmentId = inst.deptA1) => {
+    const id = await createUser(db);
+    await addMembership(db, { userId: id, departmentId, role: 'STUDENT', entryYear: 2024 });
+    await grantRequiredConsents(db, id);
+    return id;
+  };
+  const asker = await user(),
+    one = await user(),
+    two = await user(),
+    other = await user(inst.deptA2);
+  const admin = await user();
+  await addGrant(db, { userId: admin, scope: 'DEPARTMENT', departmentId: inst.deptA1 });
+  await db.pointRule.createMany({
+    data: [
+      { action: 'FAQ_QUESTION_PUBLISHED', points: 2, delayDays: 0 },
+      { action: 'FAQ_ANSWER_SELECTED', points: 5, delayDays: 0 },
+      { action: 'FAQ_ANSWER_PARTICIPATION', points: 1, delayDays: 0 },
+    ],
+    skipDuplicates: true,
+  });
+  const t0 = new Date('2036-05-01T10:00:00Z');
+  const t1 = new Date(t0.getTime() + 16 * 60000);
+  const t2 = new Date(t1.getTime() + 16 * 60000);
+  const question = await havuz.createHavuzQuestion(
+    db,
+    asker,
+    { text: 'Kampüste öğrenci kulüpleri nerede?', category: 'CAMPUS' },
+    t0,
+  );
+  await publishDueHavuz(db, t1);
+  const a = await havuz.createHavuzAnswer(
+    db,
+    one,
+    { questionId: question.id, text: 'Merkez binanın girişinde duyuru panosu var.' },
+    t1,
+  );
+  const b = await havuz.createHavuzAnswer(
+    db,
+    two,
+    { questionId: question.id, text: 'Öğrenci işleri de yol gösterebilir.' },
+    t1,
+  );
+  expect((await havuz.getHavuzQuestion(db, asker, { id: question.id }, t1)).answers).toHaveLength(
+    0,
+  );
+  expect(
+    (await havuz.getHavuzQuestion(db, one, { id: question.id }, t1)).answers.map((row) => row.id),
+  ).toEqual([a.id]);
+  await publishDueHavuz(db, t2);
+  await publishDueHavuz(db, t2);
+  expect(await db.inAppNotification.count({ where: { userId: asker, kind: 'havuzAnswer' } })).toBe(
+    2,
+  );
+  expect(await code(havuz.likeHavuzAnswer(db, one, { id: a.id }, t2))).toBe('RESOURCE_NOT_FOUND');
+  await havuz.likeHavuzAnswer(db, two, { id: a.id }, t2);
+  await havuz.likeHavuzAnswer(db, two, { id: a.id }, t2);
+  expect(await db.havuzLike.count({ where: { answerId: a.id } })).toBe(1);
+  expect(await code(havuz.selectHavuzAnswer(db, other, { id: a.id }, t2))).toBe(
+    'RESOURCE_NOT_FOUND',
+  );
+  await havuz.selectHavuzAnswer(db, asker, { id: a.id }, t2);
+  await havuz.selectHavuzAnswer(db, asker, { id: b.id }, t2);
+  await havuz.selectHavuzAnswer(db, asker, { id: a.id }, t2);
+  await Promise.all([
+    havuz.selectHavuzAnswer(db, asker, { id: a.id }, t2),
+    havuz.selectHavuzAnswer(db, asker, { id: b.id }, t2),
+  ]);
+  const selected = await db.havuzAnswer.findMany({
+    where: { questionId: question.id, isSelected: true },
+  });
+  expect(selected).toHaveLength(1);
+  for (const answer of [a, b]) {
+    const entries = await db.pointEntry.findMany({
+      where: { sourceType: 'FAQ_ANSWER', sourceId: answer.id, status: 'FINAL' },
+    });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.action).toBe(
+      answer.id === selected[0]!.id ? 'FAQ_ANSWER_SELECTED' : 'FAQ_ANSWER_PARTICIPATION',
+    );
+  }
+  const report = await havuz.reportHavuz(
+    db,
+    other,
+    { id: a.id, target: 'ANSWER', reason: 'Bu içerik uygunsuz görünüyor.' },
+    t2,
+  );
+  const queue = await listHavuzModeration(db, admin, t2);
+  expect(queue.reports.some((row) => row.id === report.id)).toBe(true);
+  const { resolveHavuzReport } = await import('./havuz-report-moderation');
+  const wrongAdmin = await user(inst.deptA2);
+  await addGrant(db, { userId: wrongAdmin, scope: 'DEPARTMENT', departmentId: inst.deptA2 });
+  expect(
+    await code(
+      resolveHavuzReport(
+        db,
+        wrongAdmin,
+        { id: report.id, decision: 'REMOVE', reason: 'İçerik incelemesi' },
+        t2,
+      ),
+    ),
+  ).toBe('RESOURCE_NOT_FOUND');
+  await resolveHavuzReport(
+    db,
+    admin,
+    { id: report.id, decision: 'REMOVE', reason: 'İçerik incelemesi' },
+    t2,
+  );
+  expect(
+    (await havuz.getHavuzQuestion(db, other, { id: question.id }, t2)).answers.some(
+      (row) => row.id === a.id,
+    ),
+  ).toBe(false);
+});
+
+it('askı ve doğrulanmamışlık yazmayı kapatır; işaretli cevap onaysız 15 dakika sonra da görünmez', async () => {
+  const inst = await createInstitution(db);
+  const member = async (options: { banned?: boolean; verified?: boolean } = {}) => {
+    const id = await createUser(db, { banned: options.banned });
+    await addMembership(db, {
+      userId: id,
+      departmentId: inst.deptA1,
+      role: 'STUDENT',
+      entryYear: 2024,
+      ...(options.verified === false ? { status: 'PENDING' as const } : {}),
+    });
+    await grantRequiredConsents(db, id);
+    return id;
+  };
+  const author = await member(),
+    peer = await member(),
+    suspended = await member({ banned: true }),
+    unverified = await member({ verified: false });
+  const t0 = new Date('2037-06-01T10:00:00Z'),
+    t1 = new Date(t0.getTime() + 16 * 60000),
+    t2 = new Date(t1.getTime() + 16 * 60000);
+  await expect(
+    havuz.createHavuzQuestion(
+      db,
+      suspended,
+      { text: 'Askıda soru gönderme denemesi', category: 'OTHER' },
+      t0,
+    ),
+  ).rejects.toThrow();
+  await expect(
+    havuz.createHavuzQuestion(
+      db,
+      unverified,
+      { text: 'Doğrulanmadan soru gönderme denemesi', category: 'OTHER' },
+      t0,
+    ),
+  ).rejects.toThrow();
+  const q = await havuz.createHavuzQuestion(
+    db,
+    author,
+    { text: 'Öğrenci kulübünün etkinliği nerede?', category: 'CAMPUS' },
+    t0,
+  );
+  await publishDueHavuz(db, t1);
+  const a = await havuz.createHavuzAnswer(
+    db,
+    peer,
+    { questionId: q.id, text: 'Yarın YÜRÜYÜŞ için buluşalım.' },
+    t1,
+  );
+  expect(a.status).toBe('REVIEW');
+  await publishDueHavuz(db, t2);
+  expect((await havuz.getHavuzQuestion(db, author, { id: q.id }, t2)).answers).toHaveLength(0);
+  expect(
+    (await havuz.getHavuzQuestion(db, peer, { id: q.id }, t2)).answers.map((x) => x.id),
+  ).toContain(a.id);
+  const admin = await member();
+  await addGrant(db, { userId: admin, scope: 'DEPARTMENT', departmentId: inst.deptA1 });
+  await moderateHavuz(db, admin, { target: 'ANSWER', id: a.id, decision: 'PUBLISH' }, t2);
+  expect(
+    (await havuz.getHavuzQuestion(db, author, { id: q.id }, t2)).answers.map((x) => x.id),
+  ).toContain(a.id);
+});
+
+it('veritabanı arşive kimlik iliştirmeyi ve 15 dakikadan kısa beklemeyi engeller', async () => {
+  const inst = await createInstitution(db);
+  const author = await createUser(db);
+  const t = new Date('2038-01-01T12:00:00Z');
+  await expect(
+    db.havuzQuestion.create({
+      data: {
+        authorId: author,
+        authorRole: 'STUDENT',
+        departmentIdAtWrite: inst.deptA1,
+        text: 'Arşiv sorusu',
+        isArchive: true,
+        status: 'PUBLISHED',
+        visibleAt: t,
+        publishedAt: t,
+        createdAt: t,
+      },
+    }),
+  ).rejects.toThrow();
+  await expect(
+    db.havuzQuestion.create({
+      data: {
+        authorId: author,
+        authorRole: 'STUDENT',
+        departmentIdAtWrite: inst.deptA1,
+        text: 'Bekleme olmadan yazılan soru',
+        status: 'WAITING',
+        visibleAt: new Date(t.getTime() + 14 * 60000),
+        createdAt: t,
+      },
+    }),
+  ).rejects.toThrow();
+});
+
+it('yazar bekleme sırasında askıya alınırsa yayınlanmaz; askı kalkınca tekrar tarama yayınlar', async () => {
+  const inst = await createInstitution(db);
+  const author = await createUser(db);
+  const viewer = await createUser(db);
+  for (const id of [author, viewer]) {
+    await addMembership(db, {
+      userId: id,
+      departmentId: inst.deptA1,
+      role: 'STUDENT',
+      entryYear: 2024,
+    });
+    await grantRequiredConsents(db, id);
+  }
+  const start = new Date('2039-01-01T10:00:00Z');
+  const due = new Date(start.getTime() + 16 * 60000);
+  const q = await havuz.createHavuzQuestion(
+    db,
+    author,
+    { text: 'Bölüm binası hangi tarafta?', category: 'CAMPUS' },
+    start,
+  );
+  await db.user.update({ where: { id: author }, data: { banned: true } });
+  await publishDueHavuz(db, due);
+  expect(await code(havuz.getHavuzQuestion(db, viewer, { id: q.id }, due))).toBe(
+    'RESOURCE_NOT_FOUND',
+  );
+  expect((await db.havuzQuestion.findUniqueOrThrow({ where: { id: q.id } })).status).toBe(
+    'WAITING',
+  );
+  await db.user.update({ where: { id: author }, data: { banned: false } });
+  await publishDueHavuz(db, due);
+  expect((await havuz.getHavuzQuestion(db, viewer, { id: q.id }, due)).id).toBe(q.id);
+});

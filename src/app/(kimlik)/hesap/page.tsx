@@ -25,7 +25,6 @@ import { getMyMentorSettings } from '@/server/actions/appointment';
 import { THEME_COOKIE, parseTheme } from '@/lib/theme';
 import { requireUser } from '@/server/permissions';
 import { canUseCourseGuide } from '@/server/permissions/course-guide-access';
-import { evaluateAccess } from '@/server/rules/authorization';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +44,7 @@ export default async function AccountPage() {
     feedback,
     cvReview,
     metrics,
-    faq,
+    havuz,
     appointments,
     mentor,
     seekers,
@@ -67,7 +66,7 @@ export default async function AccountPage() {
     getTranslations('feedback'),
     getTranslations('cvReview'),
     getTranslations('admin.metrics'),
-    getTranslations('faq.entry'),
+    getTranslations('havuz'),
     getTranslations('appointments.account'),
     getMyMentorSettings().catch(() => null),
     getTranslations('seekers'),
@@ -90,7 +89,6 @@ export default async function AccountPage() {
       membership.verificationStatus === 'VERIFIED' &&
       membership.endedAt === null,
   );
-  const canAnswerFaq = evaluateAccess(actor.facts, { action: 'mentorAct' }).allowed;
   const statusLabel = {
     VERIFIED: verification('verified'),
     NOT_STARTED: verification('notStarted'),
@@ -280,31 +278,11 @@ export default async function AccountPage() {
     ...(state.data.status === 'VERIFIED'
       ? [
           {
-            href: '/sss',
-            title: faq('browse'),
-            description: faq('browseDescription'),
+            href: '/havuz',
+            title: havuz('title'),
+            description: havuz('description'),
             icon: InboxIcon,
           },
-          ...(canAskFaq
-            ? [
-                {
-                  href: '/hesap/sss',
-                  title: faq('mine'),
-                  description: faq('mineDescription'),
-                  icon: FileTextIcon,
-                },
-              ]
-            : []),
-          ...(canAnswerFaq
-            ? [
-                {
-                  href: '/mentor/sss',
-                  title: faq('mentor'),
-                  description: faq('mentorDescription'),
-                  icon: FileTextIcon,
-                },
-              ]
-            : []),
         ]
       : []),
     {
@@ -340,9 +318,9 @@ export default async function AccountPage() {
             icon: InboxIcon,
           },
           {
-            href: '/yonetim/sss',
-            title: faq('moderation'),
-            description: faq('moderationDescription'),
+            href: '/yonetim/havuz',
+            title: havuz('moderationTitle'),
+            description: havuz('moderationDescription'),
             icon: ShieldCheckIcon,
           },
           {
@@ -387,7 +365,7 @@ export default async function AccountPage() {
     {
       key: 'content',
       tone: 'primary',
-      hrefs: ['/deneyimlerim', '/hesap/hikayem', '/odullerim', '/sss', '/hesap/sss', '/mentor/sss'],
+      hrefs: ['/deneyimlerim', '/hesap/hikayem', '/odullerim', '/havuz'],
     },
     { key: 'notifications', tone: 'accent', hrefs: ['/hesap/bildirimler', '/hesap/e-posta'] },
     { key: 'privacy', tone: 'success', hrefs: [] },
@@ -397,7 +375,7 @@ export default async function AccountPage() {
       hrefs: [
         '/yonetim/kullanim',
         '/yonetim',
-        '/yonetim/sss',
+        '/yonetim/havuz',
         '/yonetim/deneyimler',
         '/yonetim/dersler',
       ],

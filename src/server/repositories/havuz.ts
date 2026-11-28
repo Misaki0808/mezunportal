@@ -15,7 +15,7 @@ export async function havuzQuestionIds(
   const terms = tokensOf(filter.q);
   const conditions: Prisma.Sql[] = [
     Prisma.sql`f."universityId" = ANY(${[...universityIds]}::text[])`,
-    Prisma.sql`(q."status" = 'PUBLISHED' OR (q."authorId" = ${userId} AND q."status" IN ('WAITING', 'REVIEW')))`,
+    Prisma.sql`(q."status" = 'PUBLISHED' OR (q."authorId" = ${userId} AND q."status" IN ('WAITING', 'REVIEW', 'REJECTED')))`,
   ];
   if (filter.category) conditions.push(Prisma.sql`q."category"::text = ${filter.category}`);
   if (filter.departmentId)

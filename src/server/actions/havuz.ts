@@ -173,3 +173,19 @@ export async function havuzDepartmentOptions() {
     return failAction(error, 'havuzDepartmentOptions');
   }
 }
+
+export async function resolveHavuzReport(
+  input: import('@/contracts/havuz').ResolveHavuzReportInput,
+) {
+  try {
+    const actor = await requireAnyAdmin();
+    const { resolveHavuzReportSchema } = await import('@/contracts/havuz');
+    const parsed = parseInput(resolveHavuzReportSchema, input);
+    if (!parsed.ok) return parsed.failure;
+    const { resolveHavuzReport: resolveReport } =
+      await import('../services/havuz-report-moderation');
+    return actionOk(await resolveReport(getDb(), actor.userId, parsed.data));
+  } catch (error) {
+    return failAction(error, 'resolveHavuzReport');
+  }
+}

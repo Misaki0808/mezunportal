@@ -358,8 +358,7 @@ uygunsuz fotoğrafı gerekçeyle kaldırabilir; dosya ve gerekçe kişisel veri 
   talebi, randevu talebi.
 - İmzalı bağlantılar (ör. “hâlâ orada mısın?”) süreli ve tek kullanımlıktır.
 - Puan hilesi kuralları `docs/architecture.md` “Puan motoru”nda.
-- SSS: soran, cevap yazan ve moderatör kimliği hiçbir çıktıda yoktur; yayın metni adları ve e-posta/telefon biçimini içeremez
-  (sunucuda, yayın anında). Karar notu yalnız soran öğrenciye görünür.
+- Havuz’da yeni soru ve cevapların ad, rol ve bölümü aynı üniversitenin doğrulanmış üyelerine açıktır; eski yayımlanmış SSS arşivi kimliksizdir. Yeni gönderiler 15 dakika bekler, çağrı sözcüğü eşleşmesi yöneticinin onayı olmadan yayınlanmaz. Yazma yetkisi, üniversite kapsamı ve moderasyon bölümü sunucuda yeniden doğrulanır; günlük sınır soru için 5, cevap için 20’dir. Şikâyet yalnız içeriğin yazım anındaki bölümü yönetenlere açılır.
 - İlanlar (P2-04): okuyucu çıktısında yazarın adı, kimliği ve iletişim bilgisi yoktur (yalnız rol türü); `CONTACT_REQUEST` ilanında iletişim talebi
   ilan üzerinden gider ve ilan→yazar eşlemesi yalnız sunucudadır (önizleme ad değil ilan başlığı gösterir; ad onayda açılır, D7). Hedef bölümler ve
   kapsam bölümü servis kapısında yazarın üniversitesine bağlanır (K-07; veritabanında tetikleyici yoktur). Başvuru bağlantısı yalnız `https`

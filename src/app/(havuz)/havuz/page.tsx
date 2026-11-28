@@ -41,7 +41,7 @@ export default async function HavuzPage({ searchParams }: { searchParams: Promis
         title={t('title')}
         description={t('description')}
         actions={
-          <Link href="/havuz/sor" className={buttonClasses()}>
+          <Link href="/havuz/sor" className={buttonClasses({})}>
             {t('ask')}
           </Link>
         }
@@ -136,6 +136,9 @@ export default async function HavuzPage({ searchParams }: { searchParams: Promis
                   <p className="text-sm text-fg-muted">{t('waiting')}</p>
                 )}
                 {item.status === 'REVIEW' && <p className="text-sm text-fg-muted">{t('review')}</p>}
+                {item.status === 'REJECTED' && (
+                  <p className="text-sm text-fg-muted">{t('rejected')}</p>
+                )}
               </article>
             </li>
           ))}

@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button, Field, Textarea } from '@/components/ui';
 import { useAction } from '@/components/ui/use-action';
+import { useHydrated } from '@/hooks/use-hydrated';
 import {
   HAVUZ_CATEGORIES,
   createHavuzAnswerSchema,
@@ -13,6 +14,7 @@ import {
 import { createHavuzAnswer, createHavuzQuestion } from '@/server/actions/havuz';
 
 export function HavuzQuestionForm() {
+  const hydrated = useHydrated();
   const t = useTranslations('havuz');
   const router = useRouter();
   const action = useAction();
@@ -21,6 +23,7 @@ export function HavuzQuestionForm() {
   const [invalid, setInvalid] = useState(false);
   return (
     <form
+      data-hydrated={hydrated ? 'true' : undefined}
       className="flex w-full min-w-0 max-w-3xl flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
@@ -84,6 +87,7 @@ export function HavuzQuestionForm() {
   );
 }
 export function HavuzAnswerForm({ questionId }: { questionId: string }) {
+  const hydrated = useHydrated();
   const t = useTranslations('havuz');
   const router = useRouter();
   const action = useAction();
@@ -91,6 +95,7 @@ export function HavuzAnswerForm({ questionId }: { questionId: string }) {
   const [invalid, setInvalid] = useState(false);
   return (
     <form
+      data-hydrated={hydrated ? 'true' : undefined}
       className="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface p-4"
       onSubmit={(event) => {
         event.preventDefault();

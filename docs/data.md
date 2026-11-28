@@ -60,7 +60,7 @@ meetUrl?, calendarEventId?, cancelledById?, cancelReason?) · `SessionFeedback` 
 authorId, happened, helpful?, note?) · `CvReviewRequest` (requesterId, mentorId, cvUploadId,
 note, status, reviewText?, helpful?, completedAt?).
 
-**SSS:** `FaqRequest` (askerId?, departmentIdAtWrite, question, status: `OPEN` | `PUBLISHED` | `REJECTED` |
+**Eski SSS (arşiv):** `FaqRequest` (askerId?, departmentIdAtWrite, question, status: `OPEN` | `PUBLISHED` | `REJECTED` |
 `REDIRECTED`, decisionNote?, decidedAt?) · `FaqAnswer` (requestId, mentorId?, body, isSelected) · `FaqItem` (sourceRequestId,
 departmentIdAtWrite, question, answer, publishedById, üretilmiş `searchVector`/`searchKeys`). `askerId`/`mentorId` yalnız sahiplik
 içindir; hesap silmede koparılır ve hiçbir çıktıya girmez.
@@ -208,3 +208,9 @@ saklar; orijinal dosya yoktur. Ayrı `PROFILE_PHOTO_VISIBILITY` rızası mevcut 
 belirler. Rıza geri alma ve hesap silme satırla birlikte dosyaları kaldırır; işlem kaydı fotoğraf
 ve depolama anahtarı içermez. Kanonik alanlar Prisma şemasında, boyut/biçim sözleşmesi
 `src/contracts/profile-photo.ts` içindedir.
+
+### Havuz geçişi
+
+Yeni tablolar ve ilişkiler için kanonik kaynak `prisma/schema.prisma`dır. Ekleyici migration yalnız
+yayımlanmış `FaqItem` içeriğini soru ve seçili cevap olarak taşır; soru kimliği eski bağlantıyı korur,
+yazar ve cevaplayan kimliği kopyalanmaz. Açık eski talepler taşınmaz ve eski SSS tabloları korunur.

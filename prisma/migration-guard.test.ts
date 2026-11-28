@@ -19,6 +19,7 @@ const FAQ_CREATOR = '20261108160100_p1_17_faq';
 const JOB_CREATOR = '20261109000000_p2_04_job_posting';
 const COMPANY_CREATOR = '20261109060000_p2_09_company_search';
 const USER_CREATOR = '20261110104233_story_user_name_search';
+const HAVUZ_CREATOR = '20261128163857_havuz';
 /** Her oluşturucu yalnız kendi tablosuna GENERATED sütunu ekleyebilir. */
 const COLUMN_CREATORS: Record<string, string> = {
   [CREATOR]: 'Experience',
@@ -26,6 +27,7 @@ const COLUMN_CREATORS: Record<string, string> = {
   [JOB_CREATOR]: 'JobPosting',
   [COMPANY_CREATOR]: 'Company',
   [USER_CREATOR]: 'User',
+  [HAVUZ_CREATOR]: 'HavuzQuestion',
 };
 const GUARDED_INDEXES: Record<string, string> = {
   Company_searchKeys_trgm: COMPANY_CREATOR,
@@ -40,6 +42,8 @@ const GUARDED_INDEXES: Record<string, string> = {
   FaqItem_searchKeys_trgm: FAQ_CREATOR,
   JobPosting_searchVector_idx: JOB_CREATOR,
   JobPosting_searchKeys_trgm: JOB_CREATOR,
+  HavuzQuestion_searchVector_idx: HAVUZ_CREATOR,
+  HavuzQuestion_searchKeys_trgm: HAVUZ_CREATOR,
 };
 const GUARDED_COLUMNS = ['searchVector', 'searchKeys', 'nameSearch'];
 
@@ -117,6 +121,17 @@ describe('migration bekçisi: üretilmiş arama sütunları ve GIN indeksleri', 
       violations(
         '20990101000000_x',
         'ALTER TABLE "FaqItem" ALTER COLUMN "searchVector" DROP DEFAULT; DROP INDEX "FaqItem_searchKeys_trgm";',
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('Havuz üretilmiş sütunları ve indeksleri sonraki migrationlarda korunur', () => {
+    const sql = readFileSync(new URL(`${HAVUZ_CREATOR}/migration.sql`, MIGRATIONS), 'utf8');
+    expect(violations(HAVUZ_CREATOR, sql)).toEqual([]);
+    expect(
+      violations(
+        '20990101000000_x',
+        'ALTER TABLE "HavuzQuestion" ALTER COLUMN "searchVector" DROP DEFAULT; DROP INDEX "HavuzQuestion_searchKeys_trgm";',
       ),
     ).toHaveLength(2);
   });

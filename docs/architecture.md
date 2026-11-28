@@ -198,13 +198,19 @@ Sıra korunur: yazılı < görüntülü < yüz yüze < referans (referans Faz 2)
 **Öğrenci güvenilirlik göstergesi** (puan değil): son 12 ayda katılım oranı ve geri bildirim
 verme oranı → `Yeni` · `Güvenilir` · `Dikkat`. Öğrenci kendi göstergesini ve nedenini görür.
 
-### SSS akışı
+### Havuz soru-cevap
 
-Öğrenci “SSS talebi gönder” ile yazar; yazarken benzer SSS'ler gösterilir. Mentorlar cevap yazar.
-Moderatör en iyi cevabı seçip soruyu düzenleyerek yayımlar (isimler kaldırılır) **ya da**
-gerekçeyle reddeder **ya da** kişisel/tek seferlik ise mentorluk talebine yönlendirir. Puanlar
-yalnız yayında yazılır. Ayrıntılar (gizlilik, benzer soru kapısı, puan, hesap silme) `docs/decisions.md` “SSS akışı”nda; servis
-`src/server/services/faq*.ts`, arama deposu `src/server/repositories/faq.ts`.
+Doğrulanmış etkin üyeler üniversite kapsamında soru ve cevap yazar; yazarın adı, rolü ve yazım
+anındaki bölümü görünür. Soru ve cevap en az 15 dakika bekler; toplu çağrı sözcüğü eşleşmesi
+bölüm yöneticisinin onayını gerektirir. Dakikalık `havuz.publish` taraması bekleyenleri yayına alır;
+işçi kapalıysa kayıt bekler ve işçi dönünce tamamlanır. Bir soruya bir kez merak, bir cevaba bir kez
+beğeni bırakılabilir; kişi kendisine tepki veremez. Soran seçimini değiştirebilir veya kaldırabilir.
+Soru yayınında `FAQ_QUESTION_PUBLISHED`, cevabın yayınında `FAQ_ANSWER_PARTICIPATION`, seçili cevapta
+`FAQ_ANSWER_SELECTED` kullanılır; seçim değişince önceki karşıt kayıt geri alınır, eski karar geri
+alındığında yalnız bu nedenle iptal edilen puan tekrar etkinleştirilir. Beğeni puan getirmez.
+Yazarın kendi cevabı puan üretmez. Cevap bildirimi SSS bildirim tercihine uyar. Eski yayımlanmış
+SSS kayıtları kimlik kopyalanmadan arşiv olarak taşınır; eski açık talepler eski tablolarda kalır.
+Uygulama sınırları `src/server/services/havuz*.ts`, arama `src/server/repositories/havuz.ts`.
 
 ### Mezun ilanları (P2-04)
 
@@ -223,6 +229,7 @@ kurallar `src/server/rules/jobPosting.ts`.
 |---|---|
 | `email.send` | Giden kutusu; her e-posta idempotent anahtarla |
 | `cv.parse` / `cv.parse.failed` | CV yüklenince / ayrıştırma denemeleri tükenince |
+| `havuz.publish` | Dakikada bir, süresi dolan ve onay engeli olmayan Havuz gönderilerini yayımlar |
 | `appointment.sweep` | Dakikada bir, bekleyen randevu işlerini yeniden tarar |
 | `appointment.expire` | 72 saat ya da başlangıçtan 12 saat önce, erken olan |
 | `appointment.remind` | Başlangıçtan 24 saat önce |

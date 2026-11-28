@@ -32,13 +32,16 @@ export default async function HavuzQuestionPage({ params }: { params: Promise<{ 
         <p className="text-sm text-fg-muted">{t('interests', { count: item.interestCount })}</p>
         {item.status === 'WAITING' && <p role="status">{t('waiting')}</p>}
         {item.status === 'REVIEW' && <p role="status">{t('review')}</p>}
+        {item.status === 'REJECTED' && <p role="status">{t('rejected')}</p>}
         <HavuzControls
           id={item.id}
           kind="QUESTION"
           text={item.text}
           category={item.category}
           isMine={item.isMine}
-          canEdit={item.status !== 'PUBLISHED' && item.visibleAt.getTime() > Date.now()}
+          canEdit={
+            ['WAITING', 'REVIEW'].includes(item.status) && item.visibleAt.getTime() > Date.now()
+          }
           published={item.status === 'PUBLISHED'}
         />
       </article>
@@ -62,12 +65,16 @@ export default async function HavuzQuestionPage({ params }: { params: Promise<{ 
             <p className="text-sm text-fg-muted">{t('likes', { count: answer.likeCount })}</p>
             {answer.status === 'WAITING' && <p role="status">{t('waiting')}</p>}
             {answer.status === 'REVIEW' && <p role="status">{t('review')}</p>}
+            {answer.status === 'REJECTED' && <p role="status">{t('rejected')}</p>}
             <HavuzControls
               id={answer.id}
               kind="ANSWER"
               text={answer.text}
               isMine={answer.isMine}
-              canEdit={answer.status !== 'PUBLISHED' && answer.visibleAt.getTime() > Date.now()}
+              canEdit={
+                ['WAITING', 'REVIEW'].includes(answer.status) &&
+                answer.visibleAt.getTime() > Date.now()
+              }
               published={answer.status === 'PUBLISHED'}
               canSelect={item.isMine}
               isSelected={answer.isSelected}

@@ -31,7 +31,7 @@ vermek için bir karşılığı (tanınma, kapasiteyi kendi belirlemesi) olur.
 ## 2. Kullanıcılar
 
 - **Öğrenci:** okul e-postasıyla doğrulanır; deneyim okur ve yazar, mentor bulur, randevu, CV
-  incelemesi ve SSS talebi gönderir.
+  incelemesi ister; Havuz’da soru sorar ve cevap verir.
 - **Mezun:** e-Devlet mezun belgesiyle doğrulanır; deneyim paylaşır, isterse mentor olur.
 - **Akademisyen:** kurumsal e-postayla doğrulanır; özellikle akademik kariyer ve yüksek lisans
   için mentor olabilir.
@@ -43,7 +43,7 @@ vermek için bir karşılığı (tanınma, kapasiteyi kendi belirlemesi) olur.
 ## 3. Ürün ilkeleri
 
 1. **Mezunu yorma.** Mentor kapasitesini ve süresini kendisi belirler, istediği an “müsait
-   değilim” der. Tekrarlanan sorular SSS'ye dönüşür.
+   değilim” der. Sık merak edilen sorular Havuz’da öne çıkar.
 2. **İletişim kontrollüdür.** Telefon ve e-posta varsayılan olarak gizlidir; talep ve onayla
    açılır, geri alınabilir. Randevu onayında e-posta adresinin paylaşılacağı önceden söylenir.
 3. **Doğrulanmamış kişi içeri giremez.** Doğrulanana kadar yalnız kendi profilini düzenler.
@@ -68,7 +68,7 @@ yol önerisi · randevu ve Google Meet · yönetim paneli · bildirimler ve hat�
 metrikleri.
 
 **Tamamlayıcılar:** görüşme sonrası form ve güvenilirlik göstergesi · CV inceleme talebi · puan
-motoru ve hile önleme · SSS akışı · canlıya alım ve pilot hazırlığı.
+motoru ve hile önleme · Havuz soru-cevap · canlıya alım ve pilot hazırlığı.
 
 ### Faz 2 (tamamlandı) — `docs/faz2-plan.md`
 

@@ -4,6 +4,7 @@ import { ErrorState } from '@/components/ui';
 import { listAdminReports } from '@/server/actions/admin';
 import { resolveExperienceReport } from '@/server/actions/experience';
 import { listJobPostingReports } from '@/server/actions/job-postings';
+import { listHavuzModeration } from '@/server/actions/havuz';
 export const dynamic = 'force-dynamic';
 export default async function ReportsPage() {
   const access = await adminAccess('reports');
@@ -14,10 +15,14 @@ export default async function ReportsPage() {
   const jobs = await listJobPostingReports({}).catch(() => null);
   if (!jobs) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (!jobs.ok) return <ErrorState errorCode={jobs.errorCode} />;
+  const havuz = await listHavuzModeration().catch(() => null);
+  if (!havuz) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
+  if (!havuz.ok) return <ErrorState errorCode={havuz.errorCode} />;
   return (
     <AdminReports
       initial={result.data}
       jobReports={jobs.data}
+      havuzReports={havuz.data.reports}
       list={listAdminReports}
       resolve={resolveExperienceReport}
     />

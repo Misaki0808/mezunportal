@@ -1,6 +1,9 @@
 import 'server-only';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import { accountStatusOf } from '../rules/authorization';
+import { createPermissions } from '../permissions/guards';
+import { isCodedError } from '@/lib/errors';
+import { requireConsent } from './privacy';
 import { awardPoint } from './points';
 
 type Tx = Prisma.TransactionClient;
@@ -10,6 +13,22 @@ async function lockAuthors(tx: Tx, ids: (string | null)[]) {
   if (ordered.length)
     await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" IN (${Prisma.join(ordered)}) ORDER BY "id" FOR SHARE`;
 }
+/** Askı, doğrulama ya da zorunlu rıza yayın anında da geçerli olmalı. */
+async function authorCanPublish(tx: Tx, userId: string | null, now: Date) {
+  if (!userId) return false;
+  try {
+    await createPermissions({
+      db: () => tx,
+      getSessionUserId: async () => userId,
+      now: () => now,
+    }).requireVerifiedMember();
+    await requireConsent(tx, userId);
+    return true;
+  } catch (error) {
+    if (isCodedError(error)) return false;
+    throw error;
+  }
+}
 async function publishQuestion(db: PrismaClient, id: string, authorId: string | null, now: Date) {
   return db.$transaction(async (tx) => {
     await lockAuthors(tx, [authorId]);
@@ -17,7 +36,7 @@ async function publishQuestion(db: PrismaClient, id: string, authorId: string | 
     const row = await tx.havuzQuestion.findFirst({
       where: { id, status: 'WAITING', visibleAt: { lte: now }, authorId },
     });
-    if (!row) return false;
+    if (!row || !(await authorCanPublish(tx, row.authorId, now))) return false;
     await tx.havuzQuestion.update({
       where: { id },
       data: { status: 'PUBLISHED', publishedAt: now },
@@ -61,7 +80,7 @@ async function publishAnswer(
       },
       include: { question: { select: { authorId: true } } },
     });
-    if (!row) return false;
+    if (!row || !(await authorCanPublish(tx, row.authorId, now))) return false;
     await tx.havuzAnswer.update({
       where: { id: row.id },
       data: { status: 'PUBLISHED', publishedAt: now },
@@ -106,34 +125,55 @@ async function publishAnswer(
 }
 /** Dakikalık tarama: işçi kapalı olsa bile bekleyen kayıt kaybolmaz; her geçiş tekrar çalıştırılabilir. */
 export async function publishDueHavuz(db: PrismaClient, now = new Date()) {
-  const questions = await db.havuzQuestion.findMany({
-    where: { status: 'WAITING', visibleAt: { lte: now } },
-    select: { id: true, authorId: true },
-    orderBy: { visibleAt: 'asc' },
-    take: 100,
-  });
-  for (const row of questions) await publishQuestion(db, row.id, row.authorId, now);
-  const answers = await db.havuzAnswer.findMany({
-    where: { status: 'WAITING', visibleAt: { lte: now }, question: { status: 'PUBLISHED' } },
-    select: {
-      id: true,
-      questionId: true,
-      authorId: true,
-      question: { select: { authorId: true } },
-    },
-    orderBy: { visibleAt: 'asc' },
-    take: 100,
-  });
-  for (const row of answers)
-    await publishAnswer(
-      db,
-      {
-        id: row.id,
-        questionId: row.questionId,
-        authorId: row.authorId,
-        questionAuthorId: row.question.authorId,
+  let questionCount = 0;
+  let answerCount = 0;
+  let after = '';
+  for (;;) {
+    const rows = await db.havuzQuestion.findMany({
+      where: { id: { gt: after }, status: 'WAITING', visibleAt: { lte: now } },
+      select: { id: true, authorId: true },
+      orderBy: { id: 'asc' },
+      take: 100,
+    });
+    if (!rows.length) break;
+    for (const row of rows)
+      if (await publishQuestion(db, row.id, row.authorId, now)) questionCount++;
+    after = rows[rows.length - 1]!.id;
+  }
+  after = '';
+  for (;;) {
+    const rows = await db.havuzAnswer.findMany({
+      where: {
+        id: { gt: after },
+        status: 'WAITING',
+        visibleAt: { lte: now },
+        question: { status: 'PUBLISHED' },
       },
-      now,
-    );
-  return { questions: questions.length, answers: answers.length };
+      select: {
+        id: true,
+        questionId: true,
+        authorId: true,
+        question: { select: { authorId: true } },
+      },
+      orderBy: { id: 'asc' },
+      take: 100,
+    });
+    if (!rows.length) break;
+    for (const row of rows)
+      if (
+        await publishAnswer(
+          db,
+          {
+            id: row.id,
+            questionId: row.questionId,
+            authorId: row.authorId,
+            questionAuthorId: row.question.authorId,
+          },
+          now,
+        )
+      )
+        answerCount++;
+    after = rows[rows.length - 1]!.id;
+  }
+  return { questions: questionCount, answers: answerCount };
 }

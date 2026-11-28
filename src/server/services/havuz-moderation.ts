@@ -6,6 +6,7 @@ import { covers, loadAnyAdmin, readAsAdmin, TX_OPTIONS } from './admin-access';
 import { recordAdminAction } from './audit';
 import { publishDueHavuz } from './havuz-publication';
 import { revokeHavuzSource } from './havuz-points';
+import { logUnexpected } from '../unexpected-log';
 
 /** Kuyruk kapsamı, içeriğin yazıldığı andaki bölümdür; şikâyet edenin kimliği dönmez. */
 export async function listHavuzModeration(db: PrismaClient, adminId: string, now = new Date()) {
@@ -129,6 +130,13 @@ export async function moderateHavuz(
     });
     return { accepted: true };
   }, TX_OPTIONS);
-  if (parsed.decision === 'PUBLISH') await publishDueHavuz(db, now);
+  if (parsed.decision === 'PUBLISH') {
+    try {
+      await publishDueHavuz(db, now);
+    } catch (error) {
+      // Onay kaydedildi; dakikalık iş tekrar deneyecek, isteği başarısız göstermeyiz.
+      logUnexpected('action', 'havuz.publish', error);
+    }
+  }
   return result;
 }

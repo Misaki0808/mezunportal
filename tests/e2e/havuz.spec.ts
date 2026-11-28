@@ -1,0 +1,179 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../../src/generated/prisma/client';
+import { expect, test } from './fixture';
+import { loginAs } from './login';
+import { waitForHydratedControl, waitForHydratedForm } from './hydration';
+
+const db = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+});
+test.afterAll(() => db.$disconnect());
+
+test('Havuz gönderisi bekler, başka üyeye gizlidir; yayından sonra cevap ve seçim yapılır', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const text = 'Kütüphane akşam saat kaçta kapanıyor?';
+  const answerText = 'Akşam saatlerinde kütüphane duyurularına bakabilirsin.';
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginAs(page, 'student');
+  await page.goto('/havuz/sor');
+  await waitForHydratedForm(page, 'Soruyu gönder');
+  await page.getByRole('textbox', { name: /Sorun/ }).fill(text);
+  await page.getByRole('button', { name: 'Soruyu gönder' }).click();
+  await expect(page.getByRole('heading', { name: text })).toBeVisible();
+  await expect(page.getByText('15 dakika içinde yayında')).toBeVisible();
+  const question = await db.havuzQuestion.findFirstOrThrow({ where: { text } });
+  const peerContext = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  try {
+    const peer = await peerContext.newPage();
+    await loginAs(peer, 'academic');
+    const hidden = await peer.goto(`/havuz/${question.id}`);
+    expect(hidden?.status()).toBe(404);
+    expect(await peer.content()).not.toContain(text);
+    const now = new Date();
+    const old = new Date(now.getTime() - 16 * 60_000);
+    await db.havuzQuestion.update({
+      where: { id: question.id },
+      data: { createdAt: old, visibleAt: now, publishedAt: now, status: 'PUBLISHED' },
+    });
+    await peer.goto('/havuz');
+    await expect(peer.getByRole('link', { name: text })).toBeVisible();
+    const evidence = process.env.HAVUZ_EVIDENCE_DIR;
+    if (evidence) {
+      mkdirSync(evidence, { recursive: true });
+      for (const width of [390, 1440]) {
+        await peer.setViewportSize({ width, height: 900 });
+        await peer.screenshot({ path: join(evidence, `havuz-liste-${width}.png`), fullPage: true });
+      }
+    }
+    await peer.goto(`/havuz/${question.id}`);
+    await waitForHydratedForm(peer, 'Cevabı gönder');
+    await peer.getByRole('textbox', { name: /Cevabın/ }).fill(answerText);
+    await peer.getByRole('button', { name: 'Cevabı gönder' }).click();
+    await expect(peer.getByText(answerText)).toBeVisible();
+    await expect(peer.getByText('15 dakika içinde yayında')).toBeVisible();
+    const answer = await db.havuzAnswer.findFirstOrThrow({
+      where: { questionId: question.id, text: answerText },
+    });
+    await page.reload();
+    await expect(page.getByText(answerText)).toHaveCount(0);
+    const later = new Date();
+    await db.havuzAnswer.update({
+      where: { id: answer.id },
+      data: {
+        createdAt: new Date(later.getTime() - 16 * 60_000),
+        visibleAt: later,
+        publishedAt: later,
+        status: 'PUBLISHED',
+      },
+    });
+    await page.reload();
+    await expect(page.getByText(answerText)).toBeVisible();
+    await waitForHydratedControl(page, 'En iyi cevap seç');
+    await page.getByRole('button', { name: 'En iyi cevap seç', exact: true }).click();
+    await expect(page.getByText('En iyi cevap', { exact: true })).toBeVisible();
+    if (evidence)
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.screenshot({ path: join(evidence, `havuz-detay-${width}.png`), fullPage: true });
+      }
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+    }
+  } finally {
+    await peerContext.close();
+  }
+});
+
+test('SSS arşivinde eski soran ve cevaplayan HTML ve RSC yanıtına girmez', async ({ page }) => {
+  test.setTimeout(120_000);
+  await loginAs(page, 'student');
+  const student = await db.user.findUniqueOrThrow({
+    where: { email: 'student@test.mezunportal.local' },
+    select: {
+      memberships: {
+        where: { endedAt: null, verificationStatus: 'VERIFIED' },
+        select: { departmentId: true },
+        take: 1,
+      },
+    },
+  });
+  const departmentId = student.memberships[0]!.departmentId;
+  const author = await db.user.create({
+    data: { name: 'ARSIVSORAN575', email: 'arsiv-soran-575@test.mezunportal.local' },
+  });
+  const mentor = await db.user.create({
+    data: { name: 'ARSIVCEVAPLAYAN575', email: 'arsiv-cevaplayan-575@test.mezunportal.local' },
+  });
+  const request = await db.faqRequest.create({
+    data: {
+      askerId: author.id,
+      departmentIdAtWrite: departmentId,
+      question: 'Arşivdeki sentetik soru nedir?',
+      status: 'PUBLISHED',
+      decidedAt: new Date(),
+    },
+  });
+  await db.faqAnswer.create({
+    data: {
+      requestId: request.id,
+      mentorId: mentor.id,
+      body: 'Arşivdeki sentetik cevap budur.',
+      isSelected: true,
+    },
+  });
+  const old = await db.faqItem.create({
+    data: {
+      sourceRequestId: request.id,
+      departmentIdAtWrite: departmentId,
+      question: 'Arşivdeki sentetik soru nedir?',
+      answer: 'Arşivdeki sentetik cevap budur.',
+    },
+  });
+  const published = new Date();
+  await db.havuzQuestion.create({
+    data: {
+      id: old.id,
+      departmentIdAtWrite: departmentId,
+      text: old.question,
+      status: 'PUBLISHED',
+      visibleAt: published,
+      publishedAt: published,
+      isArchive: true,
+    },
+  });
+  await db.havuzAnswer.create({
+    data: {
+      id: old.id,
+      questionId: old.id,
+      departmentIdAtWrite: departmentId,
+      text: old.answer,
+      status: 'PUBLISHED',
+      visibleAt: published,
+      publishedAt: published,
+      isArchive: true,
+      isSelected: true,
+    },
+  });
+  const html = await page.request.get(`/havuz/${old.id}`);
+  const rsc = await page.request.get(`/havuz/${old.id}`, { headers: { RSC: '1' } });
+  expect(html.status()).toBe(200);
+  expect(rsc.status()).toBe(200);
+  for (const body of [await html.text(), await rsc.text()]) {
+    for (const secret of ['ARSIVSORAN575', 'ARSIVCEVAPLAYAN575', author.id, mentor.id])
+      expect(body).not.toContain(secret);
+  }
+  await page.goto(`/havuz/${old.id}`);
+  await expect(page.getByText('SSS arşivi').first()).toBeVisible();
+  const redirect = await page.request.get(`/sss/${old.id}`, { maxRedirects: 0 });
+  expect(redirect.status()).toBe(308);
+  expect(new URL(redirect.headers().location!, page.url()).pathname).toBe(`/havuz/${old.id}`);
+});

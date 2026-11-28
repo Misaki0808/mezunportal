@@ -36,8 +36,8 @@ Efe Baydemir (gerçek kişi; MezunPortal projesinin sahibi).
   diller, sertifikalar, CV dosyası.
 - **Doğrulama:** okul/kurum e-posta adresi; mezunlar için e-Devlet mezun belgesi (karar verildiği
   anda silinir).
-- **Platform kullanımı:** deneyim paylaşımları, randevu ve görüşme kayıtları, SSS talepleri,
-  katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları.
+- **Platform kullanımı:** deneyim paylaşımları, randevu ve görüşme kayıtları, Havuz soru ve cevapları,
+  katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları. Havuz gönderilerinde adınız, rolünüz ve bölümünüz aynı üniversitenin doğrulanmış üyelerine görünür.
 
 ### 3. İşleme amaçları
 Üyeliğin doğrulanması; profil oluşturma; öğrencilerin mentor ve deneyimlere erişimi; randevu
