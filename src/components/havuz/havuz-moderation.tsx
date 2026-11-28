@@ -3,11 +3,13 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button, EmptyState } from '@/components/ui';
 import { useAction } from '@/components/ui/use-action';
+import { useHydrated } from '@/hooks/use-hydrated';
 import { moderateHavuz } from '@/server/actions/havuz';
 import type { listHavuzModeration } from '@/server/services/havuz-moderation';
 
 type Queue = Awaited<ReturnType<typeof listHavuzModeration>>;
 export function HavuzModeration({ queue }: { queue: Queue }) {
+  const hydrated = useHydrated();
   const t = useTranslations('havuz');
   const action = useAction();
   const router = useRouter();
@@ -16,7 +18,7 @@ export function HavuzModeration({ queue }: { queue: Queue }) {
     ...queue.answers.map((row) => ({ ...row, target: 'ANSWER' as const })),
   ];
   return (
-    <section className="flex min-w-0 flex-col gap-4">
+    <section data-hydrated={hydrated ? 'true' : undefined} className="flex min-w-0 flex-col gap-4">
       <h2 className="text-xl font-semibold">{t('reviewQueue')}</h2>
       {action.error && (
         <p role="alert" className="text-danger">

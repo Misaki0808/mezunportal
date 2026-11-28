@@ -132,7 +132,13 @@ export function HavuzControls(props: Props) {
             </Button>
           </>
         }
-      />
+      >
+        {action.error && (
+          <p role="alert" className="text-danger">
+            {action.error}
+          </p>
+        )}
+      </Modal>
       <Modal open={reporting} onClose={() => setReporting(false)} title={t('report')}>
         <form
           className="flex flex-col gap-4"

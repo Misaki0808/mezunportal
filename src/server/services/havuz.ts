@@ -12,7 +12,7 @@ import {
   type UpdateHavuzAnswer,
   type UpdateHavuzQuestion,
 } from '@/contracts/havuz';
-import { codedNotFound } from '@/lib/errors';
+import { codedConflict, codedNotFound } from '@/lib/errors';
 import messages from '../../../messages/tr.json';
 import { createPermissions } from '../permissions/guards';
 import type { Actor } from '../permissions/actor';
@@ -20,6 +20,7 @@ import { HAVUZ_PUBLICATION_DELAY_MS, requiresHavuzReview } from '../rules/havuz'
 import { requireConsent } from './privacy';
 import { consumeRateLimit, RATE_LIMITS } from './rateLimit';
 import { viewerUniversityIds } from './search';
+import { TX_OPTIONS } from './admin-access';
 
 type Tx = Prisma.TransactionClient;
 const nowOf = (now: Date) => new Date(now.getTime() + HAVUZ_PUBLICATION_DELAY_MS);
@@ -40,7 +41,7 @@ async function withMember<T>(
     }).requireVerifiedMember();
     await requireConsent(tx, userId);
     return run(tx, actor);
-  });
+  }, TX_OPTIONS);
 }
 function writingMembership(actor: Actor) {
   const member = actor.facts.memberships
@@ -227,7 +228,7 @@ export async function deleteHavuzAnswer(
   return withMember(db, userId, now, async (tx, actor) => {
     const row = await answerInScope(tx, actor, id, true);
     if (row.authorId !== userId) throw codedNotFound('RESOURCE_NOT_FOUND');
-    const { revokeHavuzSource } = await import('./havuz-points');
+    const { revokeHavuzSource, reconcileHavuzAnswerAwards } = await import('./havuz-points');
     await revokeHavuzSource(tx, 'FAQ_ANSWER', [id], now);
     await tx.havuzAnswer.update({
       where: { id },
@@ -239,6 +240,7 @@ export async function deleteHavuzAnswer(
         authorRole: null,
       },
     });
+    await reconcileHavuzAnswerAwards(tx, row.questionId, userId, now);
     return { deleted: true };
   });
 }
@@ -309,7 +311,7 @@ const answerSelect = {
 } satisfies Prisma.HavuzAnswerSelect;
 type QuestionRow = Prisma.HavuzQuestionGetPayload<{ select: typeof questionSelect }>;
 type AnswerRow = Prisma.HavuzAnswerGetPayload<{ select: typeof answerSelect }>;
-function publicQuestion(row: QuestionRow, userId: string) {
+function publicQuestion(row: QuestionRow, userId: string, now: Date) {
   return {
     id: row.id,
     text: row.text,
@@ -318,15 +320,17 @@ function publicQuestion(row: QuestionRow, userId: string) {
     visibleAt: row.visibleAt,
     isArchive: row.isArchive,
     isMine: row.authorId === userId,
+    canEdit:
+      row.authorId === userId && ['WAITING', 'REVIEW'].includes(row.status) && row.visibleAt > now,
     authorName: row.isArchive || row.author?.deletedAt ? null : (row.author?.name ?? null),
     authorRole: row.isArchive ? null : row.authorRole,
-    departmentName: row.department.name,
+    departmentName: row.isArchive ? null : row.department.name,
     createdAt: row.createdAt,
     interestCount: row._count.interests,
     answerCount: row._count.answers,
   };
 }
-function publicAnswer(row: AnswerRow, userId: string) {
+function publicAnswer(row: AnswerRow, userId: string, now: Date) {
   return {
     id: row.id,
     text: row.text,
@@ -335,9 +339,11 @@ function publicAnswer(row: AnswerRow, userId: string) {
     isArchive: row.isArchive,
     isSelected: row.isSelected,
     isMine: row.authorId === userId,
+    canEdit:
+      row.authorId === userId && ['WAITING', 'REVIEW'].includes(row.status) && row.visibleAt > now,
     authorName: row.isArchive || row.author?.deletedAt ? null : (row.author?.name ?? null),
     authorRole: row.isArchive ? null : row.authorRole,
-    departmentName: row.department.name,
+    departmentName: row.isArchive ? null : row.department.name,
     createdAt: row.createdAt,
     likeCount: row._count.likes,
   };
@@ -365,7 +371,7 @@ export async function searchHavuz(
       },
       select: questionSelect,
     });
-    const byId = new Map(rows.map((row) => [row.id, publicQuestion(row, userId)]));
+    const byId = new Map(rows.map((row) => [row.id, publicQuestion(row, userId, now)]));
     return {
       items: found.ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])),
       total: found.total,
@@ -434,9 +440,9 @@ export async function getHavuzQuestion(
           select: answerSelect,
         })
       : [];
-    const byId = new Map(current.map((answer) => [answer.id, publicAnswer(answer, userId)]));
+    const byId = new Map(current.map((answer) => [answer.id, publicAnswer(answer, userId, now)]));
     return {
-      ...publicQuestion(row, userId),
+      ...publicQuestion(row, userId, now),
       answers: answerIds.flatMap((answerId) => (byId.has(answerId) ? [byId.get(answerId)!] : [])),
     };
   });
@@ -450,7 +456,7 @@ export async function selectHavuzAnswer(
   now = new Date(),
 ) {
   const { id } = havuzTargetSchema.parse(input);
-  const { setHavuzAnswerAward } = await import('./havuz-points');
+  const { reconcileHavuzAnswerAwards } = await import('./havuz-points');
   return withMember(db, userId, now, async (tx, actor) => {
     const candidate = await tx.havuzAnswer.findUnique({
       where: { id },
@@ -481,15 +487,17 @@ export async function selectHavuzAnswer(
     });
     if (previous?.id === answer.id) {
       await tx.havuzAnswer.update({ where: { id: previous.id }, data: { isSelected: false } });
-      await setHavuzAnswerAward(tx, previous, question.authorId, false, now);
+      await reconcileHavuzAnswerAwards(tx, question.id, previous.authorId, now);
       return { selected: false };
     }
-    if (previous) {
+    if (previous)
       await tx.havuzAnswer.update({ where: { id: previous.id }, data: { isSelected: false } });
-      await setHavuzAnswerAward(tx, previous, question.authorId, false, now);
-    }
     await tx.havuzAnswer.update({ where: { id: answer.id }, data: { isSelected: true } });
-    await setHavuzAnswerAward(tx, answer, question.authorId, true, now);
+    const changedAuthors = [
+      ...new Set([previous?.authorId, answer.authorId].filter((id): id is string => Boolean(id))),
+    ].sort();
+    for (const authorId of changedAuthors)
+      await reconcileHavuzAnswerAwards(tx, question.id, authorId, now);
     return { selected: true };
   });
 }
@@ -512,6 +520,15 @@ export async function reportHavuz(
       if (row.status !== 'PUBLISHED' || row.authorId === userId)
         throw codedNotFound('RESOURCE_NOT_FOUND');
     }
+    const existing = await tx.havuzReport.findFirst({
+      where: {
+        reporterId: userId,
+        status: 'OPEN',
+        ...(parsed.target === 'QUESTION' ? { questionId: parsed.id } : { answerId: parsed.id }),
+      },
+      select: { id: true },
+    });
+    if (existing) throw codedConflict('REPORT_ALREADY_OPEN');
     await consumeRateLimit(tx, RATE_LIMITS.havuzReport, userId, now);
     const report = await tx.havuzReport.create({
       data: {

@@ -588,7 +588,7 @@ export async function buildDataExport(
     reports: [
       ...experienceReports.map((row) => ({
         id: row.id,
-        targetType: row.targetType,
+        targetType: row.targetType as 'EXPERIENCE' | 'JOB_POSTING',
         targetId: row.targetId,
         reason: row.reason,
         status: row.status,
@@ -973,26 +973,69 @@ async function loadHavuzExport(db: PrismaClient, userId: string): Promise<DataEx
   const [questions, answers, interests, likes, reports] = await Promise.all([
     db.havuzQuestion.findMany({
       where: { authorId: userId },
-      select: { id: true, text: true, category: true, status: true, createdAt: true },
+      select: {
+        id: true,
+        text: true,
+        departmentIdAtWrite: true,
+        authorRole: true,
+        visibleAt: true,
+        publishedAt: true,
+        category: true,
+        status: true,
+        createdAt: true,
+      },
       orderBy: { id: 'asc' },
     }),
     db.havuzAnswer.findMany({
       where: { authorId: userId },
-      select: { id: true, questionId: true, text: true, status: true, createdAt: true },
+      select: {
+        id: true,
+        questionId: true,
+        text: true,
+        departmentIdAtWrite: true,
+        authorRole: true,
+        visibleAt: true,
+        publishedAt: true,
+        status: true,
+        createdAt: true,
+      },
       orderBy: { id: 'asc' },
     }),
     db.havuzInterest.findMany({ where: { userId }, select: { questionId: true } }),
     db.havuzLike.findMany({ where: { userId }, select: { answerId: true } }),
     db.havuzReport.findMany({
       where: { reporterId: userId },
-      select: { id: true, reason: true, status: true, createdAt: true },
+      select: {
+        id: true,
+        targetType: true,
+        questionId: true,
+        answerId: true,
+        reason: true,
+        status: true,
+        createdAt: true,
+      },
     }),
   ]);
   return {
-    questions: questions.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })),
-    answers: answers.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })),
+    questions: questions.map((row) => ({
+      ...row,
+      visibleAt: row.visibleAt.toISOString(),
+      publishedAt: row.publishedAt?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+    })),
+    answers: answers.map((row) => ({
+      ...row,
+      visibleAt: row.visibleAt.toISOString(),
+      publishedAt: row.publishedAt?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+    })),
     interests,
     likes,
-    reports: reports.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })),
+    reports: reports.map((row) => ({
+      ...row,
+      // Ham değer korunur; beklenmedik enum, genel döküm mühürü tarafından UNREADABLE yapılır.
+      targetType: row.targetType as 'HAVUZ_QUESTION' | 'HAVUZ_ANSWER',
+      createdAt: row.createdAt.toISOString(),
+    })),
   };
 }

@@ -14,11 +14,14 @@ describe('Havuz yayın incelemesi', () => {
     'YÜRÜYÜŞ',
     'boykot',
     'YÛRÛYÛŞ',
+    'MEYDANDA',
+    'eylemde',
+    'yürüyüşe',
   ])('Türkçe eşleşme: %s', (text) => {
     expect(requiresHavuzReview(text)).toBe(true);
   });
-  it('sözcük içindeki benzer dizileri ve normal kampüs sorusunu işaretlemez', () => {
+  it('normal kampüs sorusunu ve sözcük ortasındaki benzer dizileri işaretlemez', () => {
     expect(requiresHavuzReview('Fen fakültesi nerede?')).toBe(false);
-    expect(requiresHavuzReview('eylemli')).toBe(false);
+    expect(requiresHavuzReview('deneyimler nerede?')).toBe(false);
   });
 });

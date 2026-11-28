@@ -5,6 +5,8 @@ import { createPermissions } from '../permissions/guards';
 import { isCodedError } from '@/lib/errors';
 import { requireConsent } from './privacy';
 import { awardPoint } from './points';
+import { reconcileHavuzAnswerAwards } from './havuz-points';
+import { TX_OPTIONS } from './admin-access';
 
 type Tx = Prisma.TransactionClient;
 /** Yayın/puan/bildirim aynı işlemde; kullanıcı satırları içerikten önce sıralı kilitlenir. */
@@ -54,7 +56,7 @@ async function publishQuestion(db: PrismaClient, id: string, authorId: string | 
         now,
       );
     return true;
-  });
+  }, TX_OPTIONS);
 }
 async function publishAnswer(
   db: PrismaClient,
@@ -85,18 +87,7 @@ async function publishAnswer(
       where: { id: row.id },
       data: { status: 'PUBLISHED', publishedAt: now },
     });
-    if (row.authorId && row.authorId !== row.question.authorId && !row.isArchive)
-      await awardPoint(
-        tx,
-        {
-          userId: row.authorId,
-          action: 'FAQ_ANSWER_PARTICIPATION',
-          sourceType: 'FAQ_ANSWER',
-          sourceId: row.id,
-          eventAt: now,
-        },
-        now,
-      );
+    if (!row.isArchive) await reconcileHavuzAnswerAwards(tx, row.questionId, row.authorId, now);
     if (row.question.authorId && row.question.authorId !== row.authorId) {
       const user = await tx.user.findUnique({
         where: { id: row.question.authorId },
@@ -121,7 +112,7 @@ async function publishAnswer(
         });
     }
     return true;
-  });
+  }, TX_OPTIONS);
 }
 /** Dakikalık tarama: işçi kapalı olsa bile bekleyen kayıt kaybolmaz; her geçiş tekrar çalıştırılabilir. */
 export async function publishDueHavuz(db: PrismaClient, now = new Date()) {

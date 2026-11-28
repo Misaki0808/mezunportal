@@ -4,7 +4,7 @@ import { resolveHavuzReportSchema, type ResolveHavuzReportInput } from '@/contra
 import { codedConflict, codedNotFound } from '@/lib/errors';
 import { covers, loadAnyAdmin, TX_OPTIONS } from './admin-access';
 import { recordAdminAction } from './audit';
-import { revokeHavuzSource } from './havuz-points';
+import { reconcileHavuzAnswerAwards, revokeHavuzSource } from './havuz-points';
 
 /** Şikâyet ve hedef güncel bölüm kapsamıyla aynı işlemde incelenir; raportör kimliği dönmez. */
 export async function resolveHavuzReport(
@@ -43,12 +43,16 @@ export async function resolveHavuzReport(
         await tx.havuzQuestion.update({ where: { id: question.id }, data: { status: 'REJECTED' } });
       } else if (report.answer) {
         const answer = report.answer;
+        // Puan uzlaştırması ve hesap silme aynı kullanıcı → cevap kilit sırasını izler.
+        if (answer.authorId)
+          await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${answer.authorId} FOR SHARE`;
         await tx.$queryRaw`SELECT "id" FROM "HavuzAnswer" WHERE "id" = ${answer.id} FOR UPDATE`;
         await revokeHavuzSource(tx, 'FAQ_ANSWER', [answer.id], now);
         await tx.havuzAnswer.update({
           where: { id: answer.id },
           data: { status: 'REJECTED', isSelected: false },
         });
+        await reconcileHavuzAnswerAwards(tx, answer.questionId, answer.authorId, now);
       }
     }
     await tx.havuzReport.update({

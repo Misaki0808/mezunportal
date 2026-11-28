@@ -543,6 +543,10 @@ export const dataExportSchema = z.strictObject({
           .object({
             id: z.string(),
             text: z.string(),
+            departmentIdAtWrite: z.string(),
+            authorRole: z.enum(['STUDENT', 'ALUMNI', 'ACADEMIC']).nullable(),
+            visibleAt: z.string(),
+            publishedAt: z.string().nullable(),
             category: z.enum(['CAMPUS', 'COURSES', 'CAREER', 'OTHER']),
             status: z.enum(['WAITING', 'REVIEW', 'PUBLISHED', 'REJECTED', 'DELETED']),
             createdAt: z.string(),
@@ -555,6 +559,10 @@ export const dataExportSchema = z.strictObject({
             id: z.string(),
             questionId: z.string(),
             text: z.string(),
+            departmentIdAtWrite: z.string(),
+            authorRole: z.enum(['STUDENT', 'ALUMNI', 'ACADEMIC']).nullable(),
+            visibleAt: z.string(),
+            publishedAt: z.string().nullable(),
             status: z.enum(['WAITING', 'REVIEW', 'PUBLISHED', 'REJECTED', 'DELETED']),
             createdAt: z.string(),
           })
@@ -566,6 +574,9 @@ export const dataExportSchema = z.strictObject({
         z
           .object({
             id: z.string(),
+            targetType: z.enum(['HAVUZ_QUESTION', 'HAVUZ_ANSWER']),
+            questionId: z.string().nullable(),
+            answerId: z.string().nullable(),
             reason: z.string(),
             status: z.enum(['OPEN', 'RESOLVED', 'DISMISSED']),
             createdAt: z.string(),

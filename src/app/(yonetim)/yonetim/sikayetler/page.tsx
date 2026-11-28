@@ -1,3 +1,4 @@
+import { unstable_rethrow } from 'next/navigation';
 import { adminAccess } from '@/components/admin/access';
 import { AdminReports } from '@/components/admin/reports';
 import { ErrorState } from '@/components/ui';
@@ -15,7 +16,10 @@ export default async function ReportsPage() {
   const jobs = await listJobPostingReports({}).catch(() => null);
   if (!jobs) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (!jobs.ok) return <ErrorState errorCode={jobs.errorCode} />;
-  const havuz = await listHavuzModeration().catch(() => null);
+  const havuz = await listHavuzModeration().catch((error: unknown) => {
+    unstable_rethrow(error);
+    return null;
+  });
   if (!havuz) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (!havuz.ok) return <ErrorState errorCode={havuz.errorCode} />;
   return (

@@ -23,6 +23,18 @@ test('Havuz gönderisi bekler, başka üyeye gizlidir; yayından sonra cevap ve 
   await loginAs(page, 'student');
   await page.goto('/havuz/sor');
   await waitForHydratedForm(page, 'Soruyu gönder');
+  const formEvidence = process.env.HAVUZ_EVIDENCE_DIR;
+  if (formEvidence) {
+    mkdirSync(formEvidence, { recursive: true });
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.screenshot({
+        path: join(formEvidence, `havuz-form-${width}.png`),
+        fullPage: true,
+      });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
   await page.getByRole('textbox', { name: /Sorun/ }).fill(text);
   await page.getByRole('button', { name: 'Soruyu gönder' }).click();
   await expect(page.getByRole('heading', { name: text })).toBeVisible();
@@ -176,4 +188,57 @@ test('SSS arşivinde eski soran ve cevaplayan HTML ve RSC yanıtına girmez', as
   const redirect = await page.request.get(`/sss/${old.id}`, { maxRedirects: 0 });
   expect(redirect.status()).toBe(308);
   expect(new URL(redirect.headers().location!, page.url()).pathname).toBe(`/havuz/${old.id}`);
+});
+
+test('toplu çağrı sözcüklü soru yalnız bölüm yöneticisi onayından sonra görünür', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const text = 'MEYDANDA öğrenci kulübü standı var mı?';
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginAs(page, 'student');
+  await page.goto('/havuz/sor');
+  await waitForHydratedForm(page, 'Soruyu gönder');
+  await page.getByRole('textbox', { name: /Sorun/ }).fill(text);
+  await page.getByRole('button', { name: 'Soruyu gönder' }).click();
+  await expect(page.getByText('Gönderin incelemeye alındı')).toBeVisible();
+  const question = await db.havuzQuestion.findFirstOrThrow({ where: { text } });
+  const now = new Date();
+  await db.havuzQuestion.update({
+    where: { id: question.id },
+    data: { createdAt: new Date(now.getTime() - 16 * 60_000), visibleAt: now },
+  });
+  const adminContext = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  try {
+    const admin = await adminContext.newPage();
+    await loginAs(admin, 'departmentAdmin');
+    await admin.goto('/yonetim/havuz');
+    const row = admin.locator('li').filter({ hasText: text });
+    await expect(row).toBeVisible();
+    const evidence = process.env.HAVUZ_EVIDENCE_DIR;
+    if (evidence)
+      for (const width of [390, 1440]) {
+        await admin.setViewportSize({ width, height: 900 });
+        await admin.screenshot({
+          path: join(evidence, `havuz-yonetim-${width}.png`),
+          fullPage: true,
+        });
+      }
+    await waitForHydratedControl(admin, 'Yayımla');
+    await row.getByRole('button', { name: 'Yayımla' }).click();
+    await expect(row).toHaveCount(0);
+    await expect
+      .poll(
+        async () =>
+          (await db.havuzQuestion.findUniqueOrThrow({ where: { id: question.id } })).status,
+      )
+      .toBe('PUBLISHED');
+    await page.reload();
+    await expect(page.getByRole('heading', { name: text })).toBeVisible();
+    await expect(page.getByText('Gönderin incelemeye alındı')).toHaveCount(0);
+  } finally {
+    await adminContext.close();
+  }
 });

@@ -5,7 +5,7 @@ import { codedConflict, codedNotFound } from '@/lib/errors';
 import { covers, loadAnyAdmin, readAsAdmin, TX_OPTIONS } from './admin-access';
 import { recordAdminAction } from './audit';
 import { publishDueHavuz } from './havuz-publication';
-import { revokeHavuzSource } from './havuz-points';
+import { reconcileHavuzAnswerAwards, revokeHavuzSource } from './havuz-points';
 import { logUnexpected } from '../unexpected-log';
 
 /** Kuyruk kapsamı, içeriğin yazıldığı andaki bölümdür; şikâyet edenin kimliği dönmez. */
@@ -20,7 +20,7 @@ export async function listHavuzModeration(db: PrismaClient, adminId: string, now
           departmentIdAtWrite: { in: departmentIds },
           status: { in: ['REVIEW', 'WAITING'] },
         },
-        orderBy: { createdAt: 'asc' },
+        orderBy: [{ status: 'desc' }, { createdAt: 'asc' }],
         take: 100,
         select: {
           id: true,
@@ -35,7 +35,7 @@ export async function listHavuzModeration(db: PrismaClient, adminId: string, now
           departmentIdAtWrite: { in: departmentIds },
           status: { in: ['REVIEW', 'WAITING'] },
         },
-        orderBy: { createdAt: 'asc' },
+        orderBy: [{ status: 'desc' }, { createdAt: 'asc' }],
         take: 100,
         select: {
           id: true,
@@ -104,6 +104,13 @@ export async function moderateHavuz(
         data: { status: parsed.decision === 'PUBLISH' ? 'WAITING' : 'REJECTED' },
       });
     } else {
+      // Hesap silme önce kullanıcıyı kilitler; puanları uzlaştırmadan önce aynı sırayı izle.
+      const candidate = await tx.havuzAnswer.findUnique({
+        where: { id: parsed.id },
+        select: { authorId: true },
+      });
+      if (candidate?.authorId)
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${candidate.authorId} FOR SHARE`;
       await tx.$queryRaw`SELECT "id" FROM "HavuzAnswer" WHERE "id" = ${parsed.id} FOR UPDATE`;
       const row = await tx.havuzAnswer.findUnique({ where: { id: parsed.id } });
       if (!row || !(await covers(tx, admin, row.departmentIdAtWrite)))
@@ -120,6 +127,8 @@ export async function moderateHavuz(
           ...(parsed.decision === 'PUBLISH' ? {} : { isSelected: false }),
         },
       });
+      if (parsed.decision !== 'PUBLISH')
+        await reconcileHavuzAnswerAwards(tx, row.questionId, row.authorId, now);
     }
     await recordAdminAction(tx, {
       actor: admin,

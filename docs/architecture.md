@@ -206,8 +206,8 @@ anındaki bölümü görünür. Soru ve cevap en az 15 dakika bekler; toplu ça�
 bölüm yöneticisinin onayını gerektirir. Dakikalık `havuz.publish` taraması bekleyenleri yayına alır;
 işçi kapalıysa kayıt bekler ve işçi dönünce tamamlanır. Bir soruya bir kez merak, bir cevaba bir kez
 beğeni bırakılabilir; kişi kendisine tepki veremez. Soran seçimini değiştirebilir veya kaldırabilir.
-Soru yayınında `FAQ_QUESTION_PUBLISHED`, cevabın yayınında `FAQ_ANSWER_PARTICIPATION`, seçili cevapta
-`FAQ_ANSWER_SELECTED` kullanılır; seçim değişince önceki karşıt kayıt geri alınır, eski karar geri
+Soru yayınında `FAQ_QUESTION_PUBLISHED`, cevabın yayınında soru-yazar ikilisine bir kez
+`FAQ_ANSWER_PARTICIPATION`, seçili cevapta `FAQ_ANSWER_SELECTED` kullanılır; seçim değişince önceki karşıt kayıt geri alınır, eski karar geri
 alındığında yalnız bu nedenle iptal edilen puan tekrar etkinleştirilir. Beğeni puan getirmez.
 Yazarın kendi cevabı puan üretmez. Cevap bildirimi SSS bildirim tercihine uyar. Eski yayımlanmış
 SSS kayıtları kimlik kopyalanmadan arşiv olarak taşınır; eski açık talepler eski tablolarda kalır.

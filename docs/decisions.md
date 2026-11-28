@@ -1306,7 +1306,7 @@ bir tahmindir; mevcut hesapların ve kimlik sağlayıcısından gelen adların �
 
 SSS yerine üniversite içindeki doğrulanmış kullanıcıların soru ve cevap yazdığı Havuz gelir; yeni
 gönderilerde ad, rol ve bölüm görünür. Yayımlanmış eski SSS içeriği yalnız kimliksiz arşiv olarak
-taşınır, açık eski talepler eski tablolarda kalır. 15 dakikalık bekleme, kullanıcı başına 24 saatte
+taşınır, açık eski talepler eski tablolarda kalır. Eski yazarı dolaylı tanımlamamak için arşivde bölüm gösterilmez ve bölüm filtrelerinde arşiv kayıtları yer almaz. 15 dakikalık bekleme, kullanıcı başına 24 saatte
 5 soru/20 cevap ve Türkçe katlanmış toplu çağrı sözcüklerinde bölüm yöneticisi onayı kötüye kullanımı
 yavaşlatır. Merak ve beğeni kişiye birer kez, kendi içeriği hariçtir; beğeni puan getirmez. Soranın
 en iyi cevabı değiştirmesi veya kaldırması puanı aynı işlemde düzeltir.

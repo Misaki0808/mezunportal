@@ -12,7 +12,7 @@ export const HAVUZ_REVIEW_TERMS = [
   'boykot',
 ] as const;
 
-/** Türkçe I/İ ve aksan farkları birleştirilir; kısmi sözcük eşleşmesi yapılmaz. */
+/** Türkçe I/İ ve aksan farkları birleştirilir; sözcük başındaki kök Türkçe ekleriyle de eşleşir. */
 export function requiresHavuzReview(text: string): boolean {
   const normalized = text
     .normalize('NFD')
@@ -20,5 +20,5 @@ export function requiresHavuzReview(text: string): boolean {
     .toLocaleLowerCase('tr-TR')
     .replaceAll('ı', 'i');
   const words = normalized.match(/\p{L}+/gu) ?? [];
-  return words.some((word) => (HAVUZ_REVIEW_TERMS as readonly string[]).includes(word));
+  return words.some((word) => HAVUZ_REVIEW_TERMS.some((term) => word.startsWith(term)));
 }

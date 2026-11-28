@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { notFound } from 'next/navigation';
+import { notFound, unstable_rethrow } from 'next/navigation';
 import { HavuzAnswerForm } from '@/components/havuz/havuz-forms';
 import { HavuzControls } from '@/components/havuz/havuz-controls';
 import { BackLink, ErrorState } from '@/components/ui';
@@ -8,7 +8,10 @@ import { getHavuzQuestion } from '@/server/actions/havuz';
 export const dynamic = 'force-dynamic';
 export default async function HavuzQuestionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const result = await getHavuzQuestion({ id }).catch(() => null);
+  const result = await getHavuzQuestion({ id }).catch((error: unknown) => {
+    unstable_rethrow(error);
+    return null;
+  });
   if (!result) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (
     !result.ok &&
@@ -39,9 +42,7 @@ export default async function HavuzQuestionPage({ params }: { params: Promise<{ 
           text={item.text}
           category={item.category}
           isMine={item.isMine}
-          canEdit={
-            ['WAITING', 'REVIEW'].includes(item.status) && item.visibleAt.getTime() > Date.now()
-          }
+          canEdit={item.canEdit}
           published={item.status === 'PUBLISHED'}
         />
       </article>
@@ -71,10 +72,7 @@ export default async function HavuzQuestionPage({ params }: { params: Promise<{ 
               kind="ANSWER"
               text={answer.text}
               isMine={answer.isMine}
-              canEdit={
-                ['WAITING', 'REVIEW'].includes(answer.status) &&
-                answer.visibleAt.getTime() > Date.now()
-              }
+              canEdit={answer.canEdit}
               published={answer.status === 'PUBLISHED'}
               canSelect={item.isMine}
               isSelected={answer.isSelected}

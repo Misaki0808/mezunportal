@@ -2500,8 +2500,8 @@
         "description": "Randevu talepleri, onaylar, değişiklikler ve yaklaşan randevu hatırlatmaları."
       },
       "FAQ": {
-        "label": "Sık sorulan sorular",
-        "description": "SSS talebinin sonucu ve cevabının yayınlanması."
+        "label": "Havuz ve SSS arşivi",
+        "description": "Havuz soruna gelen uygulama içi cevap bildirimleri ve eski SSS e-postaları."
       },
       "JOB_POSTING": {
         "label": "İlanlar",
@@ -3164,6 +3164,7 @@
     "categoryAll": "Tüm kategoriler",
     "department": "Bölüm",
     "departmentAll": "Tüm bölümler",
+    "archiveFilterNotice": "SSS arşivi, eski anonimliği korumak için bölüm filtresinde gösterilmez.",
     "categories": {
       "CAMPUS": "Kampüs ve günlük hayat",
       "COURSES": "Dersler",

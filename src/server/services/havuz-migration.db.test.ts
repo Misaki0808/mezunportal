@@ -20,6 +20,7 @@ it('mevcut SSS verisi üzerine migration yayımlananı kimliksiz taşır, açık
   const url = new URL(sourceUrl);
   if (!['127.0.0.1', 'localhost'].includes(url.hostname)) throw new Error('yalnız yerel test DB');
   url.pathname = `/${dbName}`;
+  mkdirSync(resolve('.data'), { recursive: true });
   const root = mkdtempSync(resolve('.data/havuz-legacy-'));
   const migrationDir = join(root, 'migrations');
   mkdirSync(migrationDir, { recursive: true });
@@ -28,8 +29,14 @@ it('mevcut SSS verisi üzerine migration yayımlananı kimliksiz taşır, açık
     .map((entry) => entry.name);
   const additions = all.filter((name) => name.includes('_havuz'));
   let client: pg.Client | undefined;
+  const adminUrl = new URL(sourceUrl);
+  adminUrl.pathname = '/postgres';
+  const admin = new pg.Client({ connectionString: adminUrl.toString() });
+  let created = false;
   try {
-    execFileSync('docker', ['exec', 'mezunportal-postgres-1', 'createdb', '-U', 'mezun', dbName]);
+    await admin.connect();
+    await admin.query(`CREATE DATABASE "${dbName}"`);
+    created = true;
     cpSync('prisma/schema.prisma', join(root, 'schema.prisma'));
     cpSync('prisma/migrations/migration_lock.toml', join(root, 'migration_lock.toml'));
     for (const name of all.filter((name) => !additions.includes(name)))
@@ -97,15 +104,8 @@ it('mevcut SSS verisi üzerine migration yayımlananı kimliksiz taşır, açık
     ).not.toContain('DROP TABLE');
   } finally {
     await client?.end();
-    execFileSync('docker', [
-      'exec',
-      'mezunportal-postgres-1',
-      'dropdb',
-      '-U',
-      'mezun',
-      '--if-exists',
-      dbName,
-    ]);
+    if (created) await admin.query(`DROP DATABASE IF EXISTS "${dbName}"`);
+    await admin.end();
     rmSync(root, { recursive: true, force: true });
   }
 }, 120_000);

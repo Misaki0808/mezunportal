@@ -19,7 +19,9 @@ export async function havuzQuestionIds(
   ];
   if (filter.category) conditions.push(Prisma.sql`q."category"::text = ${filter.category}`);
   if (filter.departmentId)
-    conditions.push(Prisma.sql`q."departmentIdAtWrite" = ${filter.departmentId}`);
+    conditions.push(
+      Prisma.sql`NOT q."isArchive" AND q."departmentIdAtWrite" = ${filter.departmentId}`,
+    );
   if (filter.q?.trim() && !terms.length) conditions.push(Prisma.sql`FALSE`);
   for (const term of terms) {
     const fuzzy =

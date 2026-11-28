@@ -107,6 +107,7 @@ export default async function HavuzPage({ searchParams }: { searchParams: Promis
         {filter.sort === 'POPULAR' && <input type="hidden" name="sort" value="POPULAR" />}
         <Button type="submit">{t('searchAction')}</Button>
       </form>
+      {filter.departmentId && <p className="text-sm text-fg-muted">{t('archiveFilterNotice')}</p>}
       {result.data.items.length === 0 ? (
         <EmptyState
           title={filter.q ? t('emptySearch') : t('emptyTitle')}
