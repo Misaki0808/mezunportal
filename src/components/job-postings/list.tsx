@@ -27,13 +27,14 @@ import {
 } from '@/components/ui';
 import { omitEmptyFields } from '@/components/directory/omit-empty-fields';
 import { SharedBy } from './shared-by';
+import { SECTION_PARAM, sectionHref } from './model';
 import { SearchBar } from '@/components/directory/search-bar';
 
 export function PostingCard({ posting }: { posting: JobPostingCard }) {
   const t = useTranslations('jobs');
   const ui = useTranslations('ui');
   const tagLabels = useTranslations('profileTags');
-  const initials = posting.organizationName
+  const initials = (posting.organizationName ?? posting.title)
     .trim()
     .split(/\s+/)
     .slice(0, 2)
@@ -54,26 +55,29 @@ export function PostingCard({ posting }: { posting: JobPostingCard }) {
           {initials}
         </IconChip>
         <div className="min-w-0">
-          <p
-            className="text-xs font-semibold text-fg-muted sm:text-sm"
-            title={posting.organizationName}
-          >
-            {/* Kurum adı telefonda en çok 2 satır (sonra üç nokta); metin iç kutuda kısalır, bağlantı inline-flex olduğundan bağlantıda değil. */}
-            {posting.companyId ? (
-              <Link
-                className="inline-flex min-h-11 max-w-full items-center underline decoration-border-control underline-offset-4"
-                href={`/sirketler/${posting.companyId}`}
-              >
-                <span className="line-clamp-2 min-w-0 break-words sm:line-clamp-none">
+          {/* Proje / ekip arkadaşı ilanında girişim/ekip adı isteğe bağlıdır; boşsa satır çizilmez. */}
+          {posting.organizationName && (
+            <p
+              className="text-xs font-semibold text-fg-muted sm:text-sm"
+              title={posting.organizationName}
+            >
+              {/* Kurum adı telefonda en çok 2 satır (sonra üç nokta); metin iç kutuda kısalır, bağlantı inline-flex olduğundan bağlantıda değil. */}
+              {posting.companyId ? (
+                <Link
+                  className="inline-flex min-h-11 max-w-full items-center underline decoration-border-control underline-offset-4"
+                  href={`/sirketler/${posting.companyId}`}
+                >
+                  <span className="line-clamp-2 min-w-0 break-words sm:line-clamp-none">
+                    {posting.organizationName}
+                  </span>
+                </Link>
+              ) : (
+                <span className="line-clamp-2 break-words sm:line-clamp-none">
                   {posting.organizationName}
                 </span>
-              </Link>
-            ) : (
-              <span className="line-clamp-2 break-words sm:line-clamp-none">
-                {posting.organizationName}
-              </span>
-            )}
-          </p>
+              )}
+            </p>
+          )}
           <h2 className="mt-0.5 break-words text-lg font-bold leading-tight text-fg sm:mt-1 sm:text-xl">
             <Link
               className="press-control flex min-h-11 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-primary"
@@ -135,6 +139,54 @@ export function PostingCard({ posting }: { posting: JobPostingCard }) {
     </Card>
   );
 }
+/**
+ * İki bölüm (kişisel / dışarıdan ilanlar) sekmeleri. Sekmeler adres değiştirir (`?tur=`), bu yüzden bağlantıdır ve paylaşılabilir;
+ * arama ve süzgeçler korunur, sayfa sıfırlanır. Sayılar aynı arama ve süzgeçlere göredir. Telefonda iki eşit sekme (≥ 44 px).
+ */
+function SectionTabs({
+  filters,
+  page,
+}: {
+  filters: SearchJobPostingsInput;
+  page: JobPostingPage;
+}) {
+  const t = useTranslations('jobs');
+  const tabs = [
+    { section: 'PERSONAL', label: t('sectionPersonal'), count: page.counts.personal },
+    { section: 'EXTERNAL', label: t('sectionExternal'), count: page.counts.external },
+  ] as const;
+  return (
+    <div className="mb-3 sm:mb-5">
+      <nav
+        aria-label={t('sectionsLabel')}
+        className="grid grid-cols-2 gap-1 rounded-card border border-border bg-surface-strong p-1"
+      >
+        {tabs.map((tab) => {
+          const current = tab.section === page.section;
+          return (
+            <Link
+              key={tab.section}
+              href={sectionHref(filters, tab.section)}
+              aria-current={current ? 'page' : undefined}
+              data-section-tab={tab.section}
+              className={`press-control flex min-h-11 flex-col items-center justify-center rounded-control px-2 py-1 text-center text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary sm:flex-row sm:gap-2 sm:text-base ${current ? 'bg-primary text-on-primary shadow-sm' : 'text-fg hover:bg-surface'}`}
+            >
+              <span>{tab.label}</span>
+              <span className={`text-xs sm:text-sm ${current ? 'text-on-primary' : 'text-fg-muted'}`}>
+                ({tab.count})
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+      {/* Telefonda ilk ekrana iki kart sığmalı: açıklama yalnız sm ve üstünde. */}
+      <p className="mt-2 hidden text-sm text-fg-muted sm:block">
+        {t(page.section === 'PERSONAL' ? 'sectionPersonalHint' : 'sectionExternalHint')}
+      </p>
+    </div>
+  );
+}
+
 export function PostingList({
   page,
   filters,
@@ -157,6 +209,13 @@ export function PostingList({
   const [open, setOpen] = useState(false);
   const [filterEpoch, setFilterEpoch] = useState(0);
   const [navigating, setNavigating] = useState(false);
+  const section = page.section;
+  const sectionParam = SECTION_PARAM[section];
+  // Proje / ekip arkadaşı yalnız kişisel ilanda olur: dışarıdan sekmesinde seçenek sunulmaz.
+  const otherSection = section === 'PERSONAL' ? ('EXTERNAL' as const) : ('PERSONAL' as const);
+  const otherCount = section === 'PERSONAL' ? page.counts.external : page.counts.personal;
+  const otherLabel = otherSection === 'PERSONAL' ? 'sectionPersonal' : 'sectionExternal';
+  const kinds = section === 'PERSONAL' ? (['INTERNSHIP', 'JOB', 'PROJECT'] as const) : (['INTERNSHIP', 'JOB'] as const);
   const filterFields = (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <Field label={t('department')}>
@@ -209,8 +268,11 @@ export function PostingList({
         {(props) => (
           <Select {...props} name="kind" defaultValue={filters.kind ?? ''}>
             <option value="">{t('allTypes')}</option>
-            <option value="INTERNSHIP">{t('INTERNSHIP')}</option>
-            <option value="JOB">{t('JOB')}</option>
+            {kinds.map((kind) => (
+              <option key={kind} value={kind}>
+                {t(kind)}
+              </option>
+            ))}
           </Select>
         )}
       </Field>
@@ -259,9 +321,16 @@ export function PostingList({
   function pageHref(target: number) {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(filters)) {
-      if (key !== 'page' && key !== 'pageSize' && value !== undefined && value !== false)
+      if (
+        key !== 'page' &&
+        key !== 'pageSize' &&
+        key !== 'section' &&
+        value !== undefined &&
+        value !== false
+      )
         params.set(key, String(value));
     }
+    params.set('tur', sectionParam);
     if (target > 1) params.set('page', String(target));
     return `/ilanlar${params.size ? `?${params}` : ''}`;
   }
@@ -279,12 +348,14 @@ export function PostingList({
       if (
         key !== 'page' &&
         key !== 'pageSize' &&
+        key !== 'section' &&
         value !== undefined &&
         value !== false &&
         value !== ''
       )
         params.set(key, String(value));
     }
+    params.set('tur', sectionParam);
     setNavigating(true);
     router.push(`/ilanlar${params.size ? `?${params}` : ''}`);
   }
@@ -321,6 +392,7 @@ export function PostingList({
           </div>
         )}
       </header>
+      <SectionTabs filters={filters} page={page} />
       <div className="mb-2 flex min-w-0 flex-wrap items-start gap-2 sm:mb-6">
         <SearchBar
           action="/ilanlar"
@@ -354,6 +426,7 @@ export function PostingList({
             maxLength: 100,
           }}
         >
+          <input type="hidden" name="tur" value={sectionParam} />
           <details
             className="mt-4 hidden lg:block"
             open={Boolean(
@@ -375,7 +448,7 @@ export function PostingList({
           role="group"
           aria-label={t('filters')}
         >
-          {(['INTERNSHIP', 'JOB'] as const).map((kind) => (
+          {kinds.map((kind) => (
             <button
               key={kind}
               type="button"
@@ -445,6 +518,7 @@ export function PostingList({
           onSubmit={() => setNavigating(true)}
         >
           <input type="hidden" name="q" value={query} />
+          <input type="hidden" name="tur" value={sectionParam} />
           {filterFields}
         </form>
       </Sheet>
@@ -454,7 +528,7 @@ export function PostingList({
         )}
         {filtered && (
           <Link
-            href="/ilanlar"
+            href={`/ilanlar?tur=${sectionParam}`}
             className="press-control inline-flex min-h-11 items-center font-medium text-primary hover:underline"
           >
             {t('clear')}
@@ -483,11 +557,31 @@ export function PostingList({
       ) : (
         <div className="rounded-card border border-dashed border-border bg-surface">
           <EmptyState
-            title={t(filtered ? 'emptyTitle' : 'emptyNoneTitle')}
-            description={t(filtered ? 'emptyFiltered' : canPost ? 'emptyBodyPoster' : 'emptyBody')}
+            title={t(
+              filtered
+                ? 'emptyTitle'
+                : section === 'PERSONAL'
+                  ? 'emptyPersonalTitle'
+                  : 'emptyExternalTitle',
+            )}
+            description={
+              otherCount > 0
+                ? t('otherSectionHint', { section: t(otherLabel), count: otherCount })
+                : t(filtered ? 'emptyFiltered' : canPost ? 'emptyBodyPoster' : 'emptyBody')
+            }
             action={
-              filtered ? (
-                <Link href="/ilanlar" className={buttonClasses({ variant: 'secondary' })}>
+              otherCount > 0 ? (
+                <Link
+                  href={sectionHref(filters, otherSection)}
+                  className={buttonClasses({ variant: 'secondary' })}
+                >
+                  {t('openSection', { section: t(otherLabel) })}
+                </Link>
+              ) : filtered ? (
+                <Link
+                  href={`/ilanlar?tur=${sectionParam}`}
+                  className={buttonClasses({ variant: 'secondary' })}
+                >
                   {t('clear')}
                 </Link>
               ) : canPost ? (

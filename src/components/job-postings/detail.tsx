@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import messages from '../../../messages/tr.json';
 import { useTranslations } from 'next-intl';
-import { parseApplyUrl, type JobPostingDetail } from '@/contracts/job-postings';
+import { jobPostingSectionOf, parseApplyUrl, type JobPostingDetail } from '@/contracts/job-postings';
 import { BackLink, Badge, PageHeader, buttonClasses } from '@/components/ui';
 import { ReportPosting } from './report';
 import { SharedBy } from './shared-by';
@@ -33,6 +33,7 @@ export function PostingDetail({
     </Link>
   ) : undefined;
   const place = posting.location ?? (posting.isRemote ? t('remoteLabel') : t('unknownLocation'));
+  const personal = jobPostingSectionOf(posting.applyMethod) === 'PERSONAL';
   return (
     <article className="w-full min-w-0">
       <BackLink href="/ilanlar">{t('back')}</BackLink>
@@ -79,27 +80,33 @@ export function PostingDetail({
           className="rounded-card border border-border bg-surface p-5 shadow-card max-lg:order-first lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1"
         >
           <dl className="grid grid-cols-1 gap-4">
-            <div>
-              <dt className="text-sm text-fg-muted">{t('company')}</dt>
-              <dd className="break-words text-base font-semibold text-fg">
-                {posting.companyId ? (
-                  <Link
-                    className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
-                    href={`/sirketler/${posting.companyId}`}
-                  >
-                    {posting.organizationName}
-                  </Link>
-                ) : (
-                  posting.organizationName
-                )}
-              </dd>
-            </div>
-            {posting.authorKind === 'STUDENT' && (
+            {posting.organizationName && (
+              <div>
+                <dt className="text-sm text-fg-muted">
+                  {posting.kind === 'PROJECT' ? t('teamLabel') : t('company')}
+                </dt>
+                <dd className="break-words text-base font-semibold text-fg">
+                  {posting.companyId ? (
+                    <Link
+                      className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+                      href={`/sirketler/${posting.companyId}`}
+                    >
+                      {posting.organizationName}
+                    </Link>
+                  ) : (
+                    posting.organizationName
+                  )}
+                </dd>
+              </div>
+            )}
+            {(personal || posting.authorKind === 'STUDENT' || posting.sourceHost) && (
               <div>
                 <dt className="text-sm text-fg-muted">{t('sharedBy')}</dt>
                 <dd className="break-words text-base text-fg">
                   <SharedBy posting={posting} stacked />
-                  <span className="mt-1 block text-sm text-fg-muted">{t('sharedNote')}</span>
+                  <span className="mt-1 block text-sm text-fg-muted">
+                    {t(personal ? 'personalNote' : 'sharedNote')}
+                  </span>
                 </dd>
               </div>
             )}

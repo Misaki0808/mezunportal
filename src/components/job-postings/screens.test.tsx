@@ -32,12 +32,20 @@ const options = {
   remoteCount: 0,
 };
 const context: JobPostingFormContext = {
-  authorDepartments: [{ id: 'dep', name: 'YBS', urlOnly: false }],
+  authorDepartments: [{ id: 'dep', name: 'YBS' }],
   availableTags: [],
   targetDepartments: [{ id: 'dep', name: 'YBS', facultyName: 'İşletme' }],
   limits: { maxDays: 60, submitLimit: 5, submitWindowDays: 30, maxTargets: 10 },
 };
-const emptyPage = { items: [], total: 0, page: 1, pageSize: 20 };
+const sections = { section: 'PERSONAL' as const, counts: { personal: 1, external: 0 } };
+const emptyPage = {
+  items: [],
+  total: 0,
+  page: 1,
+  pageSize: 20,
+  section: 'PERSONAL' as const,
+  counts: { personal: 0, external: 0 },
+};
 it('ilan yokken paylaşma yetkisi olmayan üye: sıfır sayaç yok ve tek eylem (profil) yazılır', () => {
   renderWithToasts(<PostingList canPost={false} filters={{}} options={options} page={emptyPage} />);
   expect(screen.getByText('Henüz ilan paylaşılmadı')).toBeVisible();
@@ -67,7 +75,7 @@ it('ilan varken ilan paylaşabilen rolde "İlan paylaş" başlıkta kalır (bug�
       canPost
       filters={{}}
       options={options}
-      page={{ items: [posting], total: 1, page: 1, pageSize: 20 }}
+      page={{ items: [posting], total: 1, page: 1, pageSize: 20, ...sections }}
     />,
   );
   const post = screen.getAllByRole('link', { name: 'İlan paylaş' });
@@ -80,7 +88,7 @@ it('aralık dışı sayfada sayaç ile "henüz ilan yok" çelişmez: bu sayfa bo
       canPost={false}
       filters={{ q: 'staj' }}
       options={options}
-      page={{ items: [], total: 12, page: 5, pageSize: 20 }}
+      page={{ items: [], total: 12, page: 5, pageSize: 20, ...sections }}
     />,
   );
   expect(screen.getByText('12 ilan')).toBeVisible();
@@ -108,7 +116,7 @@ it('uzun konum rozetinde üç nokta çalışır: metin rozetin içinde kendi kut
       canPost={false}
       filters={{}}
       options={options}
-      page={{ items: [{ ...posting, location }], total: 1, page: 1, pageSize: 20 }}
+      page={{ items: [{ ...posting, location }], total: 1, page: 1, pageSize: 20, ...sections }}
     />,
   );
   const text = screen.getByText(location);
@@ -134,6 +142,7 @@ it('telefonda uzun kurum adı en çok 2 satırda üç noktayla kısalır (bağla
         total: 2,
         page: 1,
         pageSize: 20,
+        ...sections,
       }}
     />,
   );
@@ -155,7 +164,7 @@ it('"İncele" bağlantıları ilan başlığıyla adlanır; görünen metin ayn�
       canPost={false}
       filters={{}}
       options={options}
-      page={{ items: [posting, other], total: 2, page: 1, pageSize: 20 }}
+      page={{ items: [posting, other], total: 2, page: 1, pageSize: 20, ...sections }}
     />,
   );
   const first = screen.getByRole('link', { name: 'İncele: Yazılım stajyeri' });
@@ -170,7 +179,7 @@ it('ilan paylaşamayan üyeye (1-2-3. sınıf) paylaşma sunulmaz, nedeni ve yol
       canPost={false}
       filters={{ q: 'staj', location: 'İstanbul', organizationName: 'Örnek Kurum' }}
       options={options}
-      page={{ items: [posting], total: 25, page: 1, pageSize: 20 }}
+      page={{ items: [posting], total: 25, page: 1, pageSize: 20, ...sections }}
     />,
   );
   expect(screen.queryByRole('link', { name: 'İlan paylaş' })).not.toBeInTheDocument();
@@ -196,7 +205,7 @@ it('ilan paylaşabilen üyeye paylaşma çağrısı ve "sen de paylaşabilirsin"
       canPost
       filters={{}}
       options={options}
-      page={{ items: [posting], total: 1, page: 1, pageSize: 20 }}
+      page={{ items: [posting], total: 1, page: 1, pageSize: 20, ...sections }}
     />,
   );
   expect(screen.getAllByRole('link', { name: 'İlan paylaş' }).length).toBeGreaterThan(0);
@@ -211,7 +220,7 @@ it('ilan hızlı yongası önceki arama ve kurumu korur, sayfayı sıfırlar', (
       canPost={false}
       filters={{ q: 'staj', organizationName: 'Örnek Kurum', page: 3 }}
       options={options}
-      page={{ items: [posting], total: 25, page: 3, pageSize: 20 }}
+      page={{ items: [posting], total: 25, page: 3, pageSize: 20, ...sections }}
     />,
   );
   const quick = screen.getByRole('group', { name: 'Filtreler' });
@@ -228,7 +237,7 @@ it('seçili ilan yongası temaya duyarlı yazı rengi kullanır (koyu temada oku
       canPost={false}
       filters={{ remote: true }}
       options={options}
-      page={{ items: [posting], total: 1, page: 1, pageSize: 20 }}
+      page={{ items: [posting], total: 1, page: 1, pageSize: 20, ...sections }}
     />,
   );
   const remote = within(screen.getByRole('group', { name: 'Filtreler' })).getByRole('button', {
@@ -245,7 +254,7 @@ it('arama taslağı hızlı filtreyle URL’ye taşınır; tek karakter alan hat
       canPost={false}
       filters={{}}
       options={options}
-      page={{ items: [posting], total: 1, page: 1, pageSize: 20 }}
+      page={{ items: [posting], total: 1, page: 1, pageSize: 20, ...sections }}
     />,
   );
   const search = screen.getByRole('searchbox', { name: 'Pozisyon veya kurum ara' });
@@ -771,7 +780,7 @@ it('ilan araması ortak SearchBar: ipucu açıklama olarak okunur; Ara ve Filtre
       canPost={false}
       filters={{}}
       options={options}
-      page={{ items: [posting], total: 1, page: 1, pageSize: 20 }}
+      page={{ items: [posting], total: 1, page: 1, pageSize: 20, ...sections }}
     />,
   );
 
@@ -796,7 +805,7 @@ it('mobil süzgeçler alt sayfada uygulanır ve arama metni korunur', async () =
       canPost={false}
       filters={{ q: 'tasarım' }}
       options={options}
-      page={{ items: [posting], total: 1, page: 1, pageSize: 20 }}
+      page={{ items: [posting], total: 1, page: 1, pageSize: 20, ...sections }}
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Filtreler' }));
@@ -1028,7 +1037,7 @@ it('uzaktan filtre kutusu forma aynı ad ve değeri taşır', async () => {
       canPost={false}
       filters={{ remote: true }}
       options={options}
-      page={{ items: [posting], total: 1, page: 1, pageSize: 20 }}
+      page={{ items: [posting], total: 1, page: 1, pageSize: 20, ...sections }}
     />,
   );
   const remote = document.querySelector<HTMLInputElement>('input[name="remote"]')!;
@@ -1121,7 +1130,7 @@ it('sektör seçimi paylaşılabilir filtreye ve sayfa bağlantısına taşını
       filters={{ sectorId }}
       options={options}
       sectors={[{ id: sectorId, name: 'Havacılık' }]}
-      page={{ items: [posting], total: 25, page: 1, pageSize: 20 }}
+      page={{ items: [posting], total: 25, page: 1, pageSize: 20, ...sections }}
     />,
   );
   const sector = screen.getByLabelText('Sektör');
@@ -1241,7 +1250,9 @@ it('detayda öğrenci paylaşımı: paylaşan türü, kaynak alan adı ve "kabul
     'https://www.youthall.com/ilan/42',
   );
   unmount();
-  renderWithToasts(<PostingDetail posting={{ ...detail, authorKind: 'ALUMNI' }} />);
+  renderWithToasts(
+    <PostingDetail posting={{ ...detail, authorKind: 'ALUMNI', sourceHost: null }} />,
+  );
   expect(screen.queryByText('Paylaşan')).not.toBeInTheDocument();
   expect(screen.queryByText(/kabul garantisi/)).not.toBeInTheDocument();
 });
@@ -1250,30 +1261,43 @@ it('ilanlar başlığı kabul garantisi ima etmez: "Staj ve iş ilanları", payl
   renderWithToasts(<PostingList canPost filters={{}} options={options} page={emptyPage} />);
   expect(screen.queryByText(/Bir sonraki adımın burada/)).not.toBeInTheDocument();
   expect(screen.getAllByText('Staj ve iş ilanları').length).toBeGreaterThan(0);
-  const subtitle = screen.getByText(/sen de paylaşabilirsin/);
+  const subtitle = screen.getByText(/İlan paylaşabilirsin/);
   expect(subtitle).toHaveTextContent(/her ilan bölüm onayından geçer/);
   expect(subtitle.textContent ?? '').not.toMatch(/garanti|kesin|mutlaka|işe al/i);
   // Telefon için kısa açıklama da aynı sözü verir: paylaşılan ve bölüm onaylı.
-  const compact = screen.getByText('Topluluğun paylaştığı, bölüm onaylı ilanlar.');
+  const compact = screen.getByText('Kişisel ve dışarıdan ilanlar; hepsi bölüm onaylı.');
   expect(compact.textContent ?? '').not.toMatch(/garanti|kesin|mutlaka|işe al/i);
   expect(screen.getAllByRole('link', { name: 'İlan paylaş' }).length).toBeGreaterThan(0);
 });
 
-const studentContext: JobPostingFormContext = {
-  ...context,
-  authorDepartments: [{ id: 'dep', name: 'YBS', urlOnly: true }],
-};
-
-it('öğrenci formu (urlOnly): başvuru yolu seçimi yok, ilanın asıl sayfası istenir ve kayıtta URL yöntemi gider', async () => {
-  const save = vi.fn().mockResolvedValue({ ok: true, data: { id: 'draft-student' } });
-  renderWithToasts(<PostingEditor context={studentContext} save={save} submit={vi.fn()} />);
+const fillBasics = (kindName?: string) => {
+  if (kindName)
+    fireEvent.change(screen.getByLabelText(/İlan türü/), { target: { value: kindName } });
   fireEvent.change(screen.getByLabelText(/Pozisyon adı/), {
     target: { value: 'Yazılım stajyeri' },
   });
+};
+
+it('ilan formu (kart 580): "Ne paylaşıyorsun?" seçilmeden devam edilmez, hata ilk adımda bu soruya bağlanır', () => {
+  renderWithToasts(<PostingEditor context={context} save={vi.fn()} submit={vi.fn()} />);
+  expect(screen.getByRole('group', { name: 'Ne paylaşıyorsun?' })).toBeVisible();
+  fillBasics();
   fireEvent.change(screen.getByLabelText(/Kurum adı/), { target: { value: 'Örnek Kurum' } });
   fireEvent.click(screen.getByRole('button', { name: 'Devam et' }));
+  expect(screen.getByText('Ne paylaştığını seç.')).toBeVisible();
+  expect(screen.queryByLabelText(/Açıklama/)).not.toBeInTheDocument();
+  // Başvuru yolu seçimi artık yok: yol, seçilen bölümden türer.
   expect(screen.queryByLabelText(/Başvuru yolu/)).not.toBeInTheDocument();
-  expect(screen.queryByRole('option', { name: 'İletişim talebi' })).not.toBeInTheDocument();
+});
+
+it('dışarıdan ilan: proje türü sunulmaz, ilanın asıl sayfası istenir, kayıtta URL yöntemi gider', async () => {
+  const save = vi.fn().mockResolvedValue({ ok: true, data: { id: 'draft-external' } });
+  renderWithToasts(<PostingEditor context={context} save={save} submit={vi.fn()} />);
+  fireEvent.click(screen.getByRole('radio', { name: /Başka bir sitede gördüğüm ilan/ }));
+  expect(screen.queryByRole('option', { name: 'Proje / ekip arkadaşı' })).not.toBeInTheDocument();
+  fillBasics();
+  fireEvent.change(screen.getByLabelText(/Kurum adı/), { target: { value: 'Örnek Kurum' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Devam et' }));
   expect(screen.getByText(/başvuru o sayfada yapılır/)).toBeVisible();
   expect(screen.queryByLabelText(/HTTPS başvuru bağlantısı/)).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText(/İlanın asıl sayfası/), {
@@ -1284,6 +1308,7 @@ it('öğrenci formu (urlOnly): başvuru yolu seçimi yok, ilanın asıl sayfası
     expect(save).toHaveBeenCalledWith(
       expect.objectContaining({
         content: expect.objectContaining({
+          kind: 'INTERNSHIP',
           applyMethod: 'URL',
           applyUrl: 'https://youthall.com/ilan/1',
         }),
@@ -1292,14 +1317,46 @@ it('öğrenci formu (urlOnly): başvuru yolu seçimi yok, ilanın asıl sayfası
   );
 });
 
-it('mezun formu (urlOnly değil): başvuru yolu seçimi ve iletişim talebi seçeneği durur', () => {
-  renderWithToasts(<PostingEditor context={context} save={vi.fn()} submit={vi.fn()} />);
-  fireEvent.change(screen.getByLabelText(/Pozisyon adı/), {
-    target: { value: 'Yazılım stajyeri' },
-  });
-  fireEvent.change(screen.getByLabelText(/Kurum adı/), { target: { value: 'Örnek Kurum' } });
+it('kişisel ilan: proje / ekip arkadaşı seçilir, girişim/ekip adı isteğe bağlıdır, kayıtta iletişim talebi gider ve bağlantı istenmez', async () => {
+  const save = vi.fn().mockResolvedValue({ ok: true, data: { id: 'draft-personal' } });
+  renderWithToasts(<PostingEditor context={context} save={save} submit={vi.fn()} />);
+  fireEvent.click(screen.getByRole('radio', { name: /Kendi ilanım/ }));
+  fillBasics('PROJECT');
+  expect(screen.getByLabelText(/Girişim \/ ekip adı/)).toBeVisible();
+  expect(screen.queryByLabelText(/^Kurum adı/)).not.toBeInTheDocument();
+  // Ekip adı boş: ikinci adıma geçilir (isteğe bağlı).
   fireEvent.click(screen.getByRole('button', { name: 'Devam et' }));
-  expect(screen.getByLabelText(/Başvuru yolu/)).toBeVisible();
-  expect(screen.getByRole('option', { name: 'İletişim talebi' })).toBeInTheDocument();
-  expect(screen.queryByText(/başvuru o sayfada yapılır/)).not.toBeInTheDocument();
+  expect(screen.getByText(/Başvurular sana iletişim talebiyle gelir/)).toBeVisible();
+  expect(screen.queryByLabelText(/asıl sayfası|HTTPS başvuru/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Taslağı kaydet' }));
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: expect.objectContaining({
+          kind: 'PROJECT',
+          organizationName: null,
+          applyMethod: 'CONTACT_REQUEST',
+          applyUrl: null,
+        }),
+      }),
+    ),
+  );
+});
+
+it('proje türü seçiliyken dışarıdan ilana geçilirse tür staja döner (proje yalnız kişisel ilanda olur)', () => {
+  renderWithToasts(<PostingEditor context={context} save={vi.fn()} submit={vi.fn()} />);
+  fireEvent.click(screen.getByRole('radio', { name: /Kendi ilanım/ }));
+  fillBasics('PROJECT');
+  expect(screen.getByLabelText(/İlan türü/)).toHaveValue('PROJECT');
+  fireEvent.click(screen.getByRole('radio', { name: /Başka bir sitede gördüğüm ilan/ }));
+  expect(screen.getByLabelText(/İlan türü/)).toHaveValue('INTERNSHIP');
+});
+
+it('kurum adı proje dışındaki türlerde zorunludur', () => {
+  renderWithToasts(<PostingEditor context={context} save={vi.fn()} submit={vi.fn()} />);
+  fireEvent.click(screen.getByRole('radio', { name: /Kendi ilanım/ }));
+  fillBasics();
+  fireEvent.click(screen.getByRole('button', { name: 'Devam et' }));
+  expect(screen.getByText('İşaretli alanları kontrol et.')).toBeVisible();
+  expect(screen.queryByLabelText(/Açıklama/)).not.toBeInTheDocument();
 });

@@ -8,10 +8,18 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState, useTransition } from 'react';
 import { useQueueFocus } from '@/components/admin/use-queue-focus';
 import { useRefillWhenEmpty } from '@/components/admin/use-refill-when-empty';
-import { parseApplyUrl, reviewJobPostingSchema } from '@/contracts/job-postings';
+import {
+  jobPostingSectionOf,
+  parseApplyUrl,
+  reviewJobPostingSchema,
+  type JobApplyMethod,
+} from '@/contracts/job-postings';
 import { ADMIN_REASON_MAX, ADMIN_REASON_MIN } from '@/contracts/admin';
 import { userTextLength } from '@/lib/user-text';
 import { formatDeadline } from './model';
+
+const sectionOf = (item: { applyMethod: JobApplyMethod | null }) =>
+  jobPostingSectionOf(item.applyMethod);
 import type {
   CloseJobPostingOutput,
   JobPostingIdInput,
@@ -139,6 +147,13 @@ export function MyPostings({
                   {t(`status.${item.status}`)}
                 </Badge>
               </div>
+              {sectionOf(item) && (
+                <p className="text-sm text-fg-muted" data-posting-section={sectionOf(item)}>
+                  {t(sectionOf(item) === 'PERSONAL' ? 'sectionPersonalOne' : 'sectionExternalOne')}
+                  {' · '}
+                  {t(item.kind)}
+                </p>
+              )}
               {item.publishedAt && item.matchReach && (
                 <p className="text-sm text-fg-muted">
                   {item.matchReach.belowThreshold
@@ -311,11 +326,20 @@ export function PostingModeration({
                 data-queue-row={item.id}
                 className="lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-6"
               >
-                <Badge tone="warning" className="w-fit">
-                  {t('status.PENDING')}
-                </Badge>
-                <p className="break-words text-sm text-fg-muted">
-                  {item.organizationName} · {t('reviewedBy', { name: item.author.displayName })}
+                <div className="flex flex-wrap gap-2">
+                  <Badge tone="warning" className="w-fit">
+                    {t('status.PENDING')}
+                  </Badge>
+                  <Badge tone="info" className="w-fit" data-posting-section={sectionOf(item)}>
+                    {t(sectionOf(item) === 'PERSONAL' ? 'sectionPersonalOne' : 'sectionExternalOne')}
+                  </Badge>
+                  <Badge tone="category" className="w-fit">
+                    {t(item.kind)}
+                  </Badge>
+                </div>
+                <p className="mt-2 break-words text-sm text-fg-muted">
+                  {item.organizationName ? `${item.organizationName} · ` : ''}
+                  {t('reviewedBy', { name: item.author.displayName })}
                   {item.author.role === 'STUDENT' && ` (${t('roleStudent')})`}
                 </p>
                 <h2 className="mt-2 break-words text-xl font-bold">{item.title}</h2>

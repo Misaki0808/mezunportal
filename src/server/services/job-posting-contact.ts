@@ -1,4 +1,5 @@
 import 'server-only';
+import messages from '../../../messages/tr.json';
 
 import {
   JOB_POSTING_CONTACT_NOT_REQUESTABLE,
@@ -74,7 +75,8 @@ export async function requestJobPostingContact(
       source: 'JOB_POSTING',
       jobPostingId: parsed.jobPostingId,
       title: target.title,
-      organization: target.organizationName,
+      // Proje / ekip arkadaşı ilanında ekip adı isteğe bağlıdır; talep özeti (DB CHECK: dolu) türün adıyla tamamlanır.
+      organization: target.organizationName ?? messages.jobs.PROJECT,
     },
   );
   return requestJobPostingContactOutputSchema.parse({

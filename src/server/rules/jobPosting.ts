@@ -143,18 +143,6 @@ export function canPostAnywhere(memberships: readonly AuthorMembershipFact[], no
   );
 }
 
-/**
- * Yazar bu bölümde yalnız öğrenci mi: yalnız `URL` (başka yerde görülen ilanın https bağlantısı) yöntemiyle ilan paylaşabilir,
- * `CONTACT_REQUEST` (mezunun kendi adına iletişim talebi) mezun/akademisyene özgüdür.
- */
-export function isUrlOnlyAuthor(
-  memberships: readonly AuthorMembershipFact[],
-  departmentId: string,
-  now: Date,
-): boolean {
-  return postingAuthorRole(memberships, departmentId, now) === 'STUDENT';
-}
-
 /** Yazar yalnız taslağı ve reddedilmiş ilanı düzenler. */
 export function canEditPosting(status: JobPostingStatus): boolean {
   return status === 'DRAFT' || status === 'REJECTED';
