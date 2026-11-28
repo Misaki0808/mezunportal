@@ -29,6 +29,7 @@ vi.mock('@/server/actions/experience', () => ({
 }));
 vi.mock('@/server/actions/faq', () => ({ getFaqItem: mocks.load }));
 vi.mock('@/server/actions/companies', () => ({ getCompany: mocks.load }));
+vi.mock('@/server/actions/messaging', () => ({ getConversation: mocks.load }));
 import { rejectMissingDetail } from './detail-route';
 
 beforeEach(() => {
@@ -48,6 +49,7 @@ describe('ayrıntı 404 ön denetimi', () => {
     ['experience', '/deneyim/abc', { experienceId: 'abc' }],
     ['faq', '/sss/abc', { id: 'abc' }],
     ['posting', '/sirketler/ornek', { slug: 'ornek' }],
+    ['conversation', '/mesajlar/abc', { conversationId: 'abc' }],
   ] as const)('%s %s yetkili servis yok derse 404', async (group, path, argument) => {
     mocks.path = path;
     mocks.load.mockResolvedValue({ ok: false, errorCode: 'RESOURCE_NOT_FOUND' });
@@ -110,6 +112,8 @@ describe('ayrıntı 404 ön denetimi', () => {
   it.each([
     ['posting', '/ilanlar/yeni'],
     ['experience', '/deneyim/yeni'],
+    ['conversation', '/mesajlar/yeni'],
+    ['conversation', '/mesajlar/ayarlar'],
   ] as const)('%s yeni formunu ayrıntı sanmaz', async (group, path) => {
     mocks.path = path;
     await rejectMissingDetail(group);

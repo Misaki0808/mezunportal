@@ -51,7 +51,11 @@ describe('splitMessageText', () => {
   it('HTML etiketi bağlantıya dönüşmez ve parçalar birleşince özgün metni verir', () => {
     const text = 'a <a href="https://evil.example">x</a> https://ok.example/yol b';
     const segments = splitMessageText(text);
-    expect(segments.filter((segment) => segment.type === 'link')).toHaveLength(1);
+    // Etiket yorumlanmaz: `<a href="` düz metin kalır; metindeki gerçek https adresleri ekranda yazıldığı gibi bağlantı olur.
+    expect(segments[0]).toEqual({ type: 'text', text: 'a <a href="' });
+    expect(
+      segments.filter((segment) => segment.type === 'link').map((segment) => segment.text),
+    ).toEqual(['https://evil.example', 'https://ok.example/yol']);
     expect(join(text)).toBe(text);
   });
 

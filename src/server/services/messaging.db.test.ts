@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ZodError } from 'zod';
 
 import { MESSAGE_MAX_LENGTH, MESSAGE_REQUEST_MAX_LENGTH } from '@/contracts/messaging';
 import { isCodedError } from '@/lib/errors';
@@ -64,6 +65,16 @@ async function member(departmentId = inst.deptA1, name?: string) {
   await grantRequiredConsents(db, userId);
   return userId;
 }
+/** Servis girdiyi `schema.parse` ile doğrular (ZodError); eylem katmanı bunu VALIDATION_INVALID'e çevirir. */
+async function expectInvalid(promise: Promise<unknown>) {
+  const error = await promise.then(
+    () => null,
+    (caught: unknown) => caught,
+  );
+  const invalid =
+    error instanceof ZodError || (isCodedError(error) && error.code === 'VALIDATION_INVALID');
+  expect(invalid, `geçersiz girdi hatası bekleniyordu; gelen: ${String(error)}`).toBe(true);
+}
 const ask = (from: string, to: string, body = 'Merhaba, kısaca tanışmak isterim.', now = NOW) =>
   startConversation(db, from, { targetUserId: to, body }, now);
 /** Kabul edilmiş sohbet: `a` istek atar, `b` kabul eder. */
@@ -83,6 +94,7 @@ async function confirmedAppointment(mentorId: string, menteeId: string) {
       mode: 'ONLINE',
       status: 'CONFIRMED',
       expiresAt: new Date(NOW.getTime() + DAY),
+      decidedAt: NOW,
     },
   });
 }
@@ -139,16 +151,15 @@ describe('mesaj isteği → kabul → sohbet', () => {
     const a = await member();
     const b = await member();
     const c = await member();
-    await expectCode(ask(a, b, 'x'.repeat(MESSAGE_REQUEST_MAX_LENGTH + 1)), 'VALIDATION_INVALID');
+    await expectInvalid(ask(a, b, 'x'.repeat(MESSAGE_REQUEST_MAX_LENGTH + 1)));
     await expectCode(ask(a, a), 'MESSAGE_SELF');
-    await expectCode(ask(a, b, '   '), 'VALIDATION_INVALID');
+    await expectInvalid(ask(a, b, '   '));
     const ok = await ask(a, b, 'x'.repeat(MESSAGE_REQUEST_MAX_LENGTH));
     expect(ok.mode).toBe('REQUEST');
     const id = await chat(a, c);
     await sendMessage(db, a, { conversationId: id, body: 'y'.repeat(MESSAGE_MAX_LENGTH) }, NOW);
-    await expectCode(
+    await expectInvalid(
       sendMessage(db, a, { conversationId: id, body: 'y'.repeat(MESSAGE_MAX_LENGTH + 1) }, NOW),
-      'VALIDATION_INVALID',
     );
   });
 
@@ -314,8 +325,10 @@ describe('engelleme', () => {
     expect((await countUnread(db, b)).unread).toBe(0);
     // Engellenen sohbeti aynen görür (engellendiğini öğrenmez): yazma alanı açık, gönderim genel kodla reddedilir.
     const seen = await getConversation(db, a, { conversationId: id }, NOW);
+    const { sendBlockedReason, ...visible } = seen;
     expect(seen.canSend).toBe(true);
-    expect(JSON.stringify(seen)).not.toMatch(/engel|block/i);
+    expect(sendBlockedReason).toBeNull();
+    expect(JSON.stringify(visible)).not.toMatch(/engel|block/i);
     expect((await getMessageTarget(db, a, { targetUserId: b }, NOW)).mode).toBe('UNAVAILABLE');
     expect((await getMessageSettings(db, b)).blocks.map((row) => row.userId)).toEqual([a]);
 
@@ -346,7 +359,10 @@ describe('randevulu ikili', () => {
     });
     // Yalnız beklemede olan randevu yetmez.
     await expectCode(ask(student, mentor), 'MESSAGE_RECIPIENT_UNAVAILABLE');
-    await db.appointment.update({ where: { id: requested.id }, data: { status: 'CONFIRMED' } });
+    await db.appointment.update({
+      where: { id: requested.id },
+      data: { status: 'CONFIRMED', decidedAt: NOW },
+    });
     const started = await ask(student, mentor, 'Randevu öncesi bir sorum var.');
     expect(started.mode).toBe('DIRECT');
     const row = await db.conversation.findUniqueOrThrow({ where: { id: started.conversationId } });
@@ -583,14 +599,15 @@ describe('şikâyet ve moderasyon', () => {
       reportMessage(db, reporter, { messageId: own.message.id, reason: 'Kendi mesajım' }, NOW),
       'RESOURCE_NOT_FOUND',
     );
+    // Gönderen de karşı tarafın mesajını şikâyet edebilir; ama kendi mesajını edemez.
     await expectCode(
-      reportMessage(db, sender, { messageId: own.message.id, reason: 'Uygunsuz içerik' }, NOW),
+      reportMessage(db, sender, { messageId: bad.message.id, reason: 'Kendi mesajım' }, NOW),
       'RESOURCE_NOT_FOUND',
     );
-    await expectCode(
-      reportMessage(db, reporter, { messageId: bad.message.id, reason: 'xx' }, NOW),
-      'VALIDATION_INVALID',
-    );
+    await expect(
+      reportMessage(db, sender, { messageId: own.message.id, reason: 'Uygunsuz içerik' }, NOW),
+    ).resolves.toBeDefined();
+    await expectInvalid(reportMessage(db, reporter, { messageId: bad.message.id, reason: 'xx' }, NOW));
   });
 
   it('yönetici yalnız şikâyet edilen mesajı ve göndereni görür; sohbetin geri kalanı ve şikâyet edenin kimliği çıktıda yoktur', async () => {
@@ -639,9 +656,8 @@ describe('şikâyet ve moderasyon', () => {
       }),
       'RESOURCE_NOT_FOUND',
     );
-    await expectCode(
+    await expectInvalid(
       resolveMessageReport(deps(), admin, { reportId: item.id, decision: 'DISMISS', reason: 'a' }),
-      'VALIDATION_INVALID',
     );
     const out = await resolveMessageReport(deps(), admin, {
       reportId: item.id,
