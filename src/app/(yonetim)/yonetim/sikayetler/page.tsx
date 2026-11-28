@@ -1,9 +1,11 @@
 import { adminAccess } from '@/components/admin/access';
+import { MessageReports } from '@/components/admin/message-reports';
 import { AdminReports } from '@/components/admin/reports';
 import { ErrorState } from '@/components/ui';
 import { listAdminReports } from '@/server/actions/admin';
 import { resolveExperienceReport } from '@/server/actions/experience';
 import { listJobPostingReports } from '@/server/actions/job-postings';
+import { listMessageReports, resolveMessageReport } from '@/server/actions/messaging';
 export const dynamic = 'force-dynamic';
 export default async function ReportsPage() {
   const access = await adminAccess('reports');
@@ -14,12 +16,21 @@ export default async function ReportsPage() {
   const jobs = await listJobPostingReports({}).catch(() => null);
   if (!jobs) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (!jobs.ok) return <ErrorState errorCode={jobs.errorCode} />;
+  const messages = await listMessageReports({}).catch(() => null);
+  if (!messages) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
+  if (!messages.ok) return <ErrorState errorCode={messages.errorCode} />;
   return (
-    <AdminReports
-      initial={result.data}
-      jobReports={jobs.data}
-      list={listAdminReports}
-      resolve={resolveExperienceReport}
-    />
+    <>
+      <AdminReports
+        initial={result.data}
+        jobReports={jobs.data}
+        list={listAdminReports}
+        resolve={resolveExperienceReport}
+      />
+      <MessageReports
+        initial={messages.data}
+        actions={{ list: listMessageReports, resolve: resolveMessageReport }}
+      />
+    </>
   );
 }

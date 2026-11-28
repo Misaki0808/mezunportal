@@ -352,6 +352,12 @@
       "EXPERIENCE_NOT_DRAFT": "Bu deneyim gönderime hazır bir taslak değil. Durumunu kontrol et.",
       "EXPERIENCE_NOT_PENDING": "Bu deneyim artık moderasyon beklemiyor. Listeyi yenile.",
       "EXPERIENCE_NOT_PUBLISHED": "Yalnız yayınlanmış deneyimleri şikâyet edebilirsin.",
+      "MESSAGE_RECIPIENT_UNAVAILABLE": "Bu kişiye şu an mesaj gönderemezsin.",
+      "MESSAGE_REQUEST_PENDING": "Bu kişiye gönderdiğin mesaj isteği henüz yanıtlanmadı. Yanıt gelene kadar yeni mesaj yazamazsın.",
+      "MESSAGE_REQUEST_NOT_PENDING": "Bu mesaj isteği artık beklemiyor.",
+      "MESSAGE_REQUEST_LIMIT": "Bugün için mesaj isteği sınırına ulaştın, yarın tekrar dene.",
+      "MESSAGE_DAILY_LIMIT": "Bugün için mesaj sınırına ulaştın, yarın tekrar dene.",
+      "MESSAGE_SELF": "Kendine mesaj gönderemezsin.",
       "REPORT_ALREADY_OPEN": "Bu içerik için daha önce şikâyet gönderdin.",
       "REPORT_NOT_OPEN": "Bu şikâyet daha önce sonuçlandırılmış. Listeyi yenile.",
       "ADMIN_SELF_ACTION": "Bu işlemi kendi hesabın ya da kendi yetkin üzerinde yapamazsın.",
@@ -439,6 +445,7 @@
       "mentors": "Mentorlar",
       "alumni": "Mezunlar",
       "appointments": "Randevular",
+      "messages": "Mesajlar",
       "experiences": "Deneyimler",
       "events": "Etkinlikler",
       "courses": "Ders rehberi",
@@ -636,6 +643,7 @@
       "cvReview": "CV incelemesi yapıyor",
       "profile": "Profili gör",
       "contact": "İletişim iste",
+      "message": "Mesaj gönder",
       "appointment": "Randevu iste",
       "skillsLabel": "Beceriler",
       "topicsLabel": "İlgi alanları"
@@ -3905,6 +3913,10 @@
         "one": "Sana bir iletişim talebi geldi.",
         "many": "Sana {count} iletişim talebi geldi."
       },
+      "messageRequest": {
+        "one": "Sana bir mesaj isteği geldi.",
+        "many": "Sana {count} mesaj isteği geldi."
+      },
       "faqPublished": {
         "one": "Sorun yayınlandı.",
         "many": "{count} sorun yayınlandı."
@@ -3973,6 +3985,130 @@
         "one": "Takip ettiğin bir başvuru dönemi başladı.",
         "many": "Takip ettiğin {count} başvuru dönemi başladı."
       }
+    }
+  },
+  "messaging": {
+    "title": "Mesajlar",
+    "description": "Telefon ya da e-posta paylaşmadan, uygulamanın içinden yazış.",
+    "navLabel": "Mesajlar",
+    "navLabelUnread": "Mesajlar, {count} okunmamış",
+    "navLabelMany": "Mesajlar, 99'dan fazla okunmamış",
+    "settingsLink": "Mesaj ayarları",
+    "back": "Mesajlara dön",
+    "empty": {
+      "title": "Henüz mesajın yok",
+      "description": "Bir profilden ya da mentor kartından “Mesaj gönder”e basarak yazışma başlatabilirsin."
+    },
+    "pick": {
+      "title": "Bir sohbet seç",
+      "description": "Soldaki listeden bir sohbet aç ya da gelen isteklere bak."
+    },
+    "requests": {
+      "title": "Mesaj istekleri",
+      "description": "Kabul edersen sohbet açılır. Reddedersen karşı tarafa haber verilmez.",
+      "accept": "Kabul et",
+      "decline": "Reddet",
+      "acceptedToast": "İstek kabul edildi. Sohbet açıldı.",
+      "declinedToast": "İstek reddedildi."
+    },
+    "chats": {
+      "title": "Sohbetler",
+      "pending": "Yanıt bekleniyor",
+      "incoming": "Mesaj isteği",
+      "unread": "{count} okunmamış mesaj",
+      "you": "Sen: ",
+      "deletedLast": "Bu mesaj silindi",
+      "noPreview": "Mesaj yok"
+    },
+    "thread": {
+      "label": "{name} ile sohbet",
+      "messages": "Mesajlar",
+      "incomingTitle": "{name} sana mesaj isteği gönderdi",
+      "incomingDescription": "Kabul edersen yazışabilirsiniz. Reddedersen ona haber verilmez.",
+      "waitingTitle": "İsteğin gönderildi",
+      "waitingDescription": "{name} kabul edene kadar yeni mesaj yazamazsın.",
+      "unavailable": "Bu kişiye artık mesaj yazılamıyor.",
+      "deleted": "Bu mesaj silindi",
+      "removed": "Silinmiş kullanıcı · mesaj kaldırıldı",
+      "mine": "Sen",
+      "composerLabel": "Mesajın",
+      "composerPlaceholder": "Mesajını yaz",
+      "send": "Gönder",
+      "counter": "{count} / {max}",
+      "refreshFailed": "Yeni mesajlar alınamadı. Birazdan tekrar denenecek.",
+      "newer": "Yeni mesajlar var",
+      "menu": "Mesaj işlemleri",
+      "delete": "Mesajı sil",
+      "deleteTitle": "Mesaj silinsin mi?",
+      "deleteDescription": "Mesajın içeriği her iki taraf için de kalkar; yerinde “Bu mesaj silindi” görünür. Geri alınamaz.",
+      "deleteConfirm": "Sil",
+      "deletedToast": "Mesaj silindi.",
+      "report": "Şikâyet et",
+      "reportTitle": "Mesajı şikâyet et",
+      "reportDescription": "Yalnız bu mesaj incelenir; yöneticiler sohbetin geri kalanını göremez.",
+      "reportReason": "Neden şikâyet ediyorsun?",
+      "reportSubmit": "Şikâyeti gönder",
+      "reportSentToast": "Şikâyetin alındı. Teşekkürler.",
+      "block": "Kişiyi engelle",
+      "blockTitle": "{name} engellensin mi?",
+      "blockDescription": "Engellediğin kişi sana mesaj ya da istek gönderemez, sohbet senden gizlenir. Ona haber verilmez. Engeli Mesaj ayarlarından kaldırabilirsin.",
+      "blockConfirm": "Engelle",
+      "blockedToast": "Kişi engellendi.",
+      "cancel": "Vazgeç"
+    },
+    "compose": {
+      "title": "Mesaj gönder",
+      "to": "Alıcı: {name}",
+      "requestDescription": "İlk mesajın bir istek olarak gider. {name} kabul edene kadar yalnız bu mesaj görünür (en çok {max} karakter).",
+      "directDescription": "{name} ile aranızda randevu var; istek göndermeden yazabilirsin.",
+      "bodyLabel": "Mesajın",
+      "sendRequest": "İsteği gönder",
+      "send": "Gönder",
+      "requestSentToast": "Mesaj isteğin gönderildi.",
+      "sentToast": "Mesajın gönderildi.",
+      "existingTitle": "Bu kişiyle zaten bir sohbetin var",
+      "existingDescription": "Mesajını mevcut sohbetten yazabilirsin.",
+      "openExisting": "Sohbeti aç",
+      "unavailableTitle": "Bu kişiye şu an mesaj gönderemezsin",
+      "unavailableDescription": "Kişi mesaj isteği almıyor ya da şu an ulaşılamıyor.",
+      "toList": "Mesajlara git"
+    },
+    "entry": {
+      "send": "Mesaj gönder",
+      "sendTo": "{name} kişisine mesaj gönder"
+    },
+    "settings": {
+      "title": "Mesaj ayarları",
+      "description": "Kimin sana yazabileceğini sen belirlersin.",
+      "requestsLabel": "Mesaj isteği al",
+      "requestsHint": "Kapalıyken kimse sana yeni mesaj isteği gönderemez ve “Mesaj gönder” düğmesi sana görünmez. Var olan sohbetlerin ve randevulu kişilerle yazışman sürer.",
+      "requestsSaved": "Ayarın kaydedildi.",
+      "blockedTitle": "Engellediklerin",
+      "blockedEmpty": "Kimseyi engellemedin.",
+      "unblock": "Engeli kaldır",
+      "unblockOne": "{name} için engeli kaldır",
+      "unblockedToast": "Engel kaldırıldı."
+    },
+    "admin": {
+      "title": "Şikâyet edilen mesajlar",
+      "description": "Yalnız şikâyet edilen mesaj ve gönderen görünür; sohbetin geri kalanı yöneticilere kapalıdır.",
+      "empty": "Bekleyen mesaj şikâyeti yok.",
+      "sender": "Gönderen: {name}",
+      "reason": "Şikâyet nedeni",
+      "snapshot": "Şikâyet edilen mesaj",
+      "deletedNote": "Gönderen mesajı sonradan sildi; kopya şikâyet anındaki hâliyle gösteriliyor.",
+      "openAbout": "Bu kişi hakkında {count} açık şikâyet",
+      "remove": "Mesajı kaldır",
+      "dismiss": "Şikâyeti reddet",
+      "removeTitle": "Mesaj kaldırılsın mı?",
+      "dismissTitle": "Şikâyet reddedilsin mi?",
+      "reasonLabel": "Gerekçe",
+      "reasonHint": "Kişisel veri yazma. En az 3 karakter.",
+      "confirm": "Onayla",
+      "cancel": "Vazgeç",
+      "removedToast": "Mesaj kaldırıldı.",
+      "dismissedToast": "Şikâyet reddedildi.",
+      "loadMore": "Daha fazla göster"
     }
   },
   "profilePhoto": {

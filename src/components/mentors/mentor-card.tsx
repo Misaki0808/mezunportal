@@ -25,7 +25,7 @@ export function MentorCard({
   const tags = useTranslations('profileTags');
   const ui = useTranslations('ui');
   // Aynı adlı eylem bağlantıları kartın sahibiyle ayırt edilir: "Profili gör: Ad" (görünen metin değişmez).
-  const named = (key: 'card.profile' | 'card.appointment' | 'card.contact') =>
+  const named = (key: 'card.profile' | 'card.appointment' | 'card.contact' | 'card.message') =>
     ui('namedAction', { action: t(key), target: mentor.displayName });
   const { availability, capacity } = mentor;
   const topics = mentor.topics.filter((slug) => tags.has(slug as TopicKey));
@@ -118,6 +118,8 @@ export function MentorCard({
       {(() => {
         const profileHref = `/uye/${mentor.userId}`;
         const contactHref = withReturnPath(`/iletisim-iste/${mentor.userId}`, returnTo);
+        const messageHref = `/mesajlar/yeni?kime=${encodeURIComponent(mentor.userId)}`;
+        const canMessage = mentor.acceptsMessages === true;
         if (compact)
           return (
             <div className="mt-4 flex flex-wrap gap-2">
@@ -154,6 +156,15 @@ export function MentorCard({
               >
                 {t('card.contact')}
               </Link>
+              {canMessage && (
+                <Link
+                  className="press-control col-span-2 inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4"
+                  href={messageHref}
+                  aria-label={named('card.message')}
+                >
+                  {t('card.message')}
+                </Link>
+              )}
             </div>
           );
         return (
@@ -172,6 +183,15 @@ export function MentorCard({
             >
               {t('card.profile')}
             </Link>
+            {canMessage && (
+              <Link
+                className={buttonClasses({ variant: 'secondary' })}
+                href={messageHref}
+                aria-label={named('card.message')}
+              >
+                {t('card.message')}
+              </Link>
+            )}
           </div>
         );
       })()}

@@ -10,6 +10,7 @@ import { getJobPosting, listMyJobPostings } from '@/server/actions/job-postings'
 import { getExperienceDetail, getOwnAppliedMonth } from '@/server/actions/experience';
 import { getFaqItem } from '@/server/actions/faq';
 import { getCompany } from '@/server/actions/companies';
+import { getConversation } from '@/server/actions/messaging';
 
 // İlkel kimlik argümanı: aynı render isteğinde layout ve sayfa aynı yetkili sonucu paylaşır.
 export const requestAppointmentDetail = cache((id: string) =>
@@ -27,6 +28,7 @@ export const requestOwnAppliedMonth = cache((id: string) =>
 );
 export const requestFaqDetail = cache((id: string) => getFaqItem({ id }));
 export const requestCompanyDetail = cache((slug: string) => getCompany({ slug }));
+export const requestConversation = cache((id: string) => getConversation({ conversationId: id }));
 
 /** Düzenleme yalnız sahibin listesinden yüklenir; okuma yetkisi düzenleme yetkisi değildir. */
 export const requestEditablePosting = cache(async (id: string) => {
@@ -51,7 +53,7 @@ export const requestEditableExperience = cache(async (id: string) => {
   return requestExperienceDetail(id);
 });
 
-type Group = 'appointment' | 'profile' | 'posting' | 'experience' | 'faq';
+type Group = 'appointment' | 'profile' | 'posting' | 'experience' | 'faq' | 'conversation';
 const routes = {
   appointment: [
     { pattern: /^\/randevular\/([^/]+)\/?$/, load: requestAppointmentDetail },
@@ -79,6 +81,9 @@ const routes = {
     { pattern: /^\/deneyim\/(?!yeni\/?$)([^/]+)\/?$/, load: requestExperienceDetail },
   ],
   faq: [{ pattern: /^\/sss\/([^/]+)\/?$/, load: requestFaqDetail, preserveForbidden: true }],
+  conversation: [
+    { pattern: /^\/mesajlar\/(?!(?:yeni|ayarlar)\/?$)([^/]+)\/?$/, load: requestConversation },
+  ],
 } satisfies Record<
   Group,
   {

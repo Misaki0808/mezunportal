@@ -8,6 +8,7 @@ import { getDb } from '@/server/db';
 import { requireUser, requireUserWithoutConsent } from '@/server/permissions';
 import { canUseCourseGuide } from '@/server/permissions/course-guide-access';
 import { countMyUnread } from '@/server/services/inbox';
+import { countUnread as countUnreadMessages } from '@/server/services/messaging';
 import { getShellUser } from '@/server/services/shell-user';
 
 /** Yetkiyi istemci girdisinden değil sunucu korumalarından alır. */
@@ -32,12 +33,16 @@ export async function AppShell({ children }: { children: ReactNode }) {
     }
   }
   // Yan menü alt kartı da süstür: okunamazsa kart çizilmez, sayfa açılır.
-  const [unread, shellUser] = consented
+  const [unread, shellUser, unreadMessages] = consented
     ? await Promise.all([
         countMyUnread({ db: getDb() }, consented.userId).catch(() => 0),
         getShellUser({ db: getDb() }, consented.userId).catch(() => null),
+        // Mesaj rozeti de süstür: sayım başarısız olursa sayfa açılır, rozet gizli kalır.
+        countUnreadMessages(getDb(), consented.userId)
+          .then((result) => result.unread)
+          .catch(() => 0),
       ])
-    : [0, null];
+    : [0, null, 0];
   return (
     <AppShellClient
       showAdmin={showAdmin}
@@ -48,6 +53,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
       consentPending={consentPending}
       canRefreshNotifications={!!consented}
       unreadNotifications={unread}
+      unreadMessages={unreadMessages}
       shellUser={shellUser}
     >
       {children}

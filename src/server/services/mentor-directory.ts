@@ -260,6 +260,15 @@ async function loadCards(
   });
   const used = knownUsed ?? (await countsOf(deps)(deps.db, mentorIds, now));
   const photos = await photoSources(deps.db, mentorIds, { universities: universityIds }, now);
+  // Mesaj isteğini kapatan mentorda "Mesaj gönder" düğmesi görünmez (sunucu da reddeder, kart 582); tek toplu sorgu.
+  const closedToMessages = new Set(
+    (
+      await deps.db.user.findMany({
+        where: { id: { in: mentorIds }, messageRequestsOpen: false },
+        select: { id: true },
+      })
+    ).map((row) => row.id),
+  );
   const byId = new Map(rows.map((row) => [row.userId, row]));
   // Yarışta görünürlüğü kaybeden (üyeliği kapanan vb.) mentor kartı düşer.
   return mentorIds.flatMap((id) => {
@@ -268,6 +277,7 @@ async function loadCards(
       ? [
           {
             ...toCard(row, used.get(id) ?? 0, now),
+            acceptsMessages: !closedToMessages.has(id),
             ...(photos.has(id) ? { photoSrc: photos.get(id)! } : {}),
           },
         ]

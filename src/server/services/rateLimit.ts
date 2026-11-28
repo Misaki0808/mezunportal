@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { MESSAGE_DAILY_LIMIT, MESSAGE_REQUEST_DAILY_LIMIT } from '@/contracts/messaging';
 import type { Prisma } from '@/generated/prisma/client';
 import { codedRateLimited } from '@/lib/errors';
 
@@ -36,6 +37,16 @@ export const RATE_LIMITS = {
   seekerContact: { name: 'seeker-contact', limit: 20, windowMs: 30 * 24 * 60 * 60 * 1000 },
   /** Hesap adı değişikliği (kart 353): her değişiklik işlem kaydı yazar; kullanıcı başına saatte 10. */
   accountName: { name: 'account-name', limit: 10, windowMs: 60 * 60 * 1000 },
+  /** Mesaj isteği (kart 582): kişi başı günde 10 yeni istek. */
+  messageRequest: {
+    name: 'message-request',
+    limit: MESSAGE_REQUEST_DAILY_LIMIT,
+    windowMs: 24 * 60 * 60 * 1000,
+  },
+  /** Mesaj (kart 582): kişi başı günde 300 mesaj (istek mesajı dahil). */
+  messageSend: { name: 'message-send', limit: MESSAGE_DAILY_LIMIT, windowMs: 24 * 60 * 60 * 1000 },
+  /** Mesaj şikâyeti (kart 582): kullanıcı başına günde 10. */
+  messageReport: { name: 'message-report', limit: 10, windowMs: 24 * 60 * 60 * 1000 },
   /** İlan şikâyeti (P2-04): kullanıcı başına günde 10. */
   jobPostingReport: { name: 'job-posting-report', limit: 10, windowMs: 24 * 60 * 60 * 1000 },
 } as const satisfies Record<string, RateLimitRule>;

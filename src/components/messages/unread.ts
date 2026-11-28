@@ -1,0 +1,56 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+
+import { MESSAGE_UNREAD_POLL_INTERVAL_MS, messageUnreadSchema } from '@/contracts/messaging';
+
+/**
+ * Gezinmedeki okunmamış mesaj sayısı (kart 582): sunucunun verdiği ilk sayı + 60 sn'de bir, odağa dönüşte ve sayfa değişince
+ * küçük bir GET. Yalnız sayfa görünürken yenilenir; canlı bağlantı yoktur. Sayı süs bilgidir: ağ hatası sayfayı bozmaz.
+ */
+export function useMessageUnreadCount(initial: number, refreshEnabled: boolean): number {
+  const pathname = usePathname();
+  const [seen, setSeen] = useState(initial);
+  const [fetched, setFetched] = useState<number | null>(null);
+  // Sunucunun verdiği sayı değişince (yeni düzen çizimi) istemcinin getirdiği değer atılır.
+  if (seen !== initial) {
+    setSeen(initial);
+    setFetched(null);
+  }
+  const first = useRef(true);
+
+  useEffect(() => {
+    if (!refreshEnabled) return;
+    let alive = true;
+    async function refresh() {
+      try {
+        const response = await fetch('/api/mesajlar/okunmamis', {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        if (!response.ok) return;
+        const parsed = messageUnreadSchema.safeParse(await response.json());
+        if (alive && parsed.success) setFetched(parsed.data.unread);
+      } catch {
+        // Rozet süs bilgidir; bir sonraki fırsatta yenilenir.
+      }
+    }
+    if (first.current) first.current = false;
+    else void refresh();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh();
+    };
+    const timer = setInterval(onVisible, MESSAGE_UNREAD_POLL_INTERVAL_MS);
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [pathname, refreshEnabled]);
+
+  return refreshEnabled ? (fetched ?? initial) : 0;
+}

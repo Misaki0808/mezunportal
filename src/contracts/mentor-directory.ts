@@ -186,6 +186,8 @@ export const mentorCardSchema = z
     sessionMinutes: z.number().int(),
     meetingModes: z.array(z.enum(MEETING_MODES)),
     cvReviewEnabled: z.boolean(),
+    /** Mentor mesaj isteği alıyor mu (kart 582); yoksa "Mesaj gönder" düğmesi çizilmez. Bilinmiyorsa (alan yok) düğme çıkmaz. */
+    acceptsMessages: z.boolean().optional(),
   })
   .strict();
 export type MentorCard = z.infer<typeof mentorCardSchema>;

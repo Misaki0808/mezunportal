@@ -1,5 +1,6 @@
 'use client';
 import { useHydrated } from '@/hooks/use-hydrated';
+import { MessageLink } from '@/components/messages/message-link';
 import { Avatar } from '@/components/ui';
 
 import { useTranslations } from 'next-intl';
@@ -181,6 +182,12 @@ export function AppointmentDetail({
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <AppointmentStatusBadge status={a.status} />
           </div>
+          {/* Onaylı ya da gerçekleşmiş randevuda iki taraf istek gerekmeden yazışır (kart 582). */}
+          {(a.status === 'CONFIRMED' || a.status === 'COMPLETED') && (
+            <div className="mt-3">
+              <MessageLink userId={a.counterpart.userId} name={a.counterpart.displayName} />
+            </div>
+          )}
         </PageHeader>
       </div>
 

@@ -29,6 +29,7 @@ export const INBOX_KIND_IDS = [
   'moderationRejected',
   'invitation',
   'contact',
+  'messageRequest',
   'faqPublished',
   'faqRejected',
   'faqRedirected',
