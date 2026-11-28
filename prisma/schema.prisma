@@ -1335,6 +1335,8 @@ enum ApplicationChannel {
 enum ReportTargetType {
   EXPERIENCE
   JOB_POSTING
+  HAVUZ_QUESTION
+  HAVUZ_ANSWER
 }
 
 enum ReportStatus {
@@ -1586,6 +1588,7 @@ enum PointRevokeReason {
   POSTING_WITHDRAWN
   REFERRAL_CANCELLED
   EVENT_CANCELLED
+  HAVUZ_SELECTION_CHANGED
 }
 
 enum SuspicionRule {
@@ -1792,11 +1795,6 @@ enum HavuzStatus {
   DELETED
 }
 
-enum HavuzReportTarget {
-  QUESTION
-  ANSWER
-}
-
 model HavuzQuestion {
   id                  String        @id @default(uuid(7))
   authorId            String?
@@ -1868,7 +1866,7 @@ model HavuzLike {
 
 model HavuzReport {
   id         String            @id @default(uuid(7))
-  targetType HavuzReportTarget
+  targetType ReportTargetType
   questionId String?
   answerId   String?
   reporterId String?

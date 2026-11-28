@@ -69,6 +69,7 @@ export const POINT_REVOKE_REASONS = [
   'POSTING_WITHDRAWN',
   'REFERRAL_CANCELLED',
   'EVENT_CANCELLED',
+  'HAVUZ_SELECTION_CHANGED',
 ] as const;
 export type PointRevokeReason = (typeof POINT_REVOKE_REASONS)[number];
 

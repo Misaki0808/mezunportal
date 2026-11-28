@@ -4,9 +4,6 @@ CREATE TYPE "HavuzCategory" AS ENUM ('CAMPUS', 'COURSES', 'CAREER', 'OTHER');
 -- CreateEnum
 CREATE TYPE "HavuzStatus" AS ENUM ('WAITING', 'REVIEW', 'PUBLISHED', 'REJECTED', 'DELETED');
 
--- CreateEnum
-CREATE TYPE "HavuzReportTarget" AS ENUM ('QUESTION', 'ANSWER');
-
 -- CreateTable
 CREATE TABLE "HavuzQuestion" (
     "id" TEXT NOT NULL,
@@ -65,7 +62,7 @@ CREATE TABLE "HavuzLike" (
 -- CreateTable
 CREATE TABLE "HavuzReport" (
     "id" TEXT NOT NULL,
-    "targetType" "HavuzReportTarget" NOT NULL,
+    "targetType" "ReportTargetType" NOT NULL,
     "questionId" TEXT,
     "answerId" TEXT,
     "reporterId" TEXT,
@@ -140,8 +137,8 @@ ALTER TABLE "HavuzReport" ADD CONSTRAINT "HavuzReport_reporterId_fkey" FOREIGN K
 -- Tek seçili cevap ve hedef şekli veritabanında da korunur.
 CREATE UNIQUE INDEX "HavuzAnswer_one_selected" ON "HavuzAnswer"("questionId") WHERE "isSelected";
 ALTER TABLE "HavuzReport" ADD CONSTRAINT "HavuzReport_target_check" CHECK (
-  ("targetType" = 'QUESTION' AND "questionId" IS NOT NULL AND "answerId" IS NULL) OR
-  ("targetType" = 'ANSWER' AND "answerId" IS NOT NULL AND "questionId" IS NULL)
+  ("targetType" = 'HAVUZ_QUESTION' AND "questionId" IS NOT NULL AND "answerId" IS NULL) OR
+  ("targetType" = 'HAVUZ_ANSWER' AND "answerId" IS NOT NULL AND "questionId" IS NULL)
 );
 
 -- Yalnız yayımlanmış SSS taşınır: yazar ve yanıtçı kimlikleri hiçbir zaman kopyalanmaz.
