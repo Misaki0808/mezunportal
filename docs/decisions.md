@@ -1397,3 +1397,6 @@ açık şikâyetlerini kapatıp kopyalarını temizler. Önceden silinmiş mesaj
 Veri dökümü yalnız kendi gönderdiği mesajlar ve kendi istek alma tercihidir; karşı taraf kimliği ve alınan içerik yoktur.
 Aydınlatma taslağı mevcut taslak-1 içinde onay öncesi güncellenir; hoca/hukuk onayı gereği korunur. Tek PR teslim edilir, bağımsız inceleme
 arka taraf ve ekran olarak iki geçiştir (PM592).
+## 2026-11-29 · Seed ve Prisma geçişli güvenlik düzeltmesi
+
+Silinmiş deneme hesabı veya kapanmış deterministik üyeliği yeniden seed sırasında geri açılmaz; bu persona atlanır. Böylece tekrar seed kimlik çakışmasıyla durmaz ve silme tercihini tersine çevirmez. Prisma yapılandırmasının geçişli `effect` bağımlılığı güvenlik düzeltmesi için 3.22.1'e zorlanır; Prisma güncellendiğinde geçici override yeniden değerlendirilir.

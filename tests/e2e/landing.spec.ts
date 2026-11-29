@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from './fixture';
 
 test('girişsiz karşılama ekranının birincil eylemi girişe götürür', async ({ page }) => {
@@ -218,4 +220,60 @@ test('dokunmatik telefonda kahraman metnine dokunmak dönen satırı kalıcı du
   const second = (await line.textContent())!;
   await expect.poll(async () => line.textContent(), { timeout: 7000 }).not.toBe(second);
   await context.close();
+});
+
+test('tanıtım bağlantıları hareket tercihine uyar ve iletişim adresi erişilebilirdir', async ({
+  page,
+}) => {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'mezunportal.iu@gmail.com' })).toHaveAttribute(
+      'href',
+      'mailto:mezunportal.iu@gmail.com',
+    );
+    if (process.env.LANDING_EVIDENCE_DIR) {
+      mkdirSync(process.env.LANDING_EVIDENCE_DIR, { recursive: true });
+      await page.getByRole('link', { name: 'mezunportal.iu@gmail.com' }).scrollIntoViewIfNeeded();
+      await expect(page.getByRole('link', { name: 'mezunportal.iu@gmail.com' })).toBeInViewport();
+      await page.screenshot({
+        path: join(process.env.LANDING_EVIDENCE_DIR, `footer-${width}.png`),
+      });
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    }
+    expect(
+      await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior),
+    ).toBe('smooth');
+    for (const id of ['nasil-calisir', 'bolumumuz']) {
+      const section = page.locator(`#${id}`);
+      expect(
+        await section.evaluate((element) => parseFloat(getComputedStyle(element).scrollMarginTop)),
+      ).toBeGreaterThanOrEqual(72);
+      if (width === 1440) {
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+        const link = page.locator(`.landing-header-links a[href="#${id}"]`);
+        await expect(link).toBeVisible();
+        await link.click();
+      } else {
+        await page.evaluate((target) => document.getElementById(target)!.scrollIntoView(), id);
+      }
+      await expect
+        .poll(
+          async () =>
+            Math.abs(
+              (await section.evaluate((element) => element.getBoundingClientRect().top)) - 80,
+            ),
+          { timeout: 5000 },
+        )
+        .toBeLessThan(3);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(
+      await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior),
+    ).toBe('auto');
+  }
 });

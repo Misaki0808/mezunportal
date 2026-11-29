@@ -12,7 +12,7 @@ import {
   type TestPersonaKey,
 } from './seed-data';
 import { seedAccounts, seedUserId } from './seed-accounts';
-import { TEST_ACCOUNT_PLACEHOLDERS } from './seed-framework';
+import { runSeedModules, TEST_ACCOUNT_PLACEHOLDERS } from './seed-framework';
 import { seedInstitutions } from './seed-institutions';
 
 const prisma = createTestPrisma();
@@ -100,6 +100,51 @@ describe('seedAccounts', () => {
     expect(
       await prisma.membership.count({ where: { userId: id, verificationStatus: 'VERIFIED' } }),
     ).toBe(1);
+  });
+
+  it('silinen hesap ve kapanmış seed üyeliği yeniden seed ile geri açılmaz', async () => {
+    await seedAll();
+    const id = seedUserId('student');
+    const membership = await prisma.membership.findFirstOrThrow({
+      where: { userId: id, endedAt: null },
+    });
+    const deletedAt = new Date('2026-11-10T09:00:00Z');
+    const originalUser = await prisma.user.findUniqueOrThrow({ where: { id } });
+    try {
+      await prisma.membership.update({
+        where: { id: membership.id },
+        data: { endedAt: deletedAt },
+      });
+      await prisma.user.update({
+        where: { id },
+        data: { deletedAt, name: 'Silinmiş hesap', email: 'silinen-seed@test.mezunportal.local' },
+      });
+      await seedAccounts(prisma);
+      await runSeedModules(prisma);
+      expect(await prisma.user.findUniqueOrThrow({ where: { id } })).toMatchObject({
+        deletedAt,
+        name: 'Silinmiş hesap',
+        email: 'silinen-seed@test.mezunportal.local',
+      });
+      expect(
+        await prisma.membership.findUniqueOrThrow({ where: { id: membership.id } }),
+      ).toMatchObject({ endedAt: deletedAt });
+      expect(await prisma.membership.count({ where: { userId: id, endedAt: null } })).toBe(0);
+      // Üyeliği kapanmış ama kullanıcı satırı silinmemiş durumda da deterministik kimlik çakışmaz.
+      await prisma.user.update({ where: { id }, data: { deletedAt: null } });
+      await expect(seedAccounts(prisma)).resolves.toBeUndefined();
+      expect(await prisma.membership.count({ where: { userId: id, endedAt: null } })).toBe(0);
+    } finally {
+      await prisma.user.update({
+        where: { id },
+        data: {
+          deletedAt: originalUser.deletedAt,
+          name: originalUser.name,
+          email: originalUser.email,
+        },
+      });
+      await prisma.membership.update({ where: { id: membership.id }, data: { endedAt: null } });
+    }
   });
 
   it('mentor personalarına hafta içi mesai müsaitliği yazılır; yeniden seed çoğaltmaz, mentorun düzenlemesini ezmez', async () => {
