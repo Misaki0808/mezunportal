@@ -34,7 +34,7 @@ it('sürüm 2: sahibin yeni kayıtları dolu ve doğru değerlerle, başkasını
   const owner = await createUser(db);
   const other = await createUser(db);
   const { deptA1 } = await createInstitution(db);
-  const secret = `GIZLI-${randomUUID()}`;
+  const secret = `GIZLI-${randomUUID().replace(/[0-9]/g, (digit) => 'abcdefghij'[Number(digit)]!)}`;
   const readAt = new Date('2026-03-04T05:06:07.000Z');
   const pausedUntil = new Date('2026-12-01T10:00:00.000Z');
   const reviewedAt = new Date('2026-02-03T04:05:06.000Z');
