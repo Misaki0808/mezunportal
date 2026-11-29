@@ -4,7 +4,7 @@
     "title": "Firma olarak başvur",
     "intro": "Doğrulanmış kurumsal e-posta adresinle başvur. Bölüm yöneticisi başvurunu inceler.",
     "companyName": "Firma adı",
-    "contactTitle": "Firmadaki görevin",
+    "contactTitle": "İletişim isteği",
     "department": "Başvurulan bölüm",
     "chooseDepartment": "Bölüm seç",
     "submit": "Başvuruyu gönder",
@@ -65,7 +65,33 @@
     "downloadData": "Verilerimi indir",
     "deleteAccount": "Hesabımı sil",
     "changeEmail": "E-posta adresini değiştir",
-    "signOut": "Çıkış yap"
+    "signOut": "Çıkış yap",
+    "candidatesTitle": "Adaylar",
+    "candidatesDescription": "Firmalara görünmeyi ayrıca seçen öğrencilerin anonim kartları.",
+    "candidatesEmpty": "Bu sayfada gösterilecek aday yok.",
+    "candidateMeetings": "{count} tamamlanan mentor görüşmesi",
+    "supportSummary": "Mentorluk destek özeti",
+    "supportInsufficient": "Henüz yeterli mentor değerlendirmesi yok.",
+    "supportInterested": "{count} değerlendirmede ilgili bulundu",
+    "supportPrepared": "Görüşmelere hazırlıklı",
+    "supportNotPrepared": "Hazırlık konusunda gelişime açık",
+    "supportPunctual": "Görüşmelere zamanında katıldı",
+    "supportNotPunctual": "Zamanında katılım konusunda gelişime açık",
+    "remainingCards": "Bugün {count} kart görüntüleyebilirsin.",
+    "contactUnavailable": "Bu kişiye şu anda talep gönderilemiyor.",
+    "contactDescription": "Onay verirse seçtiğin iletişim bilgileri açılır.",
+    "contactFields": "İstediğin bilgiler",
+    "contactMessage": "İsteğe bağlı not",
+    "contactSubmit": "İstek gönder",
+    "contactSent": "İsteğin gönderildi.",
+    "contactInvalid": "En az bir bilgi seç ve notunu kontrol et.",
+    "requestsTitle": "Taleplerim",
+    "requestsEmpty": "Henüz gönderilmiş talebin yok.",
+    "withdraw": "İsteği geri çek",
+    "withdrawn": "İstek geri çekildi.",
+    "contactCandidate": "{number}. aday için iletişim iste",
+    "contactMentor": "{name} için iletişim iste",
+    "more": "Daha fazla sonuç"
   },
   "landing": {
     "metaTitle": "mezunportal. | Staj ararken yalnız değilsin",
@@ -1724,7 +1750,8 @@
       "CROSS_BORDER_TRANSFER": "Yurt dışına aktarım açık rızası",
       "JOB_SEEKER_VISIBILITY": "Staj arayan olarak görünürlük rızası",
       "updated": "Güncellendi",
-      "PROFILE_PHOTO_VISIBILITY": "Profil fotoğrafı görünürlüğü açık rızası"
+      "PROFILE_PHOTO_VISIBILITY": "Profil fotoğrafı görünürlüğü açık rızası",
+      "JOB_SEEKER_COMPANY_VISIBILITY": "Firma hesaplarına aday görünürlüğü"
     },
     "visibility": {
       "title": "İletişim bilgilerin, senin kararın",
@@ -1987,6 +2014,19 @@
           }
         },
         "slug": "profil-fotografi"
+      },
+      "JOB_SEEKER_COMPANY_VISIBILITY": {
+        "slug": "firma-aday-gorunurlugu",
+        "sections": {
+          "section1": {
+            "title": "Aday kartının firmalara gösterilmesi",
+            "body": "Onay verirseniz staj arayan olarak görünürlük ayarınız açıkken, onaylı firma hesapları üniversiteniz kapsamındaki anonim aday kartınızı ve eşik uygulanmış mentorluk destek özetinizi görebilir. Onaylı iletişim talebinden önce adınız, fotoğrafınız ve iletişim bilgileriniz firmaya açılmaz."
+          },
+          "section2": {
+            "title": "Rızayı geri alma",
+            "body": "Bu onay isteğe bağlıdır. Ayarlardan istediğiniz zaman geri alabilirsiniz; kartınız firma sonuçlarından hemen çıkar. Bu tercih mezunlara görünürlük rızanızdan ayrıdır."
+          }
+        }
       }
     },
     "erasedPersonalText": "Hesap silindiği için temizlendi.",
@@ -3536,7 +3576,10 @@
     "accountTitle": "İş arayanlara görün",
     "accountDescription": "Görünürlüğünü ve hedef dönemini yönet.",
     "searchAccountTitle": "Aday bul",
-    "searchAccountDescription": "İş arayan öğrencilerin anonim kartlarını incele."
+    "searchAccountDescription": "İş arayan öğrencilerin anonim kartlarını incele.",
+    "companyVisibility": "Firmalar da aday kartımı görebilsin",
+    "companyVisibilityHint": "Yalnız onaylı firma hesapları anonim kartını ve yeterli veri varsa toplu mentorluk özetini görür. Adın ve iletişim bilgilerin talebi onaylamadan açılmaz.",
+    "companyConsentLink": "Firma görünürlüğü rıza metnini oku"
   },
   "jobs": {
     "eyebrow": "İLANLAR",

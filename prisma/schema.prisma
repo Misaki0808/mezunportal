@@ -844,6 +844,8 @@ enum ConsentDocument {
   CROSS_BORDER_TRANSFER
   /// P2-06: "staj arıyorum" görünürlüğü (isteğe bağlı rıza; geri alınınca görünürlük hemen kalkar).
   JOB_SEEKER_VISIBILITY
+  /// Firmaların staj arayan kartını görmesi için ayrıca isteğe bağlı rıza.
+  JOB_SEEKER_COMPANY_VISIBILITY
 }
 
 /// Rıza kaydı: YALNIZ EKLENİR (güncellenmez, silinmez — tetikleyici). Geri çekme yeni satırdır
@@ -916,6 +918,8 @@ enum ContactRequestSource {
 model ContactRequest {
   id                 String               @id @default(uuid(7))
   requesterId        String
+  /// Firma gönderen bağlamı sunucuda yazılır; firmanın kişi hesabı gelen kutuda gösterilmez.
+  requesterCompanyId String?
   targetId           String
   fields             ContactField[]
   /// İsteğe bağlı kısa not (≤ 500 karakter); hedefe görünür.
@@ -937,11 +941,13 @@ model ContactRequest {
   updatedAt          DateTime             @updatedAt
 
   requester  User        @relation("ContactRequestRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  requesterCompany CompanyAccount? @relation(fields: [requesterCompanyId], references: [id], onDelete: SetNull)
   target     User        @relation("ContactRequestTarget", fields: [targetId], references: [id], onDelete: Restrict)
   jobPosting JobPosting? @relation(fields: [jobPostingId], references: [id], onDelete: SetNull)
 
   @@index([targetId, status, createdAt])
   @@index([requesterId, status, createdAt])
+  @@index([requesterCompanyId])
   @@index([jobPostingId])
 }
 
@@ -1128,6 +1134,7 @@ model CompanyAccount {
   company      Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
   department   Department           @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   reviewedBy   User?                @relation("CompanyAccountReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  sentContactRequests ContactRequest[]
 
   @@index([departmentId, status, createdAt])
 }

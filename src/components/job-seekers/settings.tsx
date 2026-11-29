@@ -18,6 +18,7 @@ export function SeekerSettingsScreen({ initial }: { initial: SeekerSettings }) {
   const [data, setData] = useState(initial);
   const [visible, setVisible] = useState(initial.seekingInternship);
   const [agree, setAgree] = useState(initial.consent.granted);
+  const [companyAgree, setCompanyAgree] = useState(initial.companyConsent.granted);
   const [year, setYear] = useState(initial.termYear?.toString() ?? '');
   const [season, setSeason] = useState<SeekerTermSeason | ''>(initial.termSeason ?? '');
   const [error, setError] = useState('');
@@ -36,6 +37,12 @@ export function SeekerSettingsScreen({ initial }: { initial: SeekerSettings }) {
     }
     start(async () => {
       try {
+        // Geri alma önce yazılır: başka bir işlem başarısız olsa bile firma erişimi kapanır.
+        if (!companyAgree && data.companyConsent.granted) {
+          const revoked = await recordConsents({ decisions: [{ documentType: 'JOB_SEEKER_COMPANY_VISIBILITY', version: data.companyConsent.currentVersion, granted: false }] });
+          if (!revoked.ok) { setError(errors(revoked.errorCode)); return; }
+          setData((current) => ({ ...current, companyConsent: { ...current.companyConsent, granted: false } }));
+        }
         if (visible && !data.consent.granted) {
           const consent = await recordConsents({
             decisions: [
@@ -60,6 +67,10 @@ export function SeekerSettingsScreen({ initial }: { initial: SeekerSettings }) {
           setError(errors(result.errorCode));
           return;
         }
+        if (visible && companyAgree && !data.companyConsent.granted) {
+          const consent = await recordConsents({ decisions: [{ documentType: 'JOB_SEEKER_COMPANY_VISIBILITY', version: data.companyConsent.currentVersion, granted: true }] });
+          if (!consent.ok) { setData(result.data); setError(errors(consent.errorCode)); return; }
+        }
         if (!visible && data.consent.granted) {
           const revoked = await recordConsents({
             decisions: [
@@ -76,11 +87,7 @@ export function SeekerSettingsScreen({ initial }: { initial: SeekerSettings }) {
             return;
           }
         }
-        setData(
-          visible
-            ? result.data
-            : { ...result.data, consent: { ...result.data.consent, granted: false } },
-        );
+        setData({ ...result.data, consent: { ...result.data.consent, granted: visible }, companyConsent: { ...result.data.companyConsent, granted: visible ? companyAgree : result.data.companyConsent.granted } });
         setAgree(visible);
         setSaved(true);
       } catch {
@@ -125,6 +132,13 @@ export function SeekerSettingsScreen({ initial }: { initial: SeekerSettings }) {
               checked={agree}
               onChange={(e) => setAgree(e.target.checked)}
             />
+          </div>
+        )}
+        {visible && (
+          <div className="space-y-3 rounded-card border border-border p-5">
+            <Checkbox label={t('companyVisibility')} checked={companyAgree} onChange={(event) => { setCompanyAgree(event.target.checked); setSaved(false); }} />
+            <p className="text-fg-muted">{t('companyVisibilityHint')}</p>
+            <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" href="/hukuki/firma-aday-gorunurlugu">{t('companyConsentLink')}</Link>
           </div>
         )}
         <div className="space-y-3 rounded-card border border-border p-5">

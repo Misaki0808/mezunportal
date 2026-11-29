@@ -36,6 +36,8 @@ export type SeekerQuery = {
   now: Date;
   /** Güncel `JOB_SEEKER_VISIBILITY` sürümü. */
   consentVersion: string;
+  /** Yalnız firma araması için ikinci, bağımsız rızanın güncel sürümü. */
+  companyConsentVersion?: string | undefined;
   departmentId?: string | undefined;
   tagSlugs?: readonly string[] | undefined;
   termYear?: number | undefined;
@@ -67,6 +69,13 @@ function conditions(q: SeekerQuery, extra: Prisma.Sql[] = []): Prisma.Sql {
     CONSENT_OK(q.consentVersion),
     ...extra,
   ];
+  if (q.companyConsentVersion) where.push(Prisma.sql`(
+    SELECT c."granted" AND c."version" = ${q.companyConsentVersion}
+    FROM "Consent" c
+    WHERE c."userId" = p."userId" AND c."documentType" = 'JOB_SEEKER_COMPANY_VISIBILITY'
+    ORDER BY c."createdAt" DESC, c."id" DESC
+    LIMIT 1
+  ) IS TRUE`);
   if (!q.keepOpenRequests)
     where.push(Prisma.sql`NOT EXISTS (
       SELECT 1 FROM "ContactRequest" r

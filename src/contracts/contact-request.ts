@@ -139,6 +139,8 @@ export const contactRequestItemSchema = z
       .object({ userId: z.string(), name: z.string(), photoSrc: z.string().optional() })
       .strict()
       .nullable(),
+    /** Firma talebinin görünen kurumu; kişi hesabının adı veya kimliği gönderilmez. */
+    companyRequester: z.object({ name: z.string() }).strict().nullable().optional(),
     /**
      * İlan kaynaklı talep (P2-04): talep anındaki ilan başlığı ve kurum (ilan silinse/kapansa da kalır). Gelen kutusunda ilan sahibi de
      * hangi ilan için istendiğini görür. Doğrudan profil talebinde `null`.
@@ -161,7 +163,7 @@ export const contactRequestItemSchema = z
   })
   .superRefine((item, ctx) => {
     // D7: karşı taraf kimliği yalnız ilan kaynaklı OLMAYAN talepte ya da ilan kaynaklı talep `APPROVED` iken açılır.
-    if (item.counterpart === null && (item.origin === null || item.status === 'APPROVED'))
+    if (item.counterpart === null && !item.companyRequester && (item.origin === null || item.status === 'APPROVED'))
       ctx.addIssue({ code: 'custom', path: ['counterpart'], message: 'VALIDATION_INVALID' });
     if (item.revealed === null) return;
     if (

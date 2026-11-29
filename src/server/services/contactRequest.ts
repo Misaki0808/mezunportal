@@ -195,7 +195,7 @@ export function respondToContactRequest(
 }
 
 export function withdrawContactRequest(
-  db: PrismaClient,
+  db: Pick<PrismaClient, 'contactRequest'>,
   requesterId: string,
   input: { requestId: string },
   now: Date = new Date(),
@@ -261,7 +261,7 @@ function revealFor(
 }
 
 export async function listContactRequests(
-  db: PrismaClient,
+  db: PrismaClient | Prisma.TransactionClient,
   userId: string,
   input: {
     box: 'INCOMING' | 'OUTGOING';
@@ -310,11 +310,12 @@ export async function listContactRequests(
     // Gelen kutusunda talep edenin YALNIZ kimliği ve adı seçilir; iletişim alanı sorguya bile girmez.
     const rows = await db.contactRequest.findMany({
       ...base,
-      select: { ...common, requester: { select: { id: true, name: true } } },
+      select: { ...common, requester: { select: { id: true, name: true } }, requesterCompany: { select: { company: { select: { name: true } } } } },
     });
-    items = rows.map(({ requester, source, sourceTitle, sourceOrganization, ...row }) => ({
+    items = rows.map(({ requester, requesterCompany, source, sourceTitle, sourceOrganization, ...row }) => ({
       ...row,
-      counterpart: { userId: requester.id, name: requester.name },
+      counterpart: requesterCompany ? null : { userId: requester.id, name: requester.name },
+      companyRequester: requesterCompany ? { name: requesterCompany.company.name } : null,
       origin: originOf({ source, sourceTitle, sourceOrganization }),
       revealed: null,
     }));

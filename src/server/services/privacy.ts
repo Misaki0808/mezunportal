@@ -74,6 +74,11 @@ export async function recordConsents(
     });
     if (decisions.some((d) => d.documentType === 'JOB_SEEKER_VISIBILITY' && !d.granted))
       await revokeSeekerVisibility(tx, userId, new Date());
+    if (decisions.some((d) => d.documentType === 'JOB_SEEKER_COMPANY_VISIBILITY' && !d.granted))
+      await tx.contactRequest.updateMany({
+        where: { targetId: userId, source: 'SEEKER_PROFILE', requesterCompanyId: { not: null }, status: 'PENDING' },
+        data: { status: 'REJECTED', decidedAt: new Date() },
+      });
   });
   // Rıza ÖNCE kalıcı kapanır: depolama arızası görünürlüğü yeniden açamaz.
   // Eski anahtarlar saklanır; hata alan çağrı tekrarlanınca temizlik idempotent sürer.
