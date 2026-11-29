@@ -39,6 +39,10 @@ test('kendi CV dosyasını indirir, askıda hak başvurusu bağlantısı göster
   try {
     await loginAs(page, 'student');
     await page.goto('/hesap/veriler');
+    const included = page.getByRole('heading', { name: 'Dosyada neler var?' }).locator('..');
+    await expect(included).toContainText(
+      'Gönderdiğin uygulama içi mesajlar, mesaj isteği alma tercihin ve varsa firma hesabı bilgilerin',
+    );
     await expect(page.getByRole('heading', { name: 'Yüklediğin CV dosyaları' })).toBeVisible();
     if (process.env.KVKK_EVIDENCE) {
       for (const width of [390, 1440]) {
