@@ -33,6 +33,7 @@ export const INBOX_KIND_IDS = [
   'faqRejected',
   'faqRedirected',
   'faqAnswerPublished',
+  'havuzAnswer',
   'referralUpdated',
   'appointmentRequested',
   'appointmentConfirmed',

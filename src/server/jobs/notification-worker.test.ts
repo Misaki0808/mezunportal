@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   detach: vi.fn(),
   freezeAwards: vi.fn(),
   rotateMonthly: vi.fn(),
+  publishHavuz: vi.fn(),
   db: {},
 }));
 vi.mock('pg-boss', () => ({
@@ -29,6 +30,7 @@ vi.mock('@/lib/env', () => ({
 }));
 vi.mock('../db', () => ({ getDb: () => mocks.db }));
 vi.mock('../external/storage', () => ({ getStorage: () => ({}) }));
+vi.mock('../services/havuz-publication', () => ({ publishDueHavuz: mocks.publishHavuz }));
 vi.mock('../services/auth-cleanup', () => ({ purgeExpiredAuth: mocks.purgeAuth }));
 vi.mock('../services/notification-intent-cleanup', () => ({
   purgeFailedNotificationIntents: mocks.purgeFailed,
@@ -107,6 +109,18 @@ describe('günlük bakım işlerinin kaydı', () => {
     const worker = mocks.work.mock.calls.find(([queue]) => queue === 'profilePhoto.purge')?.[2];
     await worker();
     expect(mocks.purgePhotos).toHaveBeenCalledWith(mocks.db, expect.any(Object));
+  });
+  it('Havuz bekleyenlerini her dakika yeniden tarar', async () => {
+    await createNotificationRuntime();
+    expect(mocks.schedule).toHaveBeenCalledWith(
+      'havuz.publish',
+      '* * * * *',
+      {},
+      { tz: 'Europe/Istanbul', missed: 'once' },
+    );
+    const worker = mocks.work.mock.calls.find(([queue]) => queue === 'havuz.publish')?.[2];
+    await worker();
+    expect(mocks.publishHavuz).toHaveBeenCalledWith(mocks.db);
   });
   it('ayın mezununu İstanbul ay başında döndürür', async () => {
     await createNotificationRuntime();

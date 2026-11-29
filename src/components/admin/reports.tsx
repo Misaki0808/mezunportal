@@ -16,17 +16,20 @@ import type { ErrorCode } from '@/lib/errors';
 import { AdminFrame } from './frame';
 import { ResponsiveRows } from './responsive-rows';
 import { JobPostingReports } from './job-posting-reports';
+import { HavuzReports } from '@/components/havuz/havuz-reports';
+import type { listHavuzModeration } from '@/server/services/havuz-moderation';
 import { useQueueFocus } from './use-queue-focus';
 
 type Props = {
   initial: AdminReportPage;
   jobReports?: JobPostingReportPage;
+  havuzReports?: Awaited<ReturnType<typeof listHavuzModeration>>['reports'];
   list: (input: ListAdminReportsInput) => Promise<ActionResult<AdminReportPage>>;
   resolve: (
     input: ResolveExperienceReportInput,
   ) => Promise<ActionResult<ResolveExperienceReportOutput>>;
 };
-export function AdminReports({ initial, jobReports, list, resolve }: Props) {
+export function AdminReports({ initial, jobReports, havuzReports, list, resolve }: Props) {
   const t = useTranslations('admin');
   const errors = useTranslations('errors.codes');
   const [items, setItems] = useState(initial.items);
@@ -40,7 +43,7 @@ export function AdminReports({ initial, jobReports, list, resolve }: Props) {
   const { rootRef, complete } = useQueueFocus(pending);
   const [notice, setNotice] = useState(false);
   const [jobsEmpty, setJobsEmpty] = useState(!jobReports?.items.length && !jobReports?.nextCursor);
-  const allEmpty = items.length === 0 && !cursor && jobsEmpty;
+  const allEmpty = items.length === 0 && !cursor && jobsEmpty && !havuzReports?.length;
   function close() {
     if (pending) return;
     setChoice(undefined);
@@ -180,6 +183,7 @@ export function AdminReports({ initial, jobReports, list, resolve }: Props) {
       {jobReports && (
         <JobPostingReports initial={jobReports} hideEmpty={allEmpty} onEmptyChange={setJobsEmpty} />
       )}
+      {havuzReports && <HavuzReports reports={havuzReports} />}
       <Modal
         open={choice !== undefined}
         onClose={close}

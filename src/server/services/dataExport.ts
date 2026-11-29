@@ -353,6 +353,7 @@ export async function buildDataExport(
   const appointments = await loadAppointmentExport(db, userId);
   const contribution = await loadContributionExport(db, userId, iso);
   const faq = await loadFaqExport(db, userId, iso);
+  const havuz = await loadHavuzExport(db, userId);
   const jobPostings = await loadJobPostingExport(db, userId, iso);
   const [eventRegistrations, eventAttendances, eventsCreated, eventsReviewed] = await Promise.all([
     db.campusEventRegistration.findMany({
@@ -564,6 +565,7 @@ export async function buildDataExport(
     appointments,
     contribution,
     faq,
+    havuz,
     jobPostings,
     referrals: referrals.map(({ alumnusId, createdAt, ...row }) => ({
       ...row,
@@ -586,7 +588,7 @@ export async function buildDataExport(
     reports: [
       ...experienceReports.map((row) => ({
         id: row.id,
-        targetType: row.targetType,
+        targetType: row.targetType as 'EXPERIENCE' | 'JOB_POSTING',
         targetId: row.targetId,
         reason: row.reason,
         status: row.status,
@@ -964,4 +966,76 @@ async function loadJobPostingExport(
     createdAt: row.createdAt.toISOString(),
     publishedAt: iso(row.publishedAt),
   }));
+}
+
+/** Havuz dökümü yalnız hesabın kendi içeriği ve etkileşimleridir; başkasının içeriği eklenmez. */
+async function loadHavuzExport(db: PrismaClient, userId: string): Promise<DataExport['havuz']> {
+  const [questions, answers, interests, likes, reports] = await Promise.all([
+    db.havuzQuestion.findMany({
+      where: { authorId: userId },
+      select: {
+        id: true,
+        text: true,
+        departmentIdAtWrite: true,
+        authorRole: true,
+        visibleAt: true,
+        publishedAt: true,
+        category: true,
+        status: true,
+        createdAt: true,
+      },
+      orderBy: { id: 'asc' },
+    }),
+    db.havuzAnswer.findMany({
+      where: { authorId: userId },
+      select: {
+        id: true,
+        questionId: true,
+        text: true,
+        departmentIdAtWrite: true,
+        authorRole: true,
+        visibleAt: true,
+        publishedAt: true,
+        status: true,
+        createdAt: true,
+      },
+      orderBy: { id: 'asc' },
+    }),
+    db.havuzInterest.findMany({ where: { userId }, select: { questionId: true } }),
+    db.havuzLike.findMany({ where: { userId }, select: { answerId: true } }),
+    db.havuzReport.findMany({
+      where: { reporterId: userId },
+      select: {
+        id: true,
+        targetType: true,
+        questionId: true,
+        answerId: true,
+        reason: true,
+        status: true,
+        createdAt: true,
+      },
+    }),
+  ]);
+  return {
+    questions: questions.map((row) => ({
+      ...row,
+      visibleAt: row.visibleAt.toISOString(),
+      publishedAt: row.publishedAt?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+    })),
+    answers: answers.map((row) => ({
+      ...row,
+      visibleAt: row.visibleAt.toISOString(),
+      publishedAt: row.publishedAt?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+    })),
+    interests,
+    likes,
+    reports: reports.map((row) => ({
+      ...row,
+      // Ham değer korunur; beklenmedik enum, genel döküm mühürü tarafından UNREADABLE yapılır.
+      targetType: row.targetType as 'HAVUZ_QUESTION' | 'HAVUZ_ANSWER',
+      createdAt: row.createdAt.toISOString(),
+    })),
+  };
 }

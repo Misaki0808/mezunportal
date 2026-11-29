@@ -56,6 +56,7 @@ function emptyExport(): Record<string, unknown> {
       suspicionFlags: [],
     },
     faq: { requests: [], answers: [] },
+    havuz: { questions: [], answers: [], interests: [], likes: [], reports: [] },
     jobPostings: [],
     referrals: [],
     jobMatches: [],

@@ -535,6 +535,56 @@ export const dataExportSchema = z.strictObject({
       ),
     })
     .strict(),
+  /** Havuz: yalnız kişinin kendi gönderileri ve verdiği tepkiler. */
+  havuz: z
+    .object({
+      questions: z.array(
+        z
+          .object({
+            id: z.string(),
+            text: z.string(),
+            departmentIdAtWrite: z.string(),
+            authorRole: z.enum(['STUDENT', 'ALUMNI', 'ACADEMIC']).nullable(),
+            visibleAt: z.string(),
+            publishedAt: z.string().nullable(),
+            category: z.enum(['CAMPUS', 'COURSES', 'CAREER', 'OTHER']),
+            status: z.enum(['WAITING', 'REVIEW', 'PUBLISHED', 'REJECTED', 'DELETED']),
+            createdAt: z.string(),
+          })
+          .strict(),
+      ),
+      answers: z.array(
+        z
+          .object({
+            id: z.string(),
+            questionId: z.string(),
+            text: z.string(),
+            departmentIdAtWrite: z.string(),
+            authorRole: z.enum(['STUDENT', 'ALUMNI', 'ACADEMIC']).nullable(),
+            visibleAt: z.string(),
+            publishedAt: z.string().nullable(),
+            status: z.enum(['WAITING', 'REVIEW', 'PUBLISHED', 'REJECTED', 'DELETED']),
+            createdAt: z.string(),
+          })
+          .strict(),
+      ),
+      interests: z.array(z.object({ questionId: z.string() }).strict()),
+      likes: z.array(z.object({ answerId: z.string() }).strict()),
+      reports: z.array(
+        z
+          .object({
+            id: z.string(),
+            targetType: z.enum(['HAVUZ_QUESTION', 'HAVUZ_ANSWER']),
+            questionId: z.string().nullable(),
+            answerId: z.string().nullable(),
+            reason: z.string(),
+            status: z.enum(['OPEN', 'RESOLVED', 'DISMISSED']),
+            createdAt: z.string(),
+          })
+          .strict(),
+      ),
+    })
+    .strict(),
   /** İlanlar (P2-04): yalnız kendi yazdığın ilanlar (değer kümeleri `contracts/job-postings` ile aynıdır; döngüsel içe aktarma olmasın diye burada yazılıdır, test eşitliği korur). Moderatör, şikâyet eden ve başka kullanıcıya ait alan yok. */
   jobPostings: z.array(
     z
