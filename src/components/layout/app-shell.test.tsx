@@ -140,6 +140,7 @@ describe('AppShell', () => {
       '/mezunlar',
       '/randevular',
       '/deneyimler',
+      '/havuz',
       '/etkinlikler',
       '/ders-rehberi',
       '/bildirimler',
@@ -518,6 +519,7 @@ describe('AppShell: "Ders rehberi" erişim bayrağı (kart 457)', () => {
       '/mezunlar',
       '/randevular',
       '/deneyimler',
+      '/havuz',
       '/etkinlikler',
       '/bildirimler',
       '/profil',
@@ -532,6 +534,7 @@ describe('AppShell: "Ders rehberi" erişim bayrağı (kart 457)', () => {
     expect(menu.queryByRole('link', { name: 'Ders rehberi' })).toBeNull();
     expect(menu.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/deneyimler',
+      '/havuz',
       '/mezunlar',
       '/etkinlikler',
       '/bildirimler',
@@ -591,6 +594,7 @@ describe('AppShell: telefon Menü alt sayfası (kart 387)', () => {
       .map((link) => link.getAttribute('href'));
     expect(hrefs).toEqual([
       '/deneyimler',
+      '/havuz',
       '/mezunlar',
       '/etkinlikler',
       '/ders-rehberi',

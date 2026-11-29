@@ -445,6 +445,7 @@
       "alumni": "Mezunlar",
       "appointments": "Randevular",
       "experiences": "Deneyimler",
+      "havuz": "Havuz",
       "events": "Etkinlikler",
       "courses": "Ders rehberi",
       "notifications": "Bildirimler",
@@ -1790,7 +1791,7 @@
               "item1": "Kimlik ve iletişim: ad, soyad, e-posta, (isteğe bağlı) telefon, profil fotoğrafı.",
               "item2": "Eğitim ve mesleki bilgi: bölüm, giriş/mezuniyet yılı, eğitim ve iş geçmişi, beceriler, diller, sertifikalar, CV dosyası.",
               "item3": "Doğrulama: okul/kurum e-posta adresi; mezunlar için e-Devlet mezun belgesi (karar verildiği anda silinir).",
-              "item4": "Platform kullanımı: deneyim paylaşımları, randevu ve görüşme kayıtları, SSS talepleri, katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları. Görüşme sonrası değerlendirme yanıtları ve puanları görüşme kalitesini izlemek ve eşiklerle özetler sunmak için işlenir; tekil yanıtlar diğer katılımcıya gösterilmez, bölüm kapsamındaki yetkili yönetici tarafından incelenebilir."
+              "item4": "Platform kullanımı: deneyim paylaşımları, randevu ve görüşme kayıtları, Havuz soru ve cevapları, katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları. Havuz gönderilerinde adınız, rolünüz ve bölümünüz aynı üniversitenin doğrulanmış üyelerine görünür. Görüşme sonrası değerlendirme yanıtları ve puanları görüşme kalitesini izlemek ve eşiklerle özetler sunmak için işlenir; tekil yanıtlar diğer katılımcıya gösterilmez, bölüm kapsamındaki yetkili yönetici tarafından incelenebilir."
             }
           },
           "section3": {
@@ -2040,7 +2041,7 @@
       "invitations": "Toplu davet",
       "usageMetrics": "Kullanım",
       "points": "Puan yönetimi",
-      "faq": "SSS moderasyonu",
+      "faq": "Havuz moderasyonu",
       "jobPostings": "İlan inceleme",
       "referrals": "Referans inceleme",
       "yearAlumni": "Yılın Mezunu",
@@ -2062,7 +2063,7 @@
       "invitations": "E-posta listesiyle davet gönder.",
       "usageMetrics": "Toplu kullanım raporunu incele.",
       "points": "Puan kurallarını, kayıtları ve şüpheli işaretleri yönet.",
-      "faq": "SSS taleplerini incele, yayımla, reddet ya da mentorluğa yönlendir.",
+      "faq": "Bekleyen Havuz gönderilerini incele.",
       "jobPostings": "Topluluğun paylaştığı ilanları incele.",
       "referrals": "Referans ve işe kabul beyanlarını incele.",
       "yearAlumni": "Adayları incele ve bölüm adına karar ver.",
@@ -2210,6 +2211,8 @@
         "GRADUATION_DOCUMENT": "Mezun belgesi",
         "EXPERIENCE": "Deneyim",
         "FAQ_REQUEST": "SSS talebi",
+        "HAVUZ_QUESTION": "Havuz sorusu",
+        "HAVUZ_ANSWER": "Havuz cevabı",
         "JOB_POSTING": "İlan",
         "REFERRAL": "Referans",
         "POINT_ENTRY": "Puan kaydı",
@@ -2519,8 +2522,8 @@
         "description": "Randevu talepleri, onaylar, değişiklikler ve yaklaşan randevu hatırlatmaları."
       },
       "FAQ": {
-        "label": "Sık sorulan sorular",
-        "description": "SSS talebinin sonucu ve cevabının yayınlanması."
+        "label": "Havuz ve SSS arşivi",
+        "description": "Havuz soruna gelen uygulama içi cevap bildirimleri ve eski SSS e-postaları."
       },
       "JOB_POSTING": {
         "label": "İlanlar",
@@ -3070,7 +3073,8 @@
       "FRAUD_CONFIRMED": "Kuralları ihlal eden işlem olarak doğrulandı",
       "POSTING_WITHDRAWN": "İlan kesinleşmeden geri çekildi ya da kaldırıldı",
       "REFERRAL_CANCELLED": "Referans geri çekildi",
-      "EVENT_CANCELLED": "Etkinlik iptal edildi"
+      "EVENT_CANCELLED": "Etkinlik iptal edildi",
+      "HAVUZ_SELECTION_CHANGED": "Havuz cevabı seçimi değişti"
     },
     "admin": {
       "title": "Puan yönetimi",
@@ -3179,6 +3183,89 @@
       "userPickFirst": "Önce bir kullanıcı seç."
     },
     "historyLink": "Puan geçmişine git"
+  },
+  "havuz": {
+    "title": "Havuz",
+    "moreAnswers": "Daha fazla cevap",
+    "ownAnswers": "Senin cevapların",
+    "firstAnswers": "İlk cevaplara dön",
+    "description": "Kampüs, dersler ve kariyer hakkında sor; topluluğun deneyimlerinden yararlan.",
+    "search": "Sorularda ara",
+    "searchAction": "Ara",
+    "ask": "Soru sor",
+    "question": "Sorun",
+    "questionHint": "Sorunu açıkça yaz. Gönderin en erken 15 dakika sonra yayınlanır; bazı gönderiler incelemeye alınır.",
+    "answer": "Cevabın",
+    "answerHint": "Cevabın en erken 15 dakika sonra yayınlanır; bazı gönderiler incelemeye alınır.",
+    "category": "Kategori",
+    "categoryAll": "Tüm kategoriler",
+    "department": "Bölüm",
+    "departmentAll": "Tüm bölümler",
+    "archiveFilterNotice": "SSS arşivi, eski anonimliği korumak için bölüm filtresinde gösterilmez.",
+    "categories": {
+      "CAMPUS": "Kampüs ve günlük hayat",
+      "COURSES": "Dersler",
+      "CAREER": "Staj ve kariyer",
+      "OTHER": "Diğer"
+    },
+    "roles": {
+      "STUDENT": "Öğrenci",
+      "ALUMNI": "Mezun",
+      "ACADEMIC": "Akademisyen"
+    },
+    "submitQuestion": "Soruyu gönder",
+    "submitAnswer": "Cevabı gönder",
+    "sending": "Gönderiliyor…",
+    "latest": "Son sorular",
+    "popular": "En çok sorulanlar",
+    "emptyTitle": "İlk soruyu sen sor",
+    "emptyDescription": "Merak ettiğin bir şey varsa topluluğa sorabilirsin.",
+    "emptySearch": "Bu aramaya uygun bir soru bulunamadı.",
+    "interest": "Ben de merak ediyorum",
+    "interests": "{count} kişi merak ediyor",
+    "answers": "{count} cevap",
+    "like": "Faydalı buldum",
+    "likes": "{count} beğeni",
+    "best": "En iyi cevap",
+    "selectBest": "En iyi cevap seç",
+    "clearBest": "En iyi cevap seçimini kaldır",
+    "archive": "SSS arşivi",
+    "deletedAuthor": "Silinmiş kullanıcı",
+    "waiting": "15 dakika içinde yayında",
+    "review": "Gönderin incelemeye alındı",
+    "rejected": "Gönderin incelendi ve yayınlanmadı.",
+    "edit": "Düzenle",
+    "save": "Kaydet",
+    "cancel": "Vazgeç",
+    "delete": "Sil",
+    "deleteConfirm": "Bu içeriği silmek istediğine emin misin?",
+    "report": "Şikâyet et",
+    "reportReason": "Şikâyet nedeni",
+    "reportSubmit": "Şikâyeti gönder",
+    "reported": "Şikâyetin alındı.",
+    "saved": "Değişiklik kaydedildi.",
+    "sent": "Gönderin alındı.",
+    "selected": "En iyi cevap seçildi.",
+    "selectionCleared": "En iyi cevap seçimi kaldırıldı.",
+    "back": "Havuz’a dön",
+    "invalid": "Lütfen alanı istenen uzunlukta doldur.",
+    "myQuestions": "Sorularım",
+    "noAnswers": "Henüz cevap yok. İlk cevabı sen paylaş.",
+    "moderationTitle": "Havuz moderasyonu",
+    "moderationDescription": "Bekleyen içerikleri ve bölümün kapsamındaki şikâyetleri incele.",
+    "reviewQueue": "İnceleme bekleyenler",
+    "waitingQueue": "Yayına hazırlananlar",
+    "reportQueue": "Şikâyetler",
+    "noModeration": "İncelenecek içerik yok.",
+    "publish": "Yayımla",
+    "reject": "Reddet",
+    "remove": "Kaldır",
+    "reviewed": "Kararın kaydedildi.",
+    "reportResolved": "Şikâyet kararı kaydedildi.",
+    "noReports": "Açık şikâyet yok.",
+    "resolve": "Şikâyeti kapat",
+    "removeReported": "İçeriği kaldır",
+    "announcement": "Bu alan tüm doğrulanmış üniversite üyelerine açıktır; adın, rolün ve bölümün görünür."
   },
   "faq": {
     "mentorSetup": {
@@ -4034,6 +4121,10 @@
       "faqAnswerPublished": {
         "one": "Cevabın yayınlandı.",
         "many": "{count} cevabın yayınlandı."
+      },
+      "havuzAnswer": {
+        "one": "Havuzdaki soruna yeni bir cevap geldi.",
+        "many": "Havuzdaki sorularına {count} yeni cevap geldi."
       },
       "referralUpdated": {
         "one": "Referans sürecinde bir gelişme var.",

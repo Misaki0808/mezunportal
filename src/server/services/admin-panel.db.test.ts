@@ -908,11 +908,23 @@ it('yeni kuyruk sayaçları yetkili kapsam ve karar verilebilir durumlarla sın�
     const alumni = await person({ departmentId, role: 'ALUMNI' }),
       student = await person({ departmentId });
     authors.push(alumni);
-    await db.faqRequest.create({
+    const havuzQuestion = await db.havuzQuestion.create({
       data: {
-        askerId: student,
+        authorId: student,
+        authorRole: 'STUDENT',
         departmentIdAtWrite: departmentId,
-        question: 'Başvuru belgeleri nasıl hazırlanır?',
+        text: 'Başvuru belgeleri nasıl hazırlanır?',
+        status: 'REVIEW',
+        createdAt: at,
+        visibleAt: new Date(+at + 15 * 60_000),
+      },
+    });
+    await db.havuzReport.create({
+      data: {
+        reporterId: alumni,
+        questionId: havuzQuestion.id,
+        targetType: 'HAVUZ_QUESTION',
+        reason: 'Moderasyon incelemesi gerekiyor.',
       },
     });
     await db.jobPosting.create({
@@ -1004,6 +1016,7 @@ it('yeni kuyruk sayaçları yetkili kapsam ve karar verilebilir durumlarla sın�
   const out = await getAdminOverview(deps, manager);
   expect(out.counts).toMatchObject({
     pendingFaqRequests: 1,
+    openReports: 1,
     pendingJobPostings: 1,
     pendingReferrals: 2,
     pendingCampusEvents: 1,

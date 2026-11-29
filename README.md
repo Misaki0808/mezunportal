@@ -31,7 +31,7 @@ vermek için bir karşılığı (tanınma, kapasiteyi kendi belirlemesi) olur.
 ## 2. Kullanıcılar
 
 - **Öğrenci:** okul e-postasıyla doğrulanır; deneyim okur ve yazar (1. sınıf da yazabilir; staj,
-  kulüp, ders ya da günlük hayat), mentor bulur, randevu, CV incelemesi ve SSS talebi gönderir.
+  kulüp, ders ya da günlük hayat), mentor bulur, randevu ve CV incelemesi ister; Havuz’da soru sorar ve cevap verir.
   4. sınıf ve üstü doğrulanmış öğrenci (uzatmadakiler dahil), başka bir platformda
   gördüğü ve bölümüne uygun staj/iş ilanını dış bağlantıyla paylaşabilir; 1-2-3. sınıf ilan açmaz, 4. sınıftan bir arkadaşına iletir; ilan bölüm yöneticisi onayından geçer ve kabul
   garantisi taşımaz.
@@ -50,7 +50,7 @@ vermek için bir karşılığı (tanınma, kapasiteyi kendi belirlemesi) olur.
 ## 3. Ürün ilkeleri
 
 1. **Mezunu yorma.** Mentor kapasitesini ve süresini kendisi belirler, istediği an “müsait
-   değilim” der. Tekrarlanan sorular SSS'ye dönüşür.
+   değilim” der. Sık merak edilen sorular Havuz’da öne çıkar.
 2. **İletişim kontrollüdür.** Telefon ve e-posta varsayılan olarak gizlidir; talep ve onayla
    açılır, geri alınabilir. Randevu onayında e-posta adresinin paylaşılacağı önceden söylenir.
 3. **Doğrulanmamış kişi içeri giremez.** Doğrulanana kadar yalnız kendi profilini düzenler.
@@ -75,7 +75,7 @@ yol önerisi · randevu ve Google Meet · yönetim paneli · bildirimler ve hat�
 metrikleri.
 
 **Tamamlayıcılar:** görüşme sonrası form ve güvenilirlik göstergesi · CV inceleme talebi · puan
-motoru ve hile önleme · SSS akışı · canlıya alım ve pilot hazırlığı.
+motoru ve hile önleme · Havuz soru-cevap · canlıya alım ve pilot hazırlığı.
 
 ### Faz 2 (tamamlandı) — `docs/faz2-plan.md`
 

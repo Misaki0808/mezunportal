@@ -25,6 +25,7 @@ import { rotateMonthlyAlumni } from '../services/alumni-story';
 import { purgeCampusEventNetworks } from '../services/campus-event';
 import { loggedJob } from '../unexpected-log';
 import { purgeProfilePhotos } from '../services/profile-photo-purge';
+import { publishDueHavuz } from '../services/havuz-publication';
 
 /** Görev adları dışında kişi, bağlantı ve sağlayıcı hata bilgisi günlüğe yazılmaz. */
 export async function createNotificationRuntime() {
@@ -59,6 +60,7 @@ export async function createNotificationRuntime() {
     'auth.purge': () => purgeExpiredAuth(getDb()),
     'events.detach': () => detachOldEvents(getDb(), new Date()),
     'appointment.feedback': () => scheduleFeedbackPrompts(getDb()),
+    'havuz.publish': () => publishDueHavuz(getDb()),
     // Puan motoru (P1-16): gecikmesi dolanı kesinleştir + son 14 günde kaçırılan puanı tamamla; şüphe taraması.
     'points.finalize': () => runDailyPoints({ db: getDb() }),
     'points.suspicionScan': () => runSuspicionScan({ db: getDb() }),
@@ -91,6 +93,7 @@ export async function createNotificationRuntime() {
                     'linkedin.purge',
                     'notification.relay',
                     'appointment.feedback',
+                    'havuz.publish',
                     'cvReview.expire',
                     'awards.freeze',
                   ].includes(name)
