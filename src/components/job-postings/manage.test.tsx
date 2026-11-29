@@ -37,8 +37,20 @@ const mine = {
   endedAt: null,
 } as unknown as MyJobPostingView;
 const page = (items: MyJobPostingView[]): MyJobPostingPage => ({ items, nextCursor: null });
-const render = (items: MyJobPostingView[], canPost = true) =>
-  renderUi(<MyPostings initial={page(items)} canPost={canPost} list={vi.fn()} close={vi.fn()} />);
+const render = (
+  items: MyJobPostingView[],
+  canPost = true,
+  editableDepartmentIds = canPost ? ['dep'] : [],
+) =>
+  renderUi(
+    <MyPostings
+      initial={page(items)}
+      canPost={canPost}
+      editableDepartmentIds={editableDepartmentIds}
+      list={vi.fn()}
+      close={vi.fn()}
+    />,
+  );
 
 describe('ilanlarım: "İlan paylaş" eylemi', () => {
   it('boşken tek düğme: başlıktaki gizlenir, boş durumun düğmesi kalır', () => {
@@ -100,6 +112,30 @@ describe('ilanlarım: "İlan paylaş" eylemi', () => {
         'href',
         `/ilanlar/${item.id}/duzenle`,
       );
+    },
+  );
+
+  it.each(['DRAFT', 'REJECTED'] as const)(
+    '%s: başka bölümdeki yazarlık, bu bölümün taslağına Düzenle açmaz',
+    (status) => {
+      const lower = { ...mine, status, title: 'İkinci sınıf bölümündeki kayıt' };
+      const upper = {
+        ...mine,
+        status,
+        id: 'upper',
+        departmentId: 'upper',
+        title: 'Dördüncü sınıf bölümündeki kayıt',
+      };
+      render([lower, upper], true, ['upper']);
+      expect(screen.getByRole('link', { name: 'İlan paylaş' })).toBeInTheDocument();
+      expect(
+        within(screen.getByText(lower.title).closest('li')!).queryByRole('link', {
+          name: 'Düzenle',
+        }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(screen.getByText(upper.title).closest('li')!).getByRole('link', { name: 'Düzenle' }),
+      ).toHaveAttribute('href', '/ilanlar/upper/duzenle');
     },
   );
 });
@@ -330,7 +366,13 @@ describe('ilanlarım: kapatma hatası sonraki başarıdan sonra kalmaz', () => {
       .mockResolvedValueOnce({ ok: false, errorCode: 'SERVER_UNEXPECTED' })
       .mockResolvedValueOnce({ ok: true, data: {} });
     const { user } = renderUi(
-      <MyPostings initial={page([mine])} canPost list={vi.fn()} close={close} />,
+      <MyPostings
+        initial={page([mine])}
+        canPost
+        editableDepartmentIds={['dep']}
+        list={vi.fn()}
+        close={close}
+      />,
     );
     await user.click(screen.getByRole('button', { name: 'İlanı kapat' }));
     const dialog = within(await screen.findByRole('dialog'));
@@ -358,7 +400,13 @@ describe('ilanlarım: ilan kapatılınca odak', () => {
   const closeFirst = async (items: MyJobPostingView[]) => {
     const close = vi.fn().mockResolvedValue({ ok: true, data: {} });
     const { user } = renderUi(
-      <MyPostings initial={page(items)} canPost list={vi.fn()} close={close} />,
+      <MyPostings
+        initial={page(items)}
+        canPost
+        editableDepartmentIds={['dep']}
+        list={vi.fn()}
+        close={close}
+      />,
     );
     await user.click(screen.getAllByRole('button', { name: 'İlanı kapat' })[0]!);
     const dialog = within(await screen.findByRole('dialog'));

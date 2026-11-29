@@ -1,9 +1,9 @@
 import { MyPostings } from '@/components/job-postings/manage';
-import { mayPost } from '@/components/job-postings/model';
 import { ErrorState } from '@/components/ui';
 import { isCodedError } from '@/lib/errors';
 import { requireVerifiedMember } from '@/server/permissions';
 import { closeJobPosting, listMyJobPostings } from '@/server/actions/job-postings';
+import { postingAuthorRole } from '@/server/rules/jobPosting';
 export const dynamic = 'force-dynamic';
 export default async function MyPostingsPage() {
   const [result, actor] = await Promise.all([
@@ -17,10 +17,16 @@ export default async function MyPostingsPage() {
     ),
   ]);
   if (!actor.ok) return <ErrorState errorCode={actor.errorCode} />;
+  const memberships = actor.value.facts.memberships;
+  const now = new Date();
+  const editableDepartmentIds = [
+    ...new Set(memberships.map((member) => member.departmentId)),
+  ].filter((id) => postingAuthorRole(memberships, id, now) !== null);
   return result.ok ? (
     <MyPostings
       initial={result.data}
-      canPost={mayPost(actor.value.facts.memberships, new Date())}
+      canPost={editableDepartmentIds.length > 0}
+      editableDepartmentIds={editableDepartmentIds}
       close={closeJobPosting}
       list={listMyJobPostings}
     />

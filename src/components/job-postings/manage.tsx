@@ -47,12 +47,15 @@ import {
 export function MyPostings({
   initial,
   canPost,
+  editableDepartmentIds,
   close,
   list,
 }: {
   initial: MyJobPostingPage;
   /** Sınıfı yetmeyen öğrencide (eski taslağı olsa da) oluşturma eylemleri gizlenir; varsayılan yok (kapalı başlar). */
   canPost: boolean;
+  /** Sunucunun yazarlık kuralından gelen bölüm listesi; sonradan yüklenen kartlarda da geçerli. */
+  editableDepartmentIds: readonly string[];
   list: (input: ListMyJobPostingsInput) => Promise<ActionResult<MyJobPostingPage>>;
   close: (input: JobPostingIdInput) => Promise<ActionResult<CloseJobPostingOutput>>;
 }) {
@@ -167,14 +170,15 @@ export function MyPostings({
                 </p>
               )}
               <div className="mt-auto flex flex-wrap gap-3">
-                {canPost && (item.status === 'DRAFT' || item.status === 'REJECTED') && (
-                  <Link
-                    href={`/ilanlar/${encodeURIComponent(item.id)}/duzenle`}
-                    className={buttonClasses({ variant: 'secondary' })}
-                  >
-                    {t('edit')}
-                  </Link>
-                )}
+                {editableDepartmentIds.includes(item.departmentId) &&
+                  (item.status === 'DRAFT' || item.status === 'REJECTED') && (
+                    <Link
+                      href={`/ilanlar/${encodeURIComponent(item.id)}/duzenle`}
+                      className={buttonClasses({ variant: 'secondary' })}
+                    >
+                      {t('edit')}
+                    </Link>
+                  )}
                 {(item.status === 'PENDING' || item.status === 'PUBLISHED') && (
                   <Button
                     data-queue-action

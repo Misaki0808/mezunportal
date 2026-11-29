@@ -1,7 +1,17 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createTestPrisma } from '@/test/db';
 import { addMembership, grantRequiredConsents } from '@/test/fixtures';
+import { cleanupSeedTestScope, createSeedTestPrisma } from './seed-test-fixture';
+
+const { scope } = vi.hoisted(() => ({ scope: 'seed-awards-test' }));
+vi.mock('./seed-data', async (original) => {
+  const { seedDataForTest } = await import('./seed-test-fixture');
+  return seedDataForTest(await original<typeof import('./seed-data')>(), scope);
+});
+vi.mock('./seed-util', async (original) => {
+  const { seedIdsForTest } = await import('./seed-test-fixture');
+  return seedIdsForTest(await original<typeof import('./seed-util')>(), scope);
+});
 
 import {
   configureAwardCycle,
@@ -18,8 +28,9 @@ import { seedDictionary } from './seed-dictionary';
 import { seedInstitutions } from './seed-institutions';
 import { sampleAlumnusId } from './seed-phase2';
 import { seedProfileTags } from './seed-profile-tags';
+import { INSTITUTION_SEED } from './seed-data';
 
-const db = createTestPrisma();
+const db = createSeedTestPrisma(scope);
 const DAY = 24 * 60 * 60 * 1000;
 const YEARS = [2023, 2024];
 const SAMPLES = (['ornek-mezun-1', 'ornek-mezun-2'] as const).map(sampleAlumnusId);
@@ -68,7 +79,9 @@ beforeAll(async () => {
   await seedAccounts(db);
   await seedProfileTags(db);
   await seedDictionary(db);
-  departmentId = (await db.department.findFirstOrThrow({ where: { code: 'YBS' } })).id;
+  departmentId = (
+    await db.department.findFirstOrThrow({ where: { code: INSTITUTION_SEED.department.code } })
+  ).id;
   existingCycleIds = (await cycles()).map((cycle) => cycle.id);
   // Ortak örnek kimlikler önceden varsa korunur; yalnız burada açılan kullanıcı/üyelik silinir.
   for (const [index, id] of SAMPLES.entries()) {
@@ -104,6 +117,7 @@ afterAll(async () => {
   await cleanup();
   await db.membership.deleteMany({ where: { id: { in: ownedMembershipIds } } });
   await db.user.deleteMany({ where: { id: { in: ownedUserIds } } });
+  await cleanupSeedTestScope(db, scope);
   await db.$disconnect();
 });
 
