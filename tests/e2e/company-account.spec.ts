@@ -98,6 +98,17 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
     const card = admin
       .getByRole('listitem')
       .filter({ has: admin.getByRole('heading', { name: company }) });
+    const adminConsent = admin.getByRole('checkbox', {
+      name: 'Okudum ve onaylıyorum.',
+      exact: true,
+    });
+    await expect(card.or(adminConsent.first())).toBeVisible();
+    if (await adminConsent.first().isVisible()) {
+      await waitForHydratedForm(admin, 'Seçimlerimi kaydet');
+      await adminConsent.nth(0).check();
+      await adminConsent.nth(1).check();
+      await admin.getByRole('button', { name: 'Seçimlerimi kaydet' }).click();
+    }
     await expect(card).toBeVisible();
     for (const width of [390, 1440]) {
       await admin.setViewportSize({ width, height: 900 });
