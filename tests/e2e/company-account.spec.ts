@@ -1,28 +1,26 @@
-import { mkdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { test, expect } from './fixture';
+import { test, expect as baseExpect } from './fixture';
 import { loginAs } from './login';
 import { waitForHydratedForm } from './hydration';
 import { startEmailWorker, stopEmailWorker } from './email-worker';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../src/generated/prisma/client';
 
-const evidence = '/Users/efe_baydemir/Okul/Bitirme Projem/pm-handoff/kanit/584';
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır', async ({
   page,
   context,
   browser,
   baseURL,
-}) => {
-  test.setTimeout(180_000);
+}, testInfo) => {
+  test.setTimeout(300_000);
   const worker = startEmailWorker();
   const db = new PrismaClient({
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
   });
   const adminContext = await browser.newContext({ baseURL });
   try {
-    await mkdir(evidence, { recursive: true });
     const email = `firma-${randomUUID()}@ornek-kurum.example`;
     const company = `Firma ${randomUUID()}`;
     const started = Date.now();
@@ -78,7 +76,7 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
     await page.getByLabel('Başvurulan bölüm').selectOption({ index: 1 });
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.screenshot({ path: `${evidence}/basvuru-${width}.png`, fullPage: true });
+      await page.screenshot({ path: testInfo.outputPath(`basvuru-${width}.png`), fullPage: true });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
@@ -87,7 +85,7 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
     await expect(page.getByRole('heading', { name: 'Başvurun inceleniyor' })).toBeVisible();
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.screenshot({ path: `${evidence}/bekliyor-${width}.png`, fullPage: true });
+      await page.screenshot({ path: testInfo.outputPath(`bekliyor-${width}.png`), fullPage: true });
     }
     await page.goto('/firma/mentorlar');
     await expect(page.getByText(/yetkin|yetki/i).first()).toBeVisible();
@@ -108,9 +106,22 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
       await admin.getByRole('button', { name: 'Seçimlerimi kaydet' }).click();
     }
     await expect(card).toBeVisible();
+    const maskedEmail = 'f***@o***.example';
+    await expect(card.getByText(maskedEmail)).toBeVisible();
+    for (const [headers, contentType] of [
+      [{}, 'text/html'],
+      [{ RSC: '1' }, 'text/x-component'],
+    ] as const) {
+      const response = await admin.request.get('/yonetim/firma-basvurulari', { headers });
+      expect(response.ok()).toBe(true);
+      expect(response.headers()['content-type']).toContain(contentType);
+      const body = await response.text();
+      expect(body.includes(maskedEmail)).toBe(true);
+      expect(body.includes(email)).toBe(false);
+    }
     for (const width of [390, 1440]) {
       await admin.setViewportSize({ width, height: 900 });
-      await admin.screenshot({ path: `${evidence}/yonetim-${width}.png`, fullPage: true });
+      await admin.screenshot({ path: testInfo.outputPath(`yonetim-${width}.png`), fullPage: true });
       expect(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
@@ -141,8 +152,9 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
         entryYear: 2023,
       },
     });
-    for (const isAnonymous of [false, true])
-      await db.experience.create({
+    const experienceIds: string[] = [];
+    for (const isAnonymous of [false, true]) {
+      const experience = await db.experience.create({
         data: {
           authorId: author.id,
           departmentIdAtWrite: departmentId,
@@ -159,14 +171,19 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
           isAnonymous,
         },
       });
+      experienceIds.push(experience.id);
+    }
     await page.goto('/firma');
     await expect(page.getByRole('heading', { name: 'Firma paneli' })).toBeVisible();
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.screenshot({ path: `${evidence}/panel-${width}.png`, fullPage: true });
+      await page.screenshot({ path: testInfo.outputPath(`panel-${width}.png`), fullPage: true });
       await page.goto('/firma/mentorlar');
       await expect(page.getByRole('heading', { name: 'Mentor sıralaması' })).toBeVisible();
-      await page.screenshot({ path: `${evidence}/mentorlar-${width}.png`, fullPage: true });
+      await page.screenshot({
+        path: testInfo.outputPath(`mentorlar-${width}.png`),
+        fullPage: true,
+      });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
@@ -178,8 +195,35 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
     expect(experienceBody).not.toContain(author.name);
     expect(experienceBody).not.toContain(author.email);
     await expect(page.getByText('Sentetik deneyim kurumu')).toHaveCount(2);
-    await page.goto('/profil');
-    await expect(page.getByText(/yetkin|yetki/i).first()).toBeVisible();
+    const posting = await db.jobPosting.findFirstOrThrow({
+      where: { status: 'PUBLISHED' },
+      select: { id: true },
+    });
+    const unverified = 'Üyeliğini doğrulaman gerekiyor';
+    const forbidden = 'Bu sayfa senin rolün için değil';
+    for (const [path, heading] of [
+      ['/havuz/sor', unverified],
+      [`/havuz/${randomUUID()}`, unverified],
+      ['/deneyim/yeni', forbidden],
+      [`/deneyim/${experienceIds[0]}/duzenle`, unverified],
+      ['/ilanlar/yeni', unverified],
+      [`/ilanlar/${posting.id}/duzenle`, unverified],
+      [`/ilanlar/${posting.id}/iletisim`, unverified],
+      ['/referans/yeni', unverified],
+      [`/randevu-al/${author.id}`, unverified],
+      ['/profil', forbidden],
+      ['/profil/fotograf', forbidden],
+      ['/profil/cv', forbidden],
+      ['/profil/dersler', unverified],
+      ['/hesap/e-posta', forbidden],
+      ['/dogrulama/belge', forbidden],
+    ]) {
+      await test.step(path, async () => {
+        await page.goto(path);
+        await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+        await expect(page.locator('form')).toHaveCount(0);
+      });
+    }
   } finally {
     await adminContext.close();
     await db.$disconnect();

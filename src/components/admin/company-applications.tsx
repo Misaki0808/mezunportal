@@ -12,7 +12,8 @@ type Application = {
   contactTitle: string;
   company: { name: string };
   department: { name: string };
-  user: { name: string; email: string };
+  user: { name: string };
+  maskedEmail: string;
 };
 
 function Decision({ application, done }: { application: Application; done: () => void }) {
@@ -39,7 +40,7 @@ function Decision({ application, done }: { application: Application; done: () =>
       <h2 className="font-semibold">{application.company.name}</h2>
       <p className="break-words text-sm text-fg-muted">
         {application.department.name} · {application.user.name} · {application.contactTitle} ·{' '}
-        {application.user.email}
+        {application.maskedEmail}
       </p>
       <Field
         label={t('decisionReason')}

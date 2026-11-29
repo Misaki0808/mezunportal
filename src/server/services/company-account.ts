@@ -11,6 +11,7 @@ import { loadActor } from '../permissions/actor';
 import { evaluateAccess } from '../rules/authorization';
 import { isCorporateEmail } from '../rules/company-account';
 import { normalizeName } from '../rules/dictionary';
+import { maskEmail } from '../rules/maskEmail';
 import { covers, loadAnyAdmin, TX_OPTIONS } from './admin-access';
 import { recordAdminAction } from './audit';
 import { requireConsent } from './privacy';
@@ -148,7 +149,7 @@ export async function listCompanyApplications(db: PrismaClient, adminId: string,
     const admin = await loadAnyAdmin(tx, adminId, now);
     const { listManagedDepartmentIds } = await import('../permissions/scope');
     const departments = await listManagedDepartmentIds(tx, admin.facts);
-    return tx.companyAccount.findMany({
+    const rows = await tx.companyAccount.findMany({
       where: { status: 'PENDING', departmentId: { in: departments }, user: { deletedAt: null } },
       select: {
         id: true,
@@ -161,5 +162,10 @@ export async function listCompanyApplications(db: PrismaClient, adminId: string,
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: 100,
     });
+    return rows.map(({ user, ...row }) => ({
+      ...row,
+      user: { name: user.name },
+      maskedEmail: maskEmail(user.email),
+    }));
   }, TX_OPTIONS);
 }
