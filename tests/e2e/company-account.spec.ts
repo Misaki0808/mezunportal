@@ -4,6 +4,8 @@ import { test, expect } from './fixture';
 import { loginAs } from './login';
 import { waitForHydratedForm } from './hydration';
 import { startEmailWorker, stopEmailWorker } from './email-worker';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../../src/generated/prisma/client';
 
 const evidence = '/Users/efe_baydemir/Okul/Bitirme Projem/pm-handoff/kanit/584';
 
@@ -15,6 +17,9 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
 }) => {
   test.setTimeout(180_000);
   const worker = startEmailWorker();
+  const db = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+  });
   const adminContext = await browser.newContext({ baseURL });
   try {
     await mkdir(evidence, { recursive: true });
@@ -102,6 +107,47 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
     await card.getByLabel('Karar gerekçesi').fill('Kurumsal başvuru doğrulandı');
     await card.getByRole('button', { name: 'Onayla' }).click();
     await expect(card).toHaveCount(0);
+    const firm = await db.user.findUniqueOrThrow({
+      where: { email },
+      select: { companyAccount: { select: { departmentId: true, reviewedById: true } } },
+    });
+    const departmentId = firm.companyAccount!.departmentId;
+    const author = await db.user.create({
+      data: {
+        name: 'Zümrüt Kocabey',
+        email: `yazar-${randomUUID()}@test.example`,
+        emailVerified: true,
+      },
+    });
+    await db.membership.create({
+      data: {
+        userId: author.id,
+        departmentId,
+        role: 'STUDENT',
+        verificationStatus: 'VERIFIED',
+        verificationMethod: 'STUDENT_EMAIL',
+        verifiedAt: new Date(),
+        entryYear: 2023,
+      },
+    });
+    for (const isAnonymous of [false, true])
+      await db.experience.create({
+        data: {
+          authorId: author.id,
+          departmentIdAtWrite: departmentId,
+          type: 'CERTIFICATE',
+          organizationName: 'Sentetik deneyim kurumu',
+          whatLearned: 'Ekip çalışması öğrendim.',
+          advice: 'Önceden hazırlan.',
+          termYear: 2025,
+          termSeason: 'SUMMER',
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
+          moderatedAt: new Date(),
+          moderatedById: firm.companyAccount!.reviewedById,
+          isAnonymous,
+        },
+      });
     await page.goto('/firma');
     await expect(page.getByRole('heading', { name: 'Firma paneli' })).toBeVisible();
     for (const width of [390, 1440]) {
@@ -115,10 +161,17 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
       );
       await page.goto('/firma');
     }
+    const experienceResponse = await page.goto('/firma/deneyimler');
+    const experienceBody = await experienceResponse!.text();
+    expect(experienceBody).not.toContain(author.id);
+    expect(experienceBody).not.toContain(author.name);
+    expect(experienceBody).not.toContain(author.email);
+    await expect(page.getByText('Sentetik deneyim kurumu')).toHaveCount(2);
     await page.goto('/profil');
     await expect(page.getByText(/yetkin|yetki/i).first()).toBeVisible();
   } finally {
     await adminContext.close();
+    await db.$disconnect();
     await stopEmailWorker(worker);
   }
 });
