@@ -167,7 +167,7 @@ export function MyPostings({
                 </p>
               )}
               <div className="mt-auto flex flex-wrap gap-3">
-                {(item.status === 'DRAFT' || item.status === 'REJECTED') && (
+                {canPost && (item.status === 'DRAFT' || item.status === 'REJECTED') && (
                   <Link
                     href={`/ilanlar/${encodeURIComponent(item.id)}/duzenle`}
                     className={buttonClasses({ variant: 'secondary' })}

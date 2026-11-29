@@ -47,6 +47,21 @@ const EXPERIENCES = ids('experience', [
 ]);
 const COMPANIES = ids('company', ['yazilim', 'finans', 'perakende']);
 const SAMPLE_USERS = SAMPLE_ALUMNI.map((key) => seedUuid('phase2', `user:${key}`));
+const POSITIONS = ids('position', [
+  'mert-yazilim',
+  'ornek-1-yazilim',
+  'ornek-2-yazilim',
+  'ornek-3-yazilim',
+  'ornek-4-yazilim',
+  'ornek-3-finans',
+  'ornek-4-finans',
+  'mert-finans',
+  'ornek-1-finans',
+]);
+let ownedUserIds: string[] = [];
+let ownedMembershipIds: string[] = [];
+let markedCourseIds: string[] = [];
+let existingMarks: { userId: string; courseId: string }[] = [];
 let viewer = '';
 
 async function cleanup() {
@@ -54,13 +69,17 @@ async function cleanup() {
   await db.campusEvent.deleteMany({ where: { id: { in: EVENTS } } });
   await db.experience.deleteMany({ where: { id: { in: EXPERIENCES } } });
   await db.alumniCourseMark.deleteMany({
-    where: { userId: { in: [...SAMPLE_USERS, seedUserId('alumniMentor')] } },
+    where: {
+      userId: { in: [...SAMPLE_USERS, seedUserId('alumniMentor')] },
+      courseId: { in: markedCourseIds },
+      ...(existingMarks.length ? { NOT: existingMarks } : {}),
+    },
   });
-  await db.position.deleteMany({ where: { userId: { in: SAMPLE_USERS } } });
+  await db.position.deleteMany({ where: { id: { in: POSITIONS } } });
   await db.company.deleteMany({ where: { id: { in: COMPANIES } } });
   // Görüntüleyen öğrenci kalır: rıza kayıtları yalnız eklenir (silinemez), diğer testler de kullanıcılarını bırakır.
-  await db.membership.deleteMany({ where: { userId: { in: SAMPLE_USERS } } });
-  await db.user.deleteMany({ where: { id: { in: SAMPLE_USERS } } });
+  await db.membership.deleteMany({ where: { id: { in: ownedMembershipIds } } });
+  await db.user.deleteMany({ where: { id: { in: ownedUserIds } } });
 }
 
 beforeAll(async () => {
@@ -69,6 +88,34 @@ beforeAll(async () => {
   await seedProfileTags(db);
   await seedDictionary(db);
   await seedCourses(db);
+  // Ortak seed kimlikleri başka dosyadan gelebilir; yalnız bu dosyada açılacak bağları temizle.
+  const existingUsers = await db.user.findMany({
+    where: { id: { in: SAMPLE_USERS } },
+    select: { id: true },
+  });
+  ownedUserIds = SAMPLE_USERS.filter((id) => !existingUsers.some((user) => user.id === id));
+  const membershipIds = SAMPLE_ALUMNI.map((key) => seedUuid('phase2', `membership:${key}`));
+  const existingMemberships = await db.membership.findMany({
+    where: { id: { in: membershipIds } },
+    select: { id: true },
+  });
+  ownedMembershipIds = membershipIds.filter(
+    (id) => !existingMemberships.some((row) => row.id === id),
+  );
+  const courses = await db.course.findMany({
+    where: { department: { code: 'YBS' }, elective: true },
+    orderBy: [{ semester: 'asc' }, { code: 'asc' }],
+    take: 4,
+    select: { id: true },
+  });
+  markedCourseIds = courses.map((course) => course.id);
+  existingMarks = await db.alumniCourseMark.findMany({
+    where: {
+      userId: { in: [...SAMPLE_USERS, seedUserId('alumniMentor')] },
+      courseId: { in: markedCourseIds },
+    },
+    select: { userId: true, courseId: true },
+  });
   await cleanup();
   // Seed'in İÜ YBS bölümünde bir öğrenci (K-07: aynı üniversite) ve rıza kapısı açık.
   const department = await db.department.findFirstOrThrow({

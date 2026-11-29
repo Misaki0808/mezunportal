@@ -71,7 +71,7 @@ describe('ilanlarım: "İlan paylaş" eylemi', () => {
     expect(screen.queryByRole('link', { name: 'İlan paylaş' })).not.toBeInTheDocument();
     expect(screen.getByText(reason)).toBeInTheDocument();
     expect(screen.getByText('Eski taslak')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Düzenle' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Düzenle' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'İlanı kapat' })).toBeInTheDocument();
   });
 
@@ -86,6 +86,22 @@ describe('ilanlarım: "İlan paylaş" eylemi', () => {
     render([mine]);
     expect(screen.queryByText(reason)).not.toBeInTheDocument();
   });
+
+  it.each(['DRAFT', 'REJECTED'] as const)(
+    '%s kaydında yalnız ilan açabilen kişi düzenleme bağlantısını görür',
+    (status) => {
+      const item = { ...mine, status };
+      const { unmount } = render([item], false);
+      expect(screen.getByText(item.title!)).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Düzenle' })).not.toBeInTheDocument();
+      unmount();
+      render([item], true);
+      expect(screen.getByRole('link', { name: 'Düzenle' })).toHaveAttribute(
+        'href',
+        `/ilanlar/${item.id}/duzenle`,
+      );
+    },
+  );
 });
 
 describe('ilan inceleme kuyruğu: karar sonrası geri bildirim', () => {
