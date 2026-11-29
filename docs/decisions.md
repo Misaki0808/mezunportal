@@ -1276,7 +1276,7 @@ kullanıcının doğrulanmış giriş bağlantısına tıklayınca düştüğü 
 gösterilir. Hesap numaralandırma kuralı değişmez: bağlantı isteme formu kayıtlı, kayıtsız, askıdaki ve silinmiş adreste aynı
 yanıtı verir; askı yalnız e-postanın sahibi bağlantıya tıklayınca görünür.
 
-## 2026-11-26 · Doğrulanmış öğrenciler de ilan paylaşır (yalnız dış bağlantı)
+## 2026-11-26 · Doğrulanmış öğrenciler de ilan paylaşır (29 Kas kararıyla güncellendi)
 
 Kullanıcı kararı (25 Kas, "Öğrenciler de paylaşsın"): "buraya atılan ilanlardan kesinlikle kabul alacaksın diye bir şey yok. fakat Youthall gibi
 platformlara giden ilanları görüp insanlar buraya ilan paylaşmak da isteyebilir. eğer ki YBS bölümü ile ilgili olduğunu düşünüyorsa direkt ilanı buraya
@@ -1400,3 +1400,6 @@ arka taraf ve ekran olarak iki geçiştir (PM592).
 ## 2026-11-29 · Seed ve Prisma geçişli güvenlik düzeltmesi
 
 Silinmiş deneme hesabı veya kapanmış deterministik üyeliği yeniden seed sırasında geri açılmaz; bu persona atlanır. Böylece tekrar seed kimlik çakışmasıyla durmaz ve silme tercihini tersine çevirmez. Prisma yapılandırmasının geçişli `effect` bağımlılığı güvenlik düzeltmesi için 3.22.1'e zorlanır; Prisma güncellendiğinde geçici override yeniden değerlendirilir.
+## 2026-11-29 · İlanlarda kişisel ve dışarıdan bölüm
+
+Kullanıcı kararı: ilanlar kişisel ve dışarıdan diye ayrılır; kişisel ilana iletişim talebi, dışarıdan ilana asıl HTTPS bağlantısı üzerinden başvurulur. Dördüncü sınıf ve üstü doğrulanmış öğrenci de mezun ve akademisyen gibi kişisel ilan açabilir. Proje / ekip arkadaşı ilanı yalnız kişisel bölümdedir ve kurum zorunlu değildir. D7 korunur: kişisel ilanda yalnız yazarın rolü görünür; adı ve kimliği iletişim talebi onaylanana dek gizlidir. Bölüm seçilmezse kişisel ilanlar açılır; yalnız dışarıdan ilan varsa o bölüm açılır. Bu karar önceki öğrenciye yalnız dış bağlantı kararının yerini alır.

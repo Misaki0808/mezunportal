@@ -1922,6 +1922,8 @@ enum JobPostingStatus {
 enum JobPostingKind {
   INTERNSHIP
   JOB
+  /// Proje / ekip arkadaşı (girişim kuran ya da ekip arayan kişi); yalnız kişisel ilanda (iletişim talebi), şirket bağlantısız.
+  PROJECT
 }
 
 /// Başvuru yolu platform dışındadır (D19): `https` bağlantısı ya da yazara iletişim talebi (D7).

@@ -11,7 +11,7 @@ import { CONTACT_FIELDS } from './privacy';
  * Mezun staj/iş ilanları sözleşmesi (P2-04; docs/faz2-plan.md, D19). Servis (W1) ve ekranlar (W2/R1) paylaşır; DEĞİŞTİRMEZLER
  * (değişiklik `ORTAK DOSYA İSTEĞİ`).
  *
- * Akış: yazar (doğrulanmış etkin üyelikli MEZUN, AKADEMİSYEN ya da ÖĞRENCİ; öğrenci yalnız dış bağlantılı ilan paylaşır) taslak kaydeder → gönderir (`PENDING`; hız
+ * Akış: yazar (doğrulanmış etkin üyelikli MEZUN, AKADEMİSYEN ya da sınıfı 4 ve üstü ÖĞRENCİ) taslak kaydeder → gönderir (`PENDING`; hız
  * sınırı: 30 günde 5 gönderim) → moderatör (yazarın yazım anındaki bölümünün kapsamı) yayımlar ya da gerekçeyle reddeder
  * (deneyim moderasyonuyla aynı kalıp: `MODERATION_PUBLISH`/`MODERATION_REJECT`, hedef `JOB_POSTING`, işlem kaydı aynı işlemde) →
  * `PUBLISHED` ilan son başvuru günü geçince kendiliğinden `EXPIRED` olur (`postings.expire`, İstanbul takvimi). Yazar `PENDING`
@@ -22,6 +22,9 @@ import { CONTACT_FIELDS } from './privacy';
  *    (`JOB_POSTING_DEADLINE_INVALID`). Gün sonuna kadar (dahil) açıktır.
  *  - Başvuru yolu platform dışındadır: yalnız `https` bağlantısı (`URL`) ya da yazara iletişim talebi (`CONTACT_REQUEST`, D7).
  *    `javascript:`, `data:`, `http:`, kimlik bilgili ve uygunsuz bağlantı `JOB_POSTING_URL_INVALID`.
+ *  - İki bölüm (kart 580): `CONTACT_REQUEST` = KİŞİSEL ilan (platformda yazılır, başvuru kişiye gider), `URL` = DIŞARIDAN ilan
+ *    (başka sitedeki ilanın bağlantısı). Ayrım başvuru yolundan türer (`jobPostingSectionOf`); ayrı alan yoktur. Her yazar (mezun,
+ *    akademisyen, 4. sınıf ve üstü öğrenci) iki bölümde de ilan açar. `PROJECT` (proje / ekip arkadaşı) yalnız kişisel ilanda olur.
  *  - Görünürlük K-07: yayınlanmış ilan, yazar bölümünün üniversitesindeki doğrulanmış etkin üyelere açıktır. Hedef bölümler
  *    (en çok 10, hepsi yazarın üniversitesinden) süzgeç ve eşleştirme içindir (P2-05).
  *  - Okuyucu çıktısında yazarın ADI, e-postası ve telefonu yoktur: yalnız rol türü (`authorKind`). `CONTACT_REQUEST` ilanında
@@ -39,7 +42,7 @@ const DEADLINE_INVALID = 'JOB_POSTING_DEADLINE_INVALID' satisfies ErrorCode;
 // Katalog ve sınırlar
 // ---------------------------------------------------------------------------------------------
 
-export const JOB_POSTING_KINDS = ['INTERNSHIP', 'JOB'] as const;
+export const JOB_POSTING_KINDS = ['INTERNSHIP', 'JOB', 'PROJECT'] as const;
 export type JobPostingKind = (typeof JOB_POSTING_KINDS)[number];
 export const JOB_POSTING_STATUSES = [
   'DRAFT',
@@ -52,9 +55,28 @@ export const JOB_POSTING_STATUSES = [
 export type JobPostingStatus = (typeof JOB_POSTING_STATUSES)[number];
 export const JOB_APPLY_METHODS = ['URL', 'CONTACT_REQUEST'] as const;
 export type JobApplyMethod = (typeof JOB_APPLY_METHODS)[number];
+/** İlan bölümleri (sekmeler): kişisel = platformda yazılan, başvuru kişiye; dışarıdan = başka sitedeki ilanın bağlantısı. */
+export const JOB_POSTING_SECTIONS = ['PERSONAL', 'EXTERNAL'] as const;
+export type JobPostingSection = (typeof JOB_POSTING_SECTIONS)[number];
+/** Bölüm başvuru yolundan türer: `CONTACT_REQUEST` kişisel, `URL` dışarıdan; yöntem seçilmemiş taslakta `null`. */
+export function jobPostingSectionOf(method: JobApplyMethod | null): JobPostingSection | null {
+  return method === 'CONTACT_REQUEST' ? 'PERSONAL' : method === 'URL' ? 'EXTERNAL' : null;
+}
+/** Bölümün başvuru yolu (editör ve sunucu aynı eşlemeyi kullanır). */
+export const JOB_POSTING_SECTION_METHOD = {
+  PERSONAL: 'CONTACT_REQUEST',
+  EXTERNAL: 'URL',
+} as const satisfies Record<JobPostingSection, JobApplyMethod>;
+/** `PROJECT` (proje / ekip arkadaşı) yalnız iletişim talebiyle (kişisel ilan) yayımlanır; dış bağlantılı ilan bu tür olamaz. */
+export function jobPostingKindAllowsMethod(
+  kind: JobPostingKind,
+  method: JobApplyMethod | null | undefined,
+): boolean {
+  return kind !== 'PROJECT' || !method || method === 'CONTACT_REQUEST';
+}
 /**
- * Yazar rolleri: ilanı doğrulanmış etkin üyelikli mezun, akademisyen ya da öğrenci yazar (kart 563, kullanıcı kararı 25 Kas).
- * Öğrenci yalnız başka bir yerde gördüğü ilanın `https` bağlantısını (`URL`) paylaşır; `CONTACT_REQUEST` mezun/akademisyene özgüdür.
+ * Yazar rolleri: ilanı doğrulanmış etkin üyelikli mezun, akademisyen ya da sınıfı 4 ve üstü öğrenci yazar (kart 563 + 571, kullanıcı
+ * kararı 25 ve 28 Kas). İki bölümde de (kişisel ve dışarıdan ilan) aynı yetki geçerlidir (kart 580).
  */
 export const JOB_POSTING_AUTHOR_ROLES = ['ALUMNI', 'ACADEMIC', 'STUDENT'] as const;
 export type JobPostingAuthorRole = (typeof JOB_POSTING_AUTHOR_ROLES)[number];
@@ -150,15 +172,10 @@ const targetGrades = z
 
 export const getJobPostingFormContextSchema = z.object({}).strict();
 export type GetJobPostingFormContextInput = z.input<typeof getJobPostingFormContextSchema>;
-/**
- * Form bağlamı: yazarın üyelik bölümleri (kapsam seçimi) ve hedef olabilecek bölümler (aynı üniversite). `urlOnly`: yazar o bölümde
- * yalnız öğrenciyse `true` (yalnız dış bağlantılı ilan; `CONTACT_REQUEST` seçeneği kapalı). Sunucu aynı kuralı kaydetme ve gönderimde ayrıca zorlar.
- */
+/** Form bağlamı: yazarın ilan yazabildiği üyelik bölümleri (kapsam seçimi) ve hedef olabilecek bölümler (aynı üniversite). */
 export const jobPostingFormContextSchema = z
   .object({
-    authorDepartments: z.array(
-      z.object({ id: z.string(), name: z.string(), urlOnly: z.boolean() }).strict(),
-    ),
+    authorDepartments: z.array(z.object({ id: z.string(), name: z.string() }).strict()),
     availableTags: z.array(
       z.object({ id: z.string(), slug: z.string(), label: z.string().nullable() }).strict(),
     ),
@@ -178,14 +195,17 @@ export const jobPostingFormContextSchema = z
 export type JobPostingFormContext = z.infer<typeof jobPostingFormContextSchema>;
 
 /**
- * TAMAMLANMIŞ içerik (gönderimde sunucunun saklanan taslağa uyguladığı şema). `organizationName` zorunludur; `companyId`
- * sözlük bağlantısıdır (seçilirse kurum adı sözlükteki adla eşitlenir). Konum ya da uzaktan (ya da ikisi) bulunmalıdır.
+ * TAMAMLANMIŞ içerik (gönderimde sunucunun saklanan taslağa uyguladığı şema). `organizationName` `PROJECT` dışındaki türlerde
+ * zorunludur (`PROJECT`'te isteğe bağlı "Girişim/ekip adı"); `companyId` sözlük bağlantısıdır (seçilirse kurum adı sözlükteki adla
+ * eşitlenir; `PROJECT` bağlanamaz). `PROJECT` yalnız iletişim talebiyle olur. Konum ya da uzaktan (ya da ikisi) bulunmalıdır.
  */
 export const jobPostingContentSchema = z
   .object({
     kind: z.enum(JOB_POSTING_KINDS, { error: INVALID }),
     title: text(JOB_POSTING_TITLE_MIN, JOB_POSTING_TITLE_MAX),
-    organizationName: text(JOB_POSTING_ORGANIZATION_MIN, JOB_POSTING_ORGANIZATION_MAX),
+    organizationName: text(JOB_POSTING_ORGANIZATION_MIN, JOB_POSTING_ORGANIZATION_MAX)
+      .nullable()
+      .optional(),
     companyId: adminId.nullable().optional(),
     location: text(JOB_POSTING_LOCATION_MIN, JOB_POSTING_LOCATION_MAX).nullable().optional(),
     isRemote: z.boolean({ error: INVALID }),
@@ -201,6 +221,12 @@ export const jobPostingContentSchema = z
   .superRefine((value, context) => {
     if (!value.location && !value.isRemote)
       context.addIssue({ code: 'custom', path: ['location'], message: INVALID });
+    if (value.kind !== 'PROJECT' && !value.organizationName)
+      context.addIssue({ code: 'custom', path: ['organizationName'], message: INVALID });
+    if (value.kind === 'PROJECT' && value.companyId)
+      context.addIssue({ code: 'custom', path: ['companyId'], message: INVALID });
+    if (!jobPostingKindAllowsMethod(value.kind, value.applyMethod))
+      context.addIssue({ code: 'custom', path: ['applyMethod'], message: INVALID });
     if (value.applyMethod === 'URL' && !value.applyUrl)
       context.addIssue({ code: 'custom', path: ['applyUrl'], message: URL_INVALID });
     if (value.applyMethod === 'CONTACT_REQUEST' && value.applyUrl)
@@ -337,6 +363,11 @@ export const searchJobPostingsSchema = z
     q: text(JOB_POSTING_SEARCH_MIN, JOB_POSTING_SEARCH_MAX).optional(),
     departmentId: deptId.optional(),
     kind: z.enum(JOB_POSTING_KINDS, { error: INVALID }).optional(),
+    /**
+     * Bölüm (sekme): `PERSONAL` (kişisel ilanlar) ya da `EXTERNAL` (dışarıdan ilanlar). Verilmezse sunucu kişisel bölümü seçer;
+     * yalnız dışarıdan ilan varsa dışarıdan bölümü (boş sekme açılmaz). Seçilen bölüm yanıtta `section` olarak döner.
+     */
+    section: z.enum(JOB_POSTING_SECTIONS, { error: INVALID }).optional(),
     /** Sözlük şirketinin sektörü; sözlüğe bağlı olmayan kurumları kapsamaz. */
     sectorId: adminId.optional(),
     /** Sözlük şirketi. `organizationName` ile BİRLİKTE gönderilemez (ya biri ya öteki; `VALIDATION_INVALID`). */
@@ -382,7 +413,8 @@ export const jobPostingCardSchema = z
     id: z.string(),
     kind: z.enum(JOB_POSTING_KINDS),
     title: z.string(),
-    organizationName: z.string(),
+    /** `PROJECT` türünde isteğe bağlı "Girişim/ekip adı"; boşsa `null`. */
+    organizationName: z.string().nullable(),
     companyId: z.string().nullable(),
     location: z.string().nullable(),
     isRemote: z.boolean(),
@@ -404,6 +436,12 @@ export const jobPostingPageSchema = z
     total: z.number().int().min(0),
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
+    /** Gösterilen bölüm (istenmediyse sunucunun seçtiği). */
+    section: z.enum(JOB_POSTING_SECTIONS),
+    /** Aynı arama ve süzgeçlerle iki bölümün ilan sayıları (sekme sayıları; bölüm süzgeci hariç). */
+    counts: z
+      .object({ personal: z.number().int().min(0), external: z.number().int().min(0) })
+      .strict(),
   })
   .strict();
 export type JobPostingPage = z.infer<typeof jobPostingPageSchema>;
@@ -475,7 +513,7 @@ export const jobPostingContactPreviewSchema = z.discriminatedUnion('canRequest',
     .object({
       canRequest: z.literal(true),
       postingTitle: z.string(),
-      organizationName: z.string(),
+      organizationName: z.string().nullable(),
       requestableFields: z.array(z.enum(CONTACT_FIELDS)).min(1),
     })
     .strict(),
