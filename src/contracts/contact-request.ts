@@ -163,7 +163,11 @@ export const contactRequestItemSchema = z
   })
   .superRefine((item, ctx) => {
     // D7: karşı taraf kimliği yalnız ilan kaynaklı OLMAYAN talepte ya da ilan kaynaklı talep `APPROVED` iken açılır.
-    if (item.counterpart === null && !item.companyRequester && (item.origin === null || item.status === 'APPROVED'))
+    if (
+      item.counterpart === null &&
+      !item.companyRequester &&
+      (item.origin === null || item.status === 'APPROVED')
+    )
       ctx.addIssue({ code: 'custom', path: ['counterpart'], message: 'VALIDATION_INVALID' });
     if (item.revealed === null) return;
     if (

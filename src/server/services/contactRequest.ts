@@ -310,15 +310,21 @@ export async function listContactRequests(
     // Gelen kutusunda talep edenin YALNIZ kimliği ve adı seçilir; iletişim alanı sorguya bile girmez.
     const rows = await db.contactRequest.findMany({
       ...base,
-      select: { ...common, requester: { select: { id: true, name: true } }, requesterCompany: { select: { company: { select: { name: true } } } } },
+      select: {
+        ...common,
+        requester: { select: { id: true, name: true } },
+        requesterCompany: { select: { company: { select: { name: true } } } },
+      },
     });
-    items = rows.map(({ requester, requesterCompany, source, sourceTitle, sourceOrganization, ...row }) => ({
-      ...row,
-      counterpart: requesterCompany ? null : { userId: requester.id, name: requester.name },
-      companyRequester: requesterCompany ? { name: requesterCompany.company.name } : null,
-      origin: originOf({ source, sourceTitle, sourceOrganization }),
-      revealed: null,
-    }));
+    items = rows.map(
+      ({ requester, requesterCompany, source, sourceTitle, sourceOrganization, ...row }) => ({
+        ...row,
+        counterpart: requesterCompany ? null : { userId: requester.id, name: requester.name },
+        companyRequester: requesterCompany ? { name: requesterCompany.company.name } : null,
+        origin: originOf({ source, sourceTitle, sourceOrganization }),
+        revealed: null,
+      }),
+    );
   } else {
     const rows = await db.contactRequest.findMany({
       ...base,

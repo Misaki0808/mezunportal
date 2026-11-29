@@ -69,7 +69,8 @@ function conditions(q: SeekerQuery, extra: Prisma.Sql[] = []): Prisma.Sql {
     CONSENT_OK(q.consentVersion),
     ...extra,
   ];
-  if (q.companyConsentVersion) where.push(Prisma.sql`(
+  if (q.companyConsentVersion)
+    where.push(Prisma.sql`(
     SELECT c."granted" AND c."version" = ${q.companyConsentVersion}
     FROM "Consent" c
     WHERE c."userId" = p."userId" AND c."documentType" = 'JOB_SEEKER_COMPANY_VISIBILITY'

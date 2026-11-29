@@ -159,7 +159,9 @@ async function loadSettings(tx: Tx, userId: string, now: Date): Promise<SeekerSe
   });
   const state = await getConsentState(tx, userId);
   const doc = state.documents.find((d) => d.documentType === DOC);
-  const companyDoc = state.documents.find((d) => d.documentType === 'JOB_SEEKER_COMPANY_VISIBILITY');
+  const companyDoc = state.documents.find(
+    (d) => d.documentType === 'JOB_SEEKER_COMPANY_VISIBILITY',
+  );
   const granted =
     doc?.lastDecision?.granted === true && doc.lastDecision.version === doc.currentVersion;
   const membership = await tx.membership.findFirst({
@@ -211,7 +213,9 @@ async function loadSettings(tx: Tx, userId: string, now: Date): Promise<SeekerSe
       needsAction: doc?.needsAction ?? false,
     },
     companyConsent: {
-      granted: companyDoc?.lastDecision?.granted === true && companyDoc.lastDecision.version === companyDoc.currentVersion,
+      granted:
+        companyDoc?.lastDecision?.granted === true &&
+        companyDoc.lastDecision.version === companyDoc.currentVersion,
       currentVersion: CURRENT_CONSENT_VERSIONS.JOB_SEEKER_COMPANY_VISIBILITY,
       needsAction: companyDoc?.needsAction ?? false,
     },
@@ -422,7 +426,9 @@ export async function requestSeekerContact(
   const found = await asHiringAlumni(deps, userId, async (tx, universityIds, now) => {
     await consumeRateLimit(tx, RATE_LIMITS.seekerContact, userId, now);
     const row = await findSeekerByRef(tx, queryFor(userId, universityIds, now), parsed.ref);
-    return row ? { universityIds, targetUserId: row.userId, card: seekerCardFromRow(row, now) } : null;
+    return row
+      ? { universityIds, targetUserId: row.userId, card: seekerCardFromRow(row, now) }
+      : null;
   });
   if (!found) throw codedNotFound('RESOURCE_NOT_FOUND');
   const now = nowOf(deps);

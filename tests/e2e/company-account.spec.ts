@@ -6,6 +6,7 @@ import { waitForHydratedForm } from './hydration';
 import { startEmailWorker, stopEmailWorker } from './email-worker';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../src/generated/prisma/client';
+import { CURRENT_CONSENT_VERSIONS } from '../../src/contracts/privacy';
 
 const evidence = '/Users/efe_baydemir/Okul/Bitirme Projem/pm-handoff/kanit/584';
 
@@ -130,6 +131,20 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
         entryYear: 2023,
       },
     });
+    const seekerRef = randomUUID();
+    await db.profile.create({
+      data: { userId: author.id, seekingInternship: true, seekerRef, headline: 'Staj adayı' },
+    });
+    await db.consent.createMany({
+      data: (['JOB_SEEKER_VISIBILITY', 'JOB_SEEKER_COMPANY_VISIBILITY'] as const).map(
+        (documentType) => ({
+          userId: author.id,
+          documentType,
+          version: CURRENT_CONSENT_VERSIONS[documentType],
+          granted: true,
+        }),
+      ),
+    });
     for (const isAnonymous of [false, true])
       await db.experience.create({
         data: {
@@ -167,6 +182,20 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
     expect(experienceBody).not.toContain(author.name);
     expect(experienceBody).not.toContain(author.email);
     await expect(page.getByText('Sentetik deneyim kurumu')).toHaveCount(2);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const response = await page.goto('/firma/adaylar');
+      const body = await response!.text();
+      expect(body).not.toContain(author.id);
+      expect(body).not.toContain(author.name);
+      expect(body).not.toContain(author.email);
+      await expect(page.getByRole('heading', { name: 'Adaylar' })).toBeVisible();
+      await expect(page.getByText('Staj adayı')).toBeVisible();
+      await page.screenshot({ path: `${evidence}/adaylar-${width}.png`, fullPage: true });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+    }
     await page.goto('/profil');
     await expect(page.getByText(/yetkin|yetki/i).first()).toBeVisible();
   } finally {

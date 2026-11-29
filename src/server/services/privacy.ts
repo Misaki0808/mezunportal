@@ -76,7 +76,12 @@ export async function recordConsents(
       await revokeSeekerVisibility(tx, userId, new Date());
     if (decisions.some((d) => d.documentType === 'JOB_SEEKER_COMPANY_VISIBILITY' && !d.granted))
       await tx.contactRequest.updateMany({
-        where: { targetId: userId, source: 'SEEKER_PROFILE', requesterCompanyId: { not: null }, status: 'PENDING' },
+        where: {
+          targetId: userId,
+          source: 'SEEKER_PROFILE',
+          requesterCompanyId: { not: null },
+          status: 'PENDING',
+        },
         data: { status: 'REJECTED', decidedAt: new Date() },
       });
   });
