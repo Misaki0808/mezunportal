@@ -228,7 +228,11 @@ describe('öğrenci paylaşımı (kart 563 + 571 + 580: 4. sınıf ve üstü ö�
   it('4. sınıf öğrenci kişisel ilan (iletişim talebi) açar ve gönderir; kuyrukta rolü ÖĞRENCİ, kısıt kalktı (kart 580)', async () => {
     const w = await world();
     const saved = await draft(w, w.student, { applyMethod: 'CONTACT_REQUEST', applyUrl: null });
-    expect(saved).toMatchObject({ status: 'DRAFT', applyMethod: 'CONTACT_REQUEST', applyUrl: null });
+    expect(saved).toMatchObject({
+      status: 'DRAFT',
+      applyMethod: 'CONTACT_REQUEST',
+      applyUrl: null,
+    });
     await submitJobPosting(deps, w.student, { postingId: saved.id });
     const queue = await listJobPostingModerationQueue(deps, w.moderator, {});
     expect(queue.items.find((item) => item.id === saved.id)).toMatchObject({
@@ -358,12 +362,13 @@ describe('öğrenci paylaşımı (kart 563 + 571 + 580: 4. sınıf ve üstü ö�
       applyMethod: 'CONTACT_REQUEST',
       applyUrl: null,
     });
-    const page = await searchJobPostings(deps, w.otherStudent, {});
-    expect(page.items.find((item) => item.id === url)).toMatchObject({
+    const external = await searchJobPostings(deps, w.otherStudent, { section: 'EXTERNAL' });
+    const personal = await searchJobPostings(deps, w.otherStudent, { section: 'PERSONAL' });
+    expect(external.items.find((item) => item.id === url)).toMatchObject({
       authorKind: 'ALUMNI',
       sourceHost: 'kariyer.example.com',
     });
-    expect(page.items.find((item) => item.id === contact)).toMatchObject({
+    expect(personal.items.find((item) => item.id === contact)).toMatchObject({
       authorKind: 'ALUMNI',
       sourceHost: null,
     });
@@ -1094,31 +1099,43 @@ describe('okuyucu: arama, detay, süzgeçler (K-07)', () => {
       deadlineOn: '2030-06-25',
       targetDepartmentIds: [w.inst.deptA2],
     });
-    const ids = async (query: object) =>
-      (await searchJobPostings(deps, w.student, query)).items.map((i) => i.id);
+    const ids = async (query: object, section: 'PERSONAL' | 'EXTERNAL' = 'PERSONAL') =>
+      (await searchJobPostings(deps, w.student, { ...query, section })).items.map((i) => i.id);
     expect(await ids({ departmentId: w.inst.deptA2 })).toEqual([b]);
-    expect(await ids({ departmentId: w.inst.deptA1 })).toEqual([a]);
+    expect(await ids({ departmentId: w.inst.deptA1 }, 'EXTERNAL')).toEqual([a]);
     expect(await ids({ kind: 'JOB' })).toEqual([b]);
     expect(await ids({ remote: true })).toEqual([b]);
-    expect(await ids({ remote: false })).toEqual([a]);
+    expect(await ids({ remote: false }, 'EXTERNAL')).toEqual([a]);
     expect(await ids({ withinDays: 7 })).toEqual([b]);
-    expect(await ids({ withinDays: 30 })).toHaveLength(2);
+    expect(await ids({ withinDays: 30 })).toEqual([b]);
+    expect(await ids({ withinDays: 30 }, 'EXTERNAL')).toEqual([a]);
     for (const variant of ['istanbul', 'ISTANBUL', 'İstanbul', 'stanbul'])
-      expect(await ids({ location: variant }), variant).toEqual([a]);
+      expect(await ids({ location: variant }, 'EXTERNAL'), variant).toEqual([a]);
     expect(await ids({ location: 'Ankara' })).toEqual([]);
     // serbest adlı kurum: tam eşleşme + katlama (kısmi ad eşleşmez)
     for (const variant of ['Çağdaş Yazılım', 'cagdas yazilim', 'ÇAĞDAŞ YAZILIM'])
       expect(await ids({ organizationName: variant }), variant).toEqual([b]);
     expect(await ids({ organizationName: 'Çağdaş' })).toEqual([]);
-    expect(await ids({ organizationName: 'Örnek Teknoloji' })).toEqual([a]);
-    expect(await ids({ q: 'yazilim' })).toContain(a); // ASCII katlama
+    expect(await ids({ organizationName: 'Örnek Teknoloji' }, 'EXTERNAL')).toEqual([a]);
+    expect(await ids({ q: 'yazilim' }, 'EXTERNAL')).toContain(a); // ASCII katlama
     expect(await ids({ q: 'cagdas' })).toEqual([b]); // kurum adı
     expect(await ids({ q: 'mühendisi veri' })).toEqual([b]);
     expect(await ids({ q: '!!!' })).toEqual([]);
-    const page = await searchJobPostings(deps, w.student, { pageSize: 1, page: 2 });
+    await published(w, w.alumni, {
+      applyMethod: 'CONTACT_REQUEST',
+      applyUrl: null,
+      title: 'İkinci kişisel ilan',
+    });
+    const page = await searchJobPostings(deps, w.student, {
+      section: 'PERSONAL',
+      pageSize: 1,
+      page: 2,
+    });
     expect(page).toMatchObject({ total: 2, page: 2, pageSize: 1 });
     expect(page.items).toHaveLength(1);
-    expect(await searchJobPostings(deps, w.student, { page: 9 })).toMatchObject({
+    expect(
+      await searchJobPostings(deps, w.student, { section: 'PERSONAL', page: 9 }),
+    ).toMatchObject({
       items: [],
       total: 2,
     });
@@ -2566,8 +2583,9 @@ describe('ilan bölümleri ve proje / ekip arkadaşı türü (kart 580)', () => 
 
   it('proje ilanı kurum adı olmadan gönderilir ve yayımlanır, sözlük şirketine bağlanmaz; diğer türde ad yoksa INCOMPLETE ve DB reddi', async () => {
     const w = await world();
+    const unique = Date.now();
     const company = await db.company.create({
-      data: { name: `Şirket ${Date.now()}`, slug: `sirket-${Date.now()}`, nameKey: `sirket ${Date.now()}` },
+      data: { name: `Şirket ${unique}`, normalizedName: `sirket ${unique}` },
     });
     const id = await published(w, w.alumni, {
       ...CONTACT,
@@ -2627,14 +2645,22 @@ describe('ilan bölümleri ve proje / ekip arkadaşı türü (kart 580)', () => 
     expect(unspecified.items.map((i) => i.id).sort()).toEqual([...personal].sort());
     expect(unspecified.counts).toEqual({ personal: 3, external: 2 });
     // Sayılar seçilen bölümden bağımsızdır ve arama/süzgeçle birlikte değişir.
-    expect((await searchJobPostings(deps, w.otherStudent, { section: 'EXTERNAL' })).counts).toEqual({
-      personal: 3,
-      external: 2,
+    expect((await searchJobPostings(deps, w.otherStudent, { section: 'EXTERNAL' })).counts).toEqual(
+      {
+        personal: 3,
+        external: 2,
+      },
+    );
+    const filtered = await searchJobPostings(deps, w.otherStudent, {
+      section: 'EXTERNAL',
+      kind: 'JOB',
     });
-    const filtered = await searchJobPostings(deps, w.otherStudent, { section: 'EXTERNAL', kind: 'JOB' });
     expect(filtered).toMatchObject({ total: 1, counts: { personal: 1, external: 1 } });
     // Arama bölümle birlikte çalışır.
-    const search = await searchJobPostings(deps, w.otherStudent, { q: 'staj', section: 'EXTERNAL' });
+    const search = await searchJobPostings(deps, w.otherStudent, {
+      q: 'staj',
+      section: 'EXTERNAL',
+    });
     expect(search.items.map((i) => i.id)).toEqual([external[0]]);
     expect(search.counts).toEqual({ personal: 1, external: 1 });
     // Proje yalnız kişisel bölümde var: dışarıdan bölümünde proje süzgeci boş döner.
@@ -2642,14 +2668,16 @@ describe('ilan bölümleri ve proje / ekip arkadaşı türü (kart 580)', () => 
       await searchJobPostings(deps, w.otherStudent, { section: 'EXTERNAL', kind: 'PROJECT' }),
     ).toMatchObject({ total: 0, items: [] });
     expect(
-      (await searchJobPostings(deps, w.otherStudent, { section: 'PERSONAL', kind: 'PROJECT' })).items.map(
-        (i) => i.id,
-      ),
+      (
+        await searchJobPostings(deps, w.otherStudent, { section: 'PERSONAL', kind: 'PROJECT' })
+      ).items.map((i) => i.id),
     ).toEqual([personal[2]]);
     // Eski ilanlar (bölüm alanı yok) başvuru yolundan doğru sekmeye düşer: iletişim talepli = kişisel, bağlantılı = dışarıdan.
-    for (const item of (await searchJobPostings(deps, w.otherStudent, { section: 'PERSONAL' })).items)
+    for (const item of (await searchJobPostings(deps, w.otherStudent, { section: 'PERSONAL' }))
+      .items)
       expect(item.applyMethod).toBe('CONTACT_REQUEST');
-    for (const item of (await searchJobPostings(deps, w.otherStudent, { section: 'EXTERNAL' })).items)
+    for (const item of (await searchJobPostings(deps, w.otherStudent, { section: 'EXTERNAL' }))
+      .items)
       expect(item.applyMethod).toBe('URL');
   });
 
@@ -2662,7 +2690,11 @@ describe('ilan bölümleri ve proje / ekip arkadaşı türü (kart 580)', () => 
     });
     const only = await published(w, w.alumni, { title: 'Tek dışarıdan ilan' });
     const page = await searchJobPostings(deps, w.otherStudent, {});
-    expect(page).toMatchObject({ section: 'EXTERNAL', total: 1, counts: { personal: 0, external: 1 } });
+    expect(page).toMatchObject({
+      section: 'EXTERNAL',
+      total: 1,
+      counts: { personal: 0, external: 1 },
+    });
     expect(page.items.map((i) => i.id)).toEqual([only]);
     // Açıkça istenen boş sekme boş döner (sayı öteki sekmeyi gösterir).
     expect(await searchJobPostings(deps, w.otherStudent, { section: 'PERSONAL' })).toMatchObject({

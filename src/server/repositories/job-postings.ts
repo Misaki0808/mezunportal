@@ -214,7 +214,10 @@ export async function searchJobPostingRows(
     const section =
       query.section ?? (counts.personal === 0 && counts.external > 0 ? 'EXTERNAL' : 'PERSONAL');
     const where = Prisma.join(
-      [whereWithoutSection, Prisma.sql`i."applyMethod" = ${SECTION_METHOD[section]}::"JobApplyMethod"`],
+      [
+        whereWithoutSection,
+        Prisma.sql`i."applyMethod" = ${SECTION_METHOD[section]}::"JobApplyMethod"`,
+      ],
       ' AND ',
     );
     const rows = await tx.$queryRaw<(JobPostingRow & { total: bigint })[]>(Prisma.sql`

@@ -2,7 +2,11 @@
 import Link from 'next/link';
 import messages from '../../../messages/tr.json';
 import { useTranslations } from 'next-intl';
-import { jobPostingSectionOf, parseApplyUrl, type JobPostingDetail } from '@/contracts/job-postings';
+import {
+  jobPostingSectionOf,
+  parseApplyUrl,
+  type JobPostingDetail,
+} from '@/contracts/job-postings';
 import { BackLink, Badge, PageHeader, buttonClasses } from '@/components/ui';
 import { ReportPosting } from './report';
 import { SharedBy } from './shared-by';

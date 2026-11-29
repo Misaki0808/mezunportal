@@ -157,7 +157,9 @@ export function ReferralCreate({
                   <option value="">{t('noPosting')}</option>
                   {postings.map((posting) => (
                     <option key={posting.id} value={posting.id}>
-                      {posting.organization ? `${posting.title} · ${posting.organization}` : posting.title}
+                      {posting.organization
+                        ? `${posting.title} · ${posting.organization}`
+                        : posting.title}
                     </option>
                   ))}
                 </Select>

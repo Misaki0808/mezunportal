@@ -294,6 +294,7 @@ it('her adım yalnız kendi alanlarını doğrular, odak ve girilen değerler ko
     submit = vi.fn();
   const { addDays, istanbulDay } = await import('./model');
   renderWithToasts(<PostingEditor context={context} save={save} submit={submit} />);
+  fireEvent.click(screen.getByRole('radio', { name: /Başka bir sitede/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Devam et' }));
   const title = screen.getByLabelText(/Pozisyon adı/);
   await waitFor(() => expect(title).toHaveFocus());
@@ -325,7 +326,7 @@ it('her adım yalnız kendi alanlarını doğrular, odak ve girilen değerler ko
     target: { value: addDays(istanbulDay(), 14) },
   });
   fireEvent.click(screen.getByRole('checkbox', { name: /YBS/ }));
-  fireEvent.change(screen.getByLabelText(/HTTPS başvuru bağlantısı/), {
+  fireEvent.change(screen.getByLabelText(/İlanın asıl sayfası/), {
     target: { value: 'https://example.org/staj' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Devam et' }));
@@ -482,6 +483,7 @@ it('ilan iletişiminde çift gönderim tek istektir ve hata notu korur', async (
 it('önizleme son başvuru gününü okunur Türkçe tarihle gösterir, ham ISO yazmaz', async () => {
   const { addDays, formatDeadline, istanbulDay } = await import('./model');
   renderWithToasts(<PostingEditor context={context} save={vi.fn()} submit={vi.fn()} />);
+  fireEvent.click(screen.getByRole('radio', { name: /Başka bir sitede/ }));
   fireEvent.change(screen.getByLabelText(/Pozisyon adı/), {
     target: { value: 'Yazılım stajyeri' },
   });
@@ -494,7 +496,7 @@ it('önizleme son başvuru gününü okunur Türkçe tarihle gösterir, ham ISO 
   const deadline = addDays(istanbulDay(), 14);
   fireEvent.change(screen.getByLabelText(/Son başvuru tarihi/), { target: { value: deadline } });
   fireEvent.click(screen.getByRole('checkbox', { name: /YBS/ }));
-  fireEvent.change(screen.getByLabelText(/HTTPS başvuru bağlantısı/), {
+  fireEvent.change(screen.getByLabelText(/İlanın asıl sayfası/), {
     target: { value: 'https://example.org/staj' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Devam et' }));
@@ -543,6 +545,7 @@ it('tamamlanmış ilan taslak olarak kaydedilir ve ardından incelemeye gönderi
     .fn()
     .mockResolvedValue({ ok: true, data: { postingId: 'draft-1', status: 'PENDING' } });
   renderWithToasts(<PostingEditor context={context} save={save} submit={submit} />);
+  fireEvent.click(screen.getByRole('radio', { name: /Başka bir sitede/ }));
   fireEvent.change(screen.getByLabelText(/Pozisyon adı/), {
     target: { value: 'Yazılım stajyeri' },
   });
@@ -556,7 +559,7 @@ it('tamamlanmış ilan taslak olarak kaydedilir ve ardından incelemeye gönderi
     target: { value: addDays(istanbulDay(), 14) },
   });
   fireEvent.click(screen.getByRole('checkbox', { name: /YBS/ }));
-  fireEvent.change(screen.getByLabelText(/HTTPS başvuru bağlantısı/), {
+  fireEvent.change(screen.getByLabelText(/İlanın asıl sayfası/), {
     target: { value: 'https://example.org/staj' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Devam et' }));
@@ -614,7 +617,7 @@ it.each([
   ['isRemote', /Uzaktan çalışılabilir/],
   ['tagIds', /İlan etiketleri/],
   ['targetGrades', /Hedef sınıflar/],
-  ['applyMethod', /Başvuru yolu/],
+  ['applyMethod', /Ne paylaşıyorsun/],
 ])('son adımda sunucunun %s alan hatası doğru alana götürür', async (field, label) => {
   const { addDays, istanbulDay } = await import('./model');
   const save = vi.fn().mockResolvedValue({
@@ -635,7 +638,7 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: 'Devam et' }));
   fireEvent.click(screen.getByRole('button', { name: 'İncelemeye gönder' }));
   const control =
-    field === 'tagIds' || field === 'targetGrades'
+    field === 'tagIds' || field === 'targetGrades' || field === 'applyMethod'
       ? await screen.findByRole('group', { name: label })
       : await screen.findByLabelText(label);
   await waitFor(() => expect(control).toHaveFocus());
@@ -760,6 +763,7 @@ it('60 gün sınırındaki taslak kaydedilir, 61. gün istemcide reddedilir', as
     const { addDays, istanbulDay } = await import('./model');
     const save = vi.fn().mockResolvedValue({ ok: true, data: { id: 'date-boundary' } });
     renderWithToasts(<PostingEditor context={context} save={save} submit={vi.fn()} />);
+    fireEvent.click(screen.getByRole('radio', { name: /Başka bir sitede/ }));
     fireEvent.change(screen.getByLabelText(/Pozisyon adı/), { target: { value: 'Staj' } });
     fireEvent.change(screen.getByLabelText(/Kurum adı/), { target: { value: 'Kurum' } });
     fireEvent.click(screen.getByRole('button', { name: 'Devam et' }));
@@ -898,6 +902,7 @@ it('B3: boş ret ilk hatalı alana odaklanır ve alan altı açıklama taşır',
 
 it('tek adım duyurusu ve odaktaki alan açıklaması kullanılır; fieldset odağı geçicidir', async () => {
   renderWithToasts(<PostingEditor context={context} save={vi.fn()} submit={vi.fn()} />);
+  fireEvent.click(screen.getByRole('radio', { name: /Başka bir sitede/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Devam et' }));
   const title = screen.getByLabelText(/Pozisyon adı/);
   await waitFor(() => expect(title).toHaveFocus());
@@ -930,7 +935,7 @@ it('tek adım duyurusu ve odaktaki alan açıklaması kullanılır; fieldset oda
 it.each([
   ['JOB_POSTING_DEADLINE_INVALID', /Son başvuru tarihi/],
   ['JOB_POSTING_TARGET_INVALID', /Hedef bölümler/],
-  ['JOB_POSTING_URL_INVALID', /HTTPS başvuru bağlantısı/],
+  ['JOB_POSTING_URL_INVALID', /İlanın asıl sayfası/],
 ] as const)('alan verilmeyen %s sunucu hatası ilgili alana götürür', async (code, label) => {
   const { addDays, istanbulDay } = await import('./model');
   const initial = {
@@ -1005,6 +1010,7 @@ it('kit onay kutuları etiket ve klavyeyle değişir; taslak değerleri ve sın�
   const { user } = renderWithToasts(
     <PostingEditor context={{ ...context, availableTags: tags }} save={save} submit={vi.fn()} />,
   );
+  await user.click(screen.getByRole('radio', { name: /Başka bir sitede/ }));
   await user.type(screen.getByLabelText(/Pozisyon adı/), 'Yazılım stajyeri');
   await user.type(screen.getByLabelText(/Kurum adı/), 'Örnek Kurum');
   await user.click(screen.getByRole('button', { name: 'Devam et' }));
@@ -1066,6 +1072,7 @@ it('hedef bölüm sınırına ulaşınca yalnız seçilmemiş bölümler kilitle
       submit={vi.fn()}
     />,
   );
+  fireEvent.click(screen.getByRole('radio', { name: /Başka bir sitede/ }));
   fireEvent.change(screen.getByLabelText(/Pozisyon adı/), { target: { value: 'Veri analisti' } });
   fireEvent.change(screen.getByLabelText(/Kurum adı/), { target: { value: 'Örnek Kurum' } });
   fireEvent.click(screen.getByRole('button', { name: 'Devam et' }));
@@ -1142,11 +1149,11 @@ it('sektör seçimi paylaşılabilir filtreye ve sayfa bağlantısına taşını
   expect(sector).toHaveAttribute('name', 'sectorId');
   expect(screen.getByRole('link', { name: /Sonraki/ })).toHaveAttribute(
     'href',
-    `/ilanlar?sectorId=${sectorId}&page=2`,
+    `/ilanlar?sectorId=${sectorId}&tur=kisisel&page=2`,
   );
   expect(screen.getByRole('link', { name: 'Filtreleri temizle' })).toHaveAttribute(
     'href',
-    '/ilanlar',
+    '/ilanlar?tur=kisisel',
   );
 });
 
@@ -1223,17 +1230,22 @@ const studentPosting: JobPostingCard = {
   sourceHost: 'youthall.com',
 };
 
-it('öğrencinin paylaştığı ilan kartında tür ve kaynak açık yazar; mezun ilanında ve kaynaksız öğrenci ilanında kaynak/tür satırı yoktur', () => {
-  const { unmount } = renderUi(<PostingCard posting={studentPosting} />);
-  expect(screen.getByText('Bir öğrenci paylaştı')).toBeVisible();
-  expect(screen.getByText('Kaynak: youthall.com')).toBeVisible();
-  unmount();
-  renderUi(<PostingCard posting={posting} />);
+it('dışarıdan kartta kaynak, kişisel kartta yalnız yazar rolü gösterilir', () => {
+  let view = renderUi(<PostingCard posting={studentPosting} />);
+  expect(screen.getByText('Bir öğrenci paylaştı').closest('p')).toHaveTextContent(
+    'Kaynak: youthall.com',
+  );
+  view.unmount();
+  view = renderUi(<PostingCard posting={posting} />);
   expect(screen.queryByText('Bir öğrenci paylaştı')).not.toBeInTheDocument();
-  expect(screen.queryByText(/Kaynak:/)).not.toBeInTheDocument();
-  unmount();
-  renderUi(<PostingCard posting={{ ...studentPosting, sourceHost: null }} />);
+  expect(screen.getByText('Kaynak: example.com')).toBeVisible();
+  view.unmount();
+  view = renderUi(<PostingCard posting={{ ...studentPosting, sourceHost: null }} />);
   expect(screen.getByText('Bir öğrenci paylaştı')).toBeVisible();
+  expect(screen.queryByText(/Kaynak:/)).not.toBeInTheDocument();
+  view.unmount();
+  renderUi(<PostingCard posting={{ ...posting, applyMethod: 'CONTACT_REQUEST' }} />);
+  expect(screen.getByText(/Kişisel ilan · Mezun/)).toBeVisible();
   expect(screen.queryByText(/Kaynak:/)).not.toBeInTheDocument();
 });
 

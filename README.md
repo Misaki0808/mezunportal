@@ -31,7 +31,7 @@ vermek için bir karşılığı (tanınma, kapasiteyi kendi belirlemesi) olur.
 ## 2. Kullanıcılar
 
 - **Öğrenci:** okul e-postasıyla doğrulanır; deneyim okur ve yazar, mentor bulur, randevu, CV
-  incelemesi ve SSS talebi gönderir. 4. sınıf ve üstü doğrulanmış öğrenci (uzatmadakiler dahil), başka bir platformda
+  incelemesi ve SSS talebi gönderir. 4. sınıf ve üstü doğrulanmış öğrenci (uzatmadakiler dahil), kendi staj/iş veya proje ilanını açabilir ya da başka bir platformda
   gördüğü ve bölümüne uygun staj/iş ilanını dış bağlantıyla paylaşabilir; 1-2-3. sınıf ilan açmaz, 4. sınıftan bir arkadaşına iletir; ilan bölüm yöneticisi onayından geçer ve kabul
   garantisi taşımaz.
 - **Mezun:** e-Devlet mezun belgesiyle doğrulanır; deneyim paylaşır, ilan paylaşır (dış bağlantı ya da

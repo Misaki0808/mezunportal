@@ -85,7 +85,7 @@ ve akademisyen açabilir; öğrenci eşiği K-08. Yönetici yetkisi ayrı tablod
 | Kendi profili, CV, görünürlük | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Deneyim yaz / taslak / moderasyona gönder | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Yayınlanmış deneyim, SSS ve ilan okuma | ✓ (K-07) | ✓ | ✓ | ✓ | ✓ |
-| İlan yaz / gönder / çek (mezun ve akademisyen; 4. sınıf ve üstü öğrenci yalnız dış bağlantılı) | ✓ (yalnız `URL`) | ✓ | — | — | — |
+| İlan yaz / gönder / çek (mezun, akademisyen ve 4. sınıf ve üstü öğrenci) | ✓ (4. sınıf ve üstü) | ✓ | — | — | — |
 | Mentor dizini; randevu, CV inceleme, iletişim talebi | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Müsaitlik, randevu onayı, CV incelemesi, SSS cevabı | — | ✓ | — | — | — |
 | Deneyim/SSS/ilan moderasyonu, şikâyet kuyruğu | — | — | kendi bölümü | fakülte | hepsi |
@@ -367,13 +367,11 @@ uygunsuz fotoğrafı gerekçeyle kaldırabilir; dosya ve gerekçe kişisel veri 
   ilan üzerinden gider ve ilan→yazar eşlemesi yalnız sunucudadır (önizleme ad değil ilan başlığı gösterir; ad onayda açılır, D7). Hedef bölümler ve
   kapsam bölümü servis kapısında yazarın üniversitesine bağlanır (K-07; veritabanında tetikleyici yoktur). Başvuru bağlantısı yalnız `https`
   (şema, kimlik bilgisi, iç adres yok). Veri dökümü yalnız kendi ilanlarını içerir; hesap silme ilanları siler.
-  **Öğrenci yazar (kart 563, 571):** doğrulanmış etkin öğrenci üyeliği de ilan yazabilir, ama yalnız etkin sınıfı 4 ve üstüyse (`rules/jobPosting` `STUDENT_POSTING_MIN_GRADE`;
-  sınıf işlem içinde yeniden yüklenen `entryYear`/`classOffset`'ten hesaplanır; 1-2-3, hazırlık ve sınıfı bilinmeyen `JOB_POSTING_STUDENT_GRADE_REQUIRED` ile reddedilir;
-  kayıt, gönderim ve form bağlamı sunucuda denetlenir, kendi ilanını listeleme/kapatma sınıfa bağlı değildir) ve o bölümde yalnız öğrenciyse yalnız `URL` yöntemini kullanır
-  (`isUrlOnlyAuthor`; kayıtta ve gönderimde sunucuda yeniden yüklenen üyelikle denetlenir, `JOB_POSTING_APPLY_METHOD_FORBIDDEN`; mezun/akademisyen
-  akışı değişmez). Moderasyon kapsamı yine yazım anındaki bölümdür; kuyrukta yazarın görünen adı, rolü (öğrenci) ve hedef bağlantı görünür.
-  Okuyucuda ad ve kimlik yine yoktur: yalnız "Bir öğrenci paylaştı · Kaynak: alan adı". Okuyucu görünürlüğü yazarın etkin doğrulanmış üyeliğine
-  bağlıdır (öğrenci üyeliği bitince ilan düşer).
+  **Öğrenci yazar:** doğrulanmış etkin öğrenci üyeliği yalnız etkin sınıfı 4 ve üstüyse ilan açabilir;
+  sınıf işlem içinde yeniden yüklenen üyelikten hesaplanır. Kendi ilanını listeleme ve kapatma sınıfa bağlı değildir.
+  Kişisel ilan iletişim talebiyle, dışarıdan ilan HTTPS bağlantısıyla başvurulur; proje yalnız kişisel ilandır.
+  Okuyucuda kişisel ilan için yalnız yazarın rolü görünür; adı ve kimliği onaya kadar gizlidir. Dışarıdan ilanda kaynak
+  ve öğrenci paylaşımı işareti görünür. Okuyucu görünürlüğü yazarın etkin doğrulanmış üyeliğine bağlıdır.
   (sunucuda, yayın anında; adın tam hali ve kesmeli ekli biçimi engeldir; kesmesiz ekli biçim ve ad önekiyle eşleşen sözcük moderatör onaylı uyarıdır ve işlem
   kaydına düşer). Karar notu yalnız soran öğrenciye görünür.
 - Puan çıktısında kaynak (deneyim/randevu/CV) ve karşı taraf kimliği yoktur; katkı puanı ve geçmişi yalnız sahibine görünür. Anonim

@@ -175,9 +175,7 @@ export type GetJobPostingFormContextInput = z.input<typeof getJobPostingFormCont
 /** Form bağlamı: yazarın ilan yazabildiği üyelik bölümleri (kapsam seçimi) ve hedef olabilecek bölümler (aynı üniversite). */
 export const jobPostingFormContextSchema = z
   .object({
-    authorDepartments: z.array(
-      z.object({ id: z.string(), name: z.string() }).strict(),
-    ),
+    authorDepartments: z.array(z.object({ id: z.string(), name: z.string() }).strict()),
     availableTags: z.array(
       z.object({ id: z.string(), slug: z.string(), label: z.string().nullable() }).strict(),
     ),
@@ -205,7 +203,9 @@ export const jobPostingContentSchema = z
   .object({
     kind: z.enum(JOB_POSTING_KINDS, { error: INVALID }),
     title: text(JOB_POSTING_TITLE_MIN, JOB_POSTING_TITLE_MAX),
-    organizationName: text(JOB_POSTING_ORGANIZATION_MIN, JOB_POSTING_ORGANIZATION_MAX).nullable().optional(),
+    organizationName: text(JOB_POSTING_ORGANIZATION_MIN, JOB_POSTING_ORGANIZATION_MAX)
+      .nullable()
+      .optional(),
     companyId: adminId.nullable().optional(),
     location: text(JOB_POSTING_LOCATION_MIN, JOB_POSTING_LOCATION_MAX).nullable().optional(),
     isRemote: z.boolean({ error: INVALID }),
@@ -439,7 +439,9 @@ export const jobPostingPageSchema = z
     /** Gösterilen bölüm (istenmediyse sunucunun seçtiği). */
     section: z.enum(JOB_POSTING_SECTIONS),
     /** Aynı arama ve süzgeçlerle iki bölümün ilan sayıları (sekme sayıları; bölüm süzgeci hariç). */
-    counts: z.object({ personal: z.number().int().min(0), external: z.number().int().min(0) }).strict(),
+    counts: z
+      .object({ personal: z.number().int().min(0), external: z.number().int().min(0) })
+      .strict(),
   })
   .strict();
 export type JobPostingPage = z.infer<typeof jobPostingPageSchema>;

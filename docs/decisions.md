@@ -1276,7 +1276,7 @@ kullanıcının doğrulanmış giriş bağlantısına tıklayınca düştüğü 
 gösterilir. Hesap numaralandırma kuralı değişmez: bağlantı isteme formu kayıtlı, kayıtsız, askıdaki ve silinmiş adreste aynı
 yanıtı verir; askı yalnız e-postanın sahibi bağlantıya tıklayınca görünür.
 
-## 2026-11-26 · Doğrulanmış öğrenciler de ilan paylaşır (yalnız dış bağlantı)
+## 2026-11-26 · Doğrulanmış öğrenciler de ilan paylaşır (29 Kas kararıyla güncellendi)
 
 Kullanıcı kararı (25 Kas, "Öğrenciler de paylaşsın"): "buraya atılan ilanlardan kesinlikle kabul alacaksın diye bir şey yok. fakat Youthall gibi
 platformlara giden ilanları görüp insanlar buraya ilan paylaşmak da isteyebilir. eğer ki YBS bölümü ile ilgili olduğunu düşünüyorsa direkt ilanı buraya
@@ -1335,3 +1335,7 @@ bir tahmindir; mevcut hesapların ve kimlik sağlayıcısından gelen adların �
 Yalnız iki tarafın da gerçekleşti dediği (COMPLETED) görüşmeler mentor ortalaması ve öğrenci özetinde sayılır. Mentor ortalaması geçerli bütün puanlardan hesaplanır; ardışık iki görünümün farkı son puanı yaklaşık ele verebilir, eşikle çözülemeyen bu risk kabul edildi.
 
 İki taraf birbirinden bağımsız üç sabit soruyu ve 0,5–5 arası yarım adımlı puanı yanıtlar; gerçekleşmeyen görüşmede bu alanlar boş kalır. Eski kayıtlar korunur. Puan küçük tam sayı olarak yarım birimlerde saklanır. Mentor için görüşme alan kişilerin puan ortalaması ve adedi en az üç farklı görüşme alan kişinin değerlendirmesi varsa gösterilir; rol fark etmez. Tekil yanıt ve not karşı tarafa verilmez. Talep alan mentora öğrencinin özeti en az iki farklı başka mentorun yanıtıyla açılır; kendi yanıtını toplamdan çıkarma yoluyla diğer mentoru çözmesini önlemek için mevcut mentorun yanıtı özetten çıkarılır. Ham yanıtlar yalnız öğrencinin güncel bölüm kapsamındaki yöneticidedir. Hesap silinince diğer tarafın silinen kişiyi tarif edebilen cevapları, puanı ve notu temizlenir; gerçekleşme kanıtı korunur.
+
+## 2026-11-29 · İlanlarda kişisel ve dışarıdan bölüm
+
+Kullanıcı kararı: ilanlar kişisel ve dışarıdan diye ayrılır; kişisel ilana iletişim talebi, dışarıdan ilana asıl HTTPS bağlantısı üzerinden başvurulur. Dördüncü sınıf ve üstü doğrulanmış öğrenci de mezun ve akademisyen gibi kişisel ilan açabilir. Proje / ekip arkadaşı ilanı yalnız kişisel bölümdedir ve kurum zorunlu değildir. D7 korunur: kişisel ilanda yalnız yazarın rolü görünür; adı ve kimliği iletişim talebi onaylanana dek gizlidir. Bölüm seçilmezse kişisel ilanlar açılır; yalnız dışarıdan ilan varsa o bölüm açılır. Bu karar önceki öğrenciye yalnız dış bağlantı kararının yerini alır.

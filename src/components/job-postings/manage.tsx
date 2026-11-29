@@ -331,7 +331,9 @@ export function PostingModeration({
                     {t('status.PENDING')}
                   </Badge>
                   <Badge tone="info" className="w-fit" data-posting-section={sectionOf(item)}>
-                    {t(sectionOf(item) === 'PERSONAL' ? 'sectionPersonalOne' : 'sectionExternalOne')}
+                    {t(
+                      sectionOf(item) === 'PERSONAL' ? 'sectionPersonalOne' : 'sectionExternalOne',
+                    )}
                   </Badge>
                   <Badge tone="category" className="w-fit">
                     {t(item.kind)}
