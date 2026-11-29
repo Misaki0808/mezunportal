@@ -26,7 +26,7 @@ export const MESSAGE_REQUEST_MAX_LENGTH = 500;
 export const MESSAGE_REPORT_REASON_MAX_LENGTH = 1000;
 /** Reddedilen istekten sonra aynı kişiye yeniden istek atabilmek için beklenen gün. */
 export const MESSAGE_REQUEST_COOLDOWN_DAYS = 30;
-/** Kişi başı 24 saatte en çok yeni istek ve mesaj (`RateLimit`). */
+/** Kişi başı İstanbul takvim gününde en çok yeni istek ve mesaj (`RateLimit`). */
 export const MESSAGE_REQUEST_DAILY_LIMIT = 10;
 export const MESSAGE_DAILY_LIMIT = 300;
 /** Açık sohbetin yenileme aralığı (ms): 10–15 sn; yalnız sayfa görünürken. */
@@ -171,7 +171,7 @@ export const conversationThreadSchema = z.object({
   messages: z.array(messageItemSchema),
   /** Bu çağrıdan sonraki yenilemede `after` olarak gönderilecek en büyük mesaj sırası. */
   lastPosition: z.number().int().min(0),
-  /** Son pencerede sonradan silinen mesajların sırası (yenilemede eski satırı "silindi" yapmak için). */
+  /** Silinen mesajların sırası; daha önce çekilmiş eski satırlar da yenilemede temizlenir. */
   deletedPositions: z.array(z.number().int().min(1)),
   /** Engellenen kişi engellendiğini öğrenmez: engelleyen tarafta `canSend` doğru kalır, gönderim genel kodla reddedilir. */
   canSend: z.boolean(),

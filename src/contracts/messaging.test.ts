@@ -77,9 +77,9 @@ describe('girdiler', () => {
 
   it('karar yalnız ACCEPT ya da DECLINE olur', () => {
     for (const decision of ['ACCEPT', 'DECLINE'])
-      expect(respondMessageRequestSchema.safeParse({ conversationId: 'c1', decision }).success).toBe(
-        true,
-      );
+      expect(
+        respondMessageRequestSchema.safeParse({ conversationId: 'c1', decision }).success,
+      ).toBe(true);
     expect(
       respondMessageRequestSchema.safeParse({ conversationId: 'c1', decision: 'BLOCK' }).success,
     ).toBe(false);
@@ -94,17 +94,21 @@ describe('girdiler', () => {
       true,
     );
     expect(conversationQuerySchema.safeParse({ conversationId: 'c1' }).success).toBe(true);
-    expect(conversationQuerySchema.safeParse({ conversationId: 'c1', after: 4 }).success).toBe(true);
+    expect(conversationQuerySchema.safeParse({ conversationId: 'c1', after: 4 }).success).toBe(
+      true,
+    );
     for (const after of [-1, 0.5, Number.NaN, '4'])
-      expect(conversationQuerySchema.safeParse({ conversationId: 'c1', after }).success).toBe(false);
+      expect(conversationQuerySchema.safeParse({ conversationId: 'c1', after }).success).toBe(
+        false,
+      );
   });
 
   it('şikâyet gerekçesi 3–1000 karakter; yönetici kararı REMOVE ya da DISMISS ve gerekçelidir', () => {
     expect(reportMessageSchema.safeParse({ messageId: 'm1', reason: 'xx' }).success).toBe(false);
     expect(reportMessageSchema.safeParse({ messageId: 'm1', reason: 'Taciz' }).success).toBe(true);
-    expect(reportMessageSchema.safeParse({ messageId: 'm1', reason: 'x'.repeat(1001) }).success).toBe(
-      false,
-    );
+    expect(
+      reportMessageSchema.safeParse({ messageId: 'm1', reason: 'x'.repeat(1001) }).success,
+    ).toBe(false);
     expect(
       resolveMessageReportSchema.safeParse({ reportId: 'r1', decision: 'REMOVE', reason: 'İhlal' })
         .success,
@@ -148,7 +152,8 @@ describe('çıktılar', () => {
 describe('eylem hata kodları', () => {
   it('listelenen her kod kayıtlıdır; gönderim eylemleri genel erişilemez kodunu ve günlük sınırı bildirir', () => {
     const known = new Set<string>(ERROR_CODES);
-    for (const code of Object.values(MESSAGING_ACTION_ERRORS).flat()) expect(known.has(code)).toBe(true);
+    for (const code of Object.values(MESSAGING_ACTION_ERRORS).flat())
+      expect(known.has(code)).toBe(true);
     for (const action of ['startConversation', 'sendMessage'] as const)
       expect(MESSAGING_ACTION_ERRORS[action]).toContain('MESSAGE_RECIPIENT_UNAVAILABLE');
     expect(MESSAGING_ACTION_ERRORS.startConversation).toContain('MESSAGE_REQUEST_LIMIT');

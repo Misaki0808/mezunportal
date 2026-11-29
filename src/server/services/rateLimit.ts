@@ -45,11 +45,22 @@ export const RATE_LIMITS = {
     name: 'message-request',
     limit: MESSAGE_REQUEST_DAILY_LIMIT,
     windowMs: 24 * 60 * 60 * 1000,
+    istanbulCalendarDay: true,
   },
   /** Mesaj (kart 582): kişi başı günde 300 mesaj (istek mesajı dahil). */
-  messageSend: { name: 'message-send', limit: MESSAGE_DAILY_LIMIT, windowMs: 24 * 60 * 60 * 1000 },
+  messageSend: {
+    name: 'message-send',
+    limit: MESSAGE_DAILY_LIMIT,
+    windowMs: 24 * 60 * 60 * 1000,
+    istanbulCalendarDay: true,
+  },
   /** Mesaj şikâyeti (kart 582): kullanıcı başına günde 10. */
-  messageReport: { name: 'message-report', limit: 10, windowMs: 24 * 60 * 60 * 1000 },
+  messageReport: {
+    name: 'message-report',
+    limit: 10,
+    windowMs: 24 * 60 * 60 * 1000,
+    istanbulCalendarDay: true,
+  },
   /** Deneyim gönderimi (kart 572): kişi başına günde 3 (onaya gönderme anı). */
   experienceSubmit: {
     name: 'experience-submit',

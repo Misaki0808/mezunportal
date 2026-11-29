@@ -12,6 +12,7 @@ import {
 } from '@/contracts/messaging';
 import type { Prisma } from '@/generated/prisma/client';
 import { codedConflict, codedNotFound } from '@/lib/errors';
+import messages from '../../../messages/tr.json';
 
 import {
   covers,
@@ -156,6 +157,8 @@ export async function resolveMessageReport(
       reviewedAt: now,
       reviewedById: adminId,
       resolutionNote: parsed.reason,
+      // Kart 592: kanıt yalnız açık şikâyette tutulur; iki karar da içeriği temizler.
+      snapshot: messages.privacyScreens.erasedPersonalText,
     } as const;
     await tx.messageReport.update({ where: { id: parsed.reportId }, data: decided });
     if (parsed.decision === 'REMOVE') {

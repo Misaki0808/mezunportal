@@ -363,6 +363,7 @@ export async function sendMessage(
         conversation.status === 'ACCEPTED' ? false : await hasAppointment(tx, userId, otherId),
     });
     if (decision === 'NOT_FOUND') throw codedNotFound('RESOURCE_NOT_FOUND');
+    if (decision === 'UNAVAILABLE') throw unavailable();
     if (decision === 'PENDING') throw codedConflict('MESSAGE_REQUEST_PENDING');
     if (decision !== 'APPEND') {
       await tx.conversation.update({
@@ -622,7 +623,6 @@ export async function getConversation(
   const deleted = await db.message.findMany({
     where: {
       conversationId: conversation.id,
-      position: { gt: Math.max(0, conversation.messageCount - MESSAGE_PAGE_SIZE) },
       deletedAt: { not: null },
     },
     select: { position: true },

@@ -77,11 +77,15 @@ export function mergeThread(current: Thread, incoming: Thread): Thread {
   const seen = new Set(current.messages.map((message) => message.position));
   const fresh = incoming.messages.filter((message) => !seen.has(message.position));
   const deleted = new Set(incoming.deletedPositions);
-  const messages = [...current.messages, ...fresh].map((message) =>
-    deleted.has(message.position) && !message.deleted
-      ? { ...message, body: null, deleted: true }
-      : message,
-  );
+  const updated = new Map(incoming.messages.map((message) => [message.position, message]));
+  const messages = [...current.messages, ...fresh].map((message) => {
+    const senderRemoved = message.senderRemoved || updated.get(message.position)?.senderRemoved ||
+      (!message.mine && incoming.counterpart.removed);
+    // Silinmiş içerik, gecikmiş eski bir yenileme yanıtıyla geri getirilemez.
+    const erased = message.deleted || updated.get(message.position)?.deleted ||
+      deleted.has(message.position) || senderRemoved;
+    return erased ? { ...message, body: null, deleted: true, senderRemoved: Boolean(senderRemoved) } : message;
+  });
   return {
     ...incoming,
     messages,
@@ -109,16 +113,21 @@ export function ConversationThread({
   const [dialog, setDialog] = useState<DialogState>(null);
   const [reason, setReason] = useState('');
   const threadRef = useRef(thread);
-  threadRef.current = thread;
+  useEffect(() => {
+    threadRef.current = thread;
+  }, [thread]);
   const endRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const markedRef = useRef(0);
+  const polling = useRef(false);
   const counterId = useId();
   const sendAction = useAction();
   const respondAction = useAction();
   const dialogAction = useAction();
 
   const poll = useCallback(async () => {
+    if (polling.current) return;
+    polling.current = true;
     const current = threadRef.current;
     try {
       const next = await fetchThread(current.id, current.lastPosition);
@@ -131,6 +140,8 @@ export function ConversationThread({
     } catch {
       // Yenileme süs bilgidir: ağ hatası sohbeti bozmaz, bir sonraki turda yeniden denenir.
       setRefreshFailed(true);
+    } finally {
+      polling.current = false;
     }
   }, [fetchThread]);
 
@@ -215,7 +226,6 @@ export function ConversationThread({
   const counterpart = thread.counterpart;
   const incoming = thread.view === 'INCOMING_REQUEST';
   const waiting = thread.view === 'OUTGOING_PENDING';
-  let lastDay = '';
 
   return (
     <section
@@ -285,10 +295,10 @@ export function ConversationThread({
         aria-live="polite"
         className="flex flex-1 flex-col gap-1 py-3 lg:min-h-0 lg:overflow-y-auto"
       >
-        {thread.messages.map((message) => {
-          const day = dayOf(message.createdAt);
-          const separator = day !== lastDay;
-          lastDay = day;
+        {thread.messages.map((message, index) => {
+          const separator =
+            index === 0 ||
+            dayOf(message.createdAt) !== dayOf(thread.messages[index - 1]!.createdAt);
           return (
             <div key={message.id} className="flex flex-col">
               {separator && (

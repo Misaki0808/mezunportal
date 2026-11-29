@@ -68,14 +68,14 @@ export function decideStart(facts: StartFacts): StartDecision {
     return existing.initiatedByMe ? 'PENDING' : 'ACCEPT_AND_APPEND';
   // DECLINED
   if (existing.initiatedByMe) {
-    if (!existing.decidedAt || requestCooldownEndsAt(existing.decidedAt) > now) return 'PENDING';
+    if (!existing.decidedAt || requestCooldownEndsAt(existing.decidedAt) > now) return 'UNAVAILABLE';
   }
   return recipientAcceptsRequests ? 'REOPEN_REQUEST' : 'UNAVAILABLE';
 }
 
 /** Sohbet açıkken var olan konuşmaya yazma kararı (`sendMessage`). */
 export type SendDecision =
-  'APPEND' | 'ACCEPT_AND_APPEND' | 'PROMOTE_AND_APPEND' | 'PENDING' | 'NOT_FOUND';
+  'APPEND' | 'ACCEPT_AND_APPEND' | 'PROMOTE_AND_APPEND' | 'PENDING' | 'NOT_FOUND' | 'UNAVAILABLE';
 
 export function decideSend(input: {
   status: ConversationFacts['status'];
@@ -86,7 +86,7 @@ export function decideSend(input: {
   if (input.appointment) return 'PROMOTE_AND_APPEND';
   if (input.status === 'REQUESTED') return input.initiatedByMe ? 'PENDING' : 'ACCEPT_AND_APPEND';
   // DECLINED: reddeden için sohbet görünmez, gönderen için "beklemede"dir.
-  return input.initiatedByMe ? 'PENDING' : 'NOT_FOUND';
+  return input.initiatedByMe ? 'UNAVAILABLE' : 'NOT_FOUND';
 }
 
 /** Konuşmanın bu kişiye görünümü; reddeden alıcı için `null` (sohbet ondan gizlenir). */

@@ -607,7 +607,9 @@ describe('şikâyet ve moderasyon', () => {
     await expect(
       reportMessage(db, sender, { messageId: own.message.id, reason: 'Uygunsuz içerik' }, NOW),
     ).resolves.toBeDefined();
-    await expectInvalid(reportMessage(db, reporter, { messageId: bad.message.id, reason: 'xx' }, NOW));
+    await expectInvalid(
+      reportMessage(db, reporter, { messageId: bad.message.id, reason: 'xx' }, NOW),
+    );
   });
 
   it('yönetici yalnız şikâyet edilen mesajı ve göndereni görür; sohbetin geri kalanı ve şikâyet edenin kimliği çıktıda yoktur', async () => {
