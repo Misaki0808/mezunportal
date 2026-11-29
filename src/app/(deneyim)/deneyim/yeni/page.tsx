@@ -5,10 +5,14 @@ import { ExperienceForm } from '@/components/experience/experience-form';
 import { loadVerifiedDepartments } from '@/components/experience/verified-departments';
 import { buttonClasses, EmptyState, ErrorState } from '@/components/ui';
 import { saveExperienceDraft, submitExperience } from '@/server/actions/experience';
+import { requireUser } from '@/server/permissions';
+import { guardPage } from '@/server/permissions/page-guard';
 
 export const dynamic = 'force-dynamic';
 
 export default async function NewExperiencePage() {
+  const guarded = await guardPage('page.newExperience', requireUser);
+  if (!guarded.ok) return <ErrorState errorCode={guarded.errorCode} />;
   const [loaded, t] = await Promise.all([
     loadVerifiedDepartments(),
     getTranslations('experiences.form'),

@@ -9,7 +9,11 @@ import {
   grantRequiredConsents,
 } from '@/test/fixtures';
 import { isCodedError } from '@/lib/errors';
-import { applyForCompany, decideCompanyApplication } from './company-account';
+import {
+  applyForCompany,
+  decideCompanyApplication,
+  listCompanyApplications,
+} from './company-account';
 import { companyMentorRanking } from './company-mentors';
 import { deleteAccount } from './accountDeletion';
 import { buildDataExport } from './dataExport';
@@ -27,7 +31,8 @@ const errorCode = async (p: Promise<unknown>) => {
 
 it('firma üye olmadan başvurur; kapsam dışı yönetici reddedilir, onay kararı işlem kaydına yazılır', async () => {
   const institution = await createInstitution(db);
-  const user = await createUser(db, { email: `yetkili-${crypto.randomUUID()}@ornek-firma.com` });
+  const email = `yetkili-${crypto.randomUUID()}@ornek-firma.com`;
+  const user = await createUser(db, { email });
   const admin = await createUser(db);
   const foreignAdmin = await createUser(db);
   await grantRequiredConsents(db, user);
@@ -45,6 +50,13 @@ it('firma üye olmadan başvurur; kapsam dışı yönetici reddedilir, onay kara
     contactTitle: 'İnsan kaynakları',
   });
   expect(application.status).toBe('PENDING');
+  const queue = await listCompanyApplications(db, admin);
+  expect(queue).toEqual([
+    expect.objectContaining({ id: application.id, maskedEmail: 'y***@o***.com' }),
+  ]);
+  expect(queue[0]?.user).not.toHaveProperty('email');
+  expect(JSON.stringify(queue).includes(email)).toBe(false);
+  expect(await listCompanyApplications(db, foreignAdmin)).toEqual([]);
   expect(await db.membership.count({ where: { userId: user } })).toBe(0);
   await expect(
     addMembership(db, {
