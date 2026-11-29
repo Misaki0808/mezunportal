@@ -25,6 +25,22 @@ import {
   startConversationSchema,
 } from './messaging';
 
+it('silme imleci tam tarih ve pozitif sıra ister; mesaj imlecinden bağımsızdır', () => {
+  const base = { conversationId: 'c', after: 200 };
+  expect(
+    conversationQuerySchema.safeParse({
+      ...base,
+      deletedAfter: { at: '2030-06-20T09:00:00.000Z', position: 1 },
+    }).success,
+  ).toBe(true);
+  for (const deletedAfter of [
+    { at: 'yanlış', position: 1 },
+    { at: '2030-06-20T09:00:00.000Z', position: 0 },
+    { position: 1 },
+  ])
+    expect(conversationQuerySchema.safeParse({ ...base, deletedAfter }).success).toBe(false);
+});
+
 describe('mesajlaşma sabitleri (kart 582 kararları)', () => {
   it('sınırlar karttaki değerlerdir', () => {
     expect(MESSAGE_REQUEST_MAX_LENGTH).toBe(500);

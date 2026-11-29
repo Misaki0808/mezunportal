@@ -5,6 +5,7 @@ import { renderWithToasts } from '@/test/render';
 import { testMessage, testThread } from '@/test/messaging';
 import {
   ConversationThread,
+  fetchThreadOverHttp,
   mergeThread,
   type FetchThread,
   type ThreadActions,
@@ -33,6 +34,52 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it('silme imleci HTTP sorgusuna gider ve gecikmiş yanıtla gerilemez', async () => {
+  const before = { at: '2030-06-20T09:00:00.000Z', position: 1 };
+  const after = { ...before, position: 2 };
+  const fetch = vi
+    .fn()
+    .mockResolvedValue({ ok: true, status: 200, json: async () => testThread() });
+  vi.stubGlobal('fetch', fetch);
+  await fetchThreadOverHttp('conversation-1', 9, after);
+  const url = new URL(fetch.mock.calls[0]![0], 'http://127.0.0.1');
+  expect(url.searchParams.get('after')).toBe('9');
+  expect(url.searchParams.get('deletedAt')).toBe(after.at);
+  expect(url.searchParams.get('deletedPosition')).toBe('2');
+  const current = testThread({ deletionCursor: after });
+  expect(mergeThread(current, testThread({ deletionCursor: before })).deletionCursor).toEqual(
+    after,
+  );
+  expect(mergeThread(current, testThread()).deletionCursor).toEqual(after);
+});
+
+it('sonraki yenilemede ilerleyen silme imlecini kullanır ve eski gövdeyi kaldırır', async () => {
+  vi.useFakeTimers();
+  const first = { at: '2030-06-20T09:00:00.000Z', position: 1 };
+  const second = { at: '2030-06-20T09:00:01.000Z', position: 1 };
+  const fetchThread = vi.fn<FetchThread>().mockResolvedValue(
+    testThread({
+      messages: [],
+      deletedPositions: [1],
+      deletionCursor: second,
+    }),
+  );
+  const { unmount } = renderWithToasts(
+    <ConversationThread
+      initial={testThread({ deletionCursor: first })}
+      actions={actions()}
+      fetchThread={fetchThread}
+    />,
+  );
+  await act(async () => vi.advanceTimersByTimeAsync(12000));
+  expect(fetchThread).toHaveBeenLastCalledWith('conversation-1', 1, first);
+  expect(screen.queryByText('Merhaba')).not.toBeInTheDocument();
+  await act(async () => vi.advanceTimersByTimeAsync(12000));
+  expect(fetchThread).toHaveBeenLastCalledWith('conversation-1', 1, second);
+  unmount();
 });
 
 describe('mesaj birleştirme', () => {
@@ -83,7 +130,7 @@ it('görünürken 12 saniye; gizlide durur, görünür olunca yeniler ve istekle
     <ConversationThread initial={testThread()} actions={a} fetchThread={fetchThread} />,
   );
   await act(async () => vi.advanceTimersByTimeAsync(12000));
-  expect(fetchThread).toHaveBeenCalledWith('conversation-1', 1);
+  expect(fetchThread).toHaveBeenCalledWith('conversation-1', 1, null);
   await act(async () => vi.advanceTimersByTimeAsync(24000));
   expect(fetchThread).toHaveBeenCalledTimes(1);
   await act(async () =>
@@ -101,7 +148,7 @@ it('görünürken 12 saniye; gizlide durur, görünür olunca yeniler ve istekle
   expect(fetchThread).toHaveBeenCalledTimes(1);
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
   await act(async () => document.dispatchEvent(new Event('visibilitychange')));
-  expect(fetchThread).toHaveBeenLastCalledWith('conversation-1', 2);
+  expect(fetchThread).toHaveBeenLastCalledWith('conversation-1', 2, null);
   unmount();
   await act(async () => vi.advanceTimersByTimeAsync(24000));
   expect(fetchThread).toHaveBeenCalledTimes(2);

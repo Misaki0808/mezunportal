@@ -28,6 +28,7 @@ import {
   type DeleteMessageInput,
   type MarkConversationReadInput,
   type MessageItem,
+  type MessageDeletionCursor,
   type ReportMessageInput,
   type RespondMessageRequestInput,
   type RespondMessageRequestOutput,
@@ -54,17 +55,23 @@ export type ThreadActions = {
 };
 
 /** Yenileme: konuşmanın `after` sonrası durumu; `null` sohbet artık görünmüyor (engel, reddetme…) demektir. */
-export type FetchThread = (conversationId: string, after: number) => Promise<Thread | null>;
+export type FetchThread = (
+  conversationId: string,
+  after: number,
+  deletedAfter?: MessageDeletionCursor | null,
+) => Promise<Thread | null>;
 
 /** Varsayılan yenileme: hafif GET uç noktası (websocket/SSE yok). */
-export const fetchThreadOverHttp: FetchThread = async (conversationId, after) => {
-  const response = await fetch(
-    `/api/mesajlar/${encodeURIComponent(conversationId)}?after=${after}`,
-    {
-      cache: 'no-store',
-      credentials: 'same-origin',
-    },
-  );
+export const fetchThreadOverHttp: FetchThread = async (conversationId, after, deletedAfter) => {
+  const query = new URLSearchParams({ after: String(after) });
+  if (deletedAfter) {
+    query.set('deletedAt', deletedAfter.at);
+    query.set('deletedPosition', String(deletedAfter.position));
+  }
+  const response = await fetch(`/api/mesajlar/${encodeURIComponent(conversationId)}?${query}`, {
+    cache: 'no-store',
+    credentials: 'same-origin',
+  });
   if (response.status === 404 || response.status === 403) return null;
   if (!response.ok) throw new Error('refresh');
   return conversationThreadSchema.parse(await response.json());
@@ -101,6 +108,14 @@ export function mergeThread(current: Thread, incoming: Thread): Thread {
     ...incoming,
     messages,
     lastPosition: Math.max(current.lastPosition, incoming.lastPosition),
+    deletionCursor:
+      current.deletionCursor &&
+      (!incoming.deletionCursor ||
+        current.deletionCursor.at > incoming.deletionCursor.at ||
+        (current.deletionCursor.at === incoming.deletionCursor.at &&
+          current.deletionCursor.position > incoming.deletionCursor.position))
+        ? current.deletionCursor
+        : incoming.deletionCursor,
   };
 }
 
@@ -146,7 +161,7 @@ export function ConversationThread({
     polling.current = true;
     const current = threadRef.current;
     try {
-      const next = await fetchThread(current.id, current.lastPosition);
+      const next = await fetchThread(current.id, current.lastPosition, current.deletionCursor);
       if (next === null) {
         setGone(true);
         return;

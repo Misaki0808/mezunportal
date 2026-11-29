@@ -164,6 +164,19 @@ test('istek → kabul → mesaj → hafif yenileme → okundu ve silme;390/1440'
         })
       ).body,
     ).toBeNull();
+    const removal = await (
+      await peer.request.get(`/api/mesajlar/${conversation.id}?after=2`)
+    ).json();
+    expect(removal.deletedPositions).toEqual([1]);
+    const deletionQuery = new URLSearchParams({
+      after: '2',
+      deletedAt: removal.deletionCursor.at,
+      deletedPosition: String(removal.deletionCursor.position),
+    });
+    const repeated = await (
+      await peer.request.get(`/api/mesajlar/${conversation.id}?${deletionQuery}`)
+    ).json();
+    expect(repeated.deletedPositions).toEqual([]);
     // Uzun içerikle masaüstü sohbet paneli ve telefonun sabit yazma alanı ölçülür.
     await db.message.createMany({
       data: Array.from({ length: 40 }, (_, i) => ({

@@ -17,6 +17,7 @@ export const testThread = (over: Partial<ConversationThread> = {}): Conversation
   messages: [testMessage()],
   lastPosition: 1,
   deletedPositions: [],
+  deletionCursor: null,
   canSend: true,
   sendBlockedReason: null,
   ...over,

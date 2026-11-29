@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { Prisma } from '@/generated/prisma/client';
+import { markMessagesDeleted } from './message-deletion';
 
 /**
  * Hesap silmede mesajlaşma verisi (kart 582, KVKK). Kişinin yazdığı mesajların içeriği silinir (satır "mesaj kaldırıldı" olarak karşı
@@ -13,10 +14,10 @@ export async function eraseMessagingData(
   now: Date,
   erasedText: string,
 ): Promise<void> {
-  await tx.message.updateMany({
-    where: { senderId: userId, deletedAt: null },
-    data: { body: null, deletedAt: now },
-  });
+  // Moderasyonla ortak sıra: önce bütün mesajlar, sonra bütün ilgili şikâyetler.
+  await tx.$queryRaw`SELECT "id" FROM "Message" WHERE "senderId" = ${userId} ORDER BY "id" FOR UPDATE`;
+  await tx.$queryRaw`SELECT "id" FROM "MessageReport" WHERE "senderId" = ${userId} OR "reporterId" = ${userId} ORDER BY "id" FOR UPDATE`;
+  await markMessagesDeleted(tx, { senderId: userId }, now);
   // Yönetici kuyruğundaki kopya kişinin içeriğidir: yer tutucuya döner (şikâyet kaydı ve karar kalır).
   await tx.messageReport.updateMany({
     where: { senderId: userId },

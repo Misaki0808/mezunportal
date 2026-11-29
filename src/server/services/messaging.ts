@@ -68,6 +68,7 @@ import {
 } from '../rules/messaging';
 import { stageInboxNotification } from './notification-intent';
 import { photoSources } from './photo-presentation';
+import { markMessagesDeleted } from './message-deletion';
 import { RATE_LIMITS, consumeRateLimit, type RateLimitRule } from './rateLimit';
 
 /**
@@ -272,9 +273,10 @@ export async function startConversation(
   const result = await db.$transaction(async (tx) => {
     await lockSender(tx, userId, now);
     const target = await loadReachable(tx, parsed.targetUserId, now);
-    if (!target || (await blockedEitherWay(tx, userId, target.id))) throw unavailable();
+    if (!target) throw unavailable();
     const key = pairKeyOf(userId, target.id);
     await lockPair(tx, key);
+    if (await blockedEitherWay(tx, userId, target.id)) throw unavailable();
     const existing = await tx.conversation.findUnique({
       where: { pairKey: key },
       select: { id: true, status: true, initiatorId: true, decidedAt: true, messageCount: true },
@@ -453,10 +455,10 @@ export async function deleteMessage(
     select: { id: true },
   });
   if (!row) throw codedNotFound('RESOURCE_NOT_FOUND');
-  await db.message.updateMany({
-    where: { id: row.id, senderId: userId, deletedAt: null },
-    data: { body: null, deletedAt: now },
-  });
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Message" WHERE "id" = ${row.id} FOR UPDATE`;
+    await markMessagesDeleted(tx, { id: row.id, senderId: userId }, now);
+  }, TX);
   return { messageId: row.id };
 }
 
@@ -619,6 +621,15 @@ export async function getConversation(
   });
   if (blockedByMe) throw codedNotFound('RESOURCE_NOT_FOUND');
 
+  // İlk açılışta imleci mesajlardan ÖNCE al: aradaki silme ya satırda görünür ya sonraki deltada gelir.
+  const initialDeletion =
+    parsed.after === undefined && !parsed.deletedAfter
+      ? await db.message.findFirst({
+          where: { conversationId: conversation.id, deletedAt: { not: null } },
+          orderBy: [{ deletedAt: 'desc' }, { position: 'desc' }],
+          select: { deletedAt: true, position: true },
+        })
+      : null;
   const rows =
     parsed.after === undefined
       ? (
@@ -635,14 +646,29 @@ export async function getConversation(
           take: MESSAGE_PAGE_SIZE,
           select: MESSAGE_SELECT,
         });
-  const deleted = await db.message.findMany({
-    where: {
-      conversationId: conversation.id,
-      deletedAt: { not: null },
-    },
-    select: { position: true },
-    orderBy: { position: 'asc' },
-  });
+  const deleted =
+    parsed.after === undefined && !parsed.deletedAfter
+      ? []
+      : await db.message.findMany({
+          where: {
+            conversationId: conversation.id,
+            deletedAt: { not: null },
+            ...(parsed.deletedAfter
+              ? {
+                  OR: [
+                    { deletedAt: { gt: new Date(parsed.deletedAfter.at) } },
+                    {
+                      deletedAt: new Date(parsed.deletedAfter.at),
+                      position: { gt: parsed.deletedAfter.position },
+                    },
+                  ],
+                }
+              : {}),
+          },
+          select: { position: true, deletedAt: true },
+          orderBy: [{ deletedAt: 'asc' }, { position: 'asc' }],
+          take: MESSAGE_PAGE_SIZE,
+        });
   const photos = await photoSources(db, [other.id], { viewerId: userId }, now);
   const reachable = accountStatusOf(other, now) === 'ACTIVE';
   let canSend = view === 'ACTIVE' && reachable;
@@ -663,6 +689,11 @@ export async function getConversation(
     messages: rows.map((row) => toItem(row, userId)),
     lastPosition: rows.length ? rows[rows.length - 1]!.position : (parsed.after ?? 0),
     deletedPositions: deleted.map((row) => row.position),
+    deletionCursor: deleted.length
+      ? { at: deleted.at(-1)!.deletedAt!.toISOString(), position: deleted.at(-1)!.position }
+      : initialDeletion
+        ? { at: initialDeletion.deletedAt!.toISOString(), position: initialDeletion.position }
+        : (parsed.deletedAfter ?? null),
     canSend,
     sendBlockedReason,
   });
@@ -842,7 +873,7 @@ export async function reportMessage(
       });
       if (!message?.body) throw codedNotFound('RESOURCE_NOT_FOUND');
       // Aynı raportörün yazımları Message kilidinden önce sıralanır. Açık şikâyeti
-      // erken reddet: karar işlemi Report → Message sırasıyla kilit alır.
+      // erken reddet: kararın Message → MessageReport kilitlerini beklemesi gerekmez.
       await consumeRateLimit(tx, RATE_LIMITS.messageReport, userId, now);
       const existing = await tx.messageReport.findFirst({
         where: { messageId: message.id, reporterId: userId, status: 'OPEN' },

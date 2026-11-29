@@ -27,6 +27,7 @@ import {
 } from './admin-access';
 import { recordAdminAction } from './audit';
 import { requireConsent } from './privacy';
+import { markMessagesDeleted } from './message-deletion';
 
 /**
  * Mesaj şikâyeti moderasyonu (kart 582). Yönetici sohbetleri OKUYAMAZ: bu dosya yalnız şikâyet edilen tek mesajın şikâyet anındaki
@@ -129,7 +130,14 @@ export async function resolveMessageReport(
   const now = nowOf(deps);
   return deps.db.$transaction(async (tx) => {
     const admin = await loadAnyAdmin(tx, adminId, now);
-    await tx.$queryRaw`SELECT "id" FROM "MessageReport" WHERE "id" = ${parsed.reportId} FOR UPDATE`;
+    const candidate = await tx.messageReport.findUnique({
+      where: { id: parsed.reportId },
+      select: { messageId: true },
+    });
+    if (!candidate) throw codedNotFound('RESOURCE_NOT_FOUND');
+    // Hesap silmeyle ortak sıra: Message → MessageReport; çoklu satırlar kimlik sırasıyla.
+    await tx.$queryRaw`SELECT "id" FROM "Message" WHERE "id" = ${candidate.messageId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "MessageReport" WHERE "messageId" = ${candidate.messageId} ORDER BY "id" FOR UPDATE`;
     const report = await tx.messageReport.findUnique({
       where: { id: parsed.reportId },
       select: {
@@ -166,10 +174,7 @@ export async function resolveMessageReport(
     } as const;
     await tx.messageReport.update({ where: { id: parsed.reportId }, data: decided });
     if (parsed.decision === 'REMOVE') {
-      await tx.message.updateMany({
-        where: { id: report.messageId, deletedAt: null },
-        data: { body: null, deletedAt: now },
-      });
+      await markMessagesDeleted(tx, { id: report.messageId }, now);
       // Aynı mesajın diğer açık şikâyetleri aynı karara bağlanır (kuyrukta sahipsiz kalmaz).
       await tx.messageReport.updateMany({
         where: { messageId: report.messageId, status: 'OPEN' },

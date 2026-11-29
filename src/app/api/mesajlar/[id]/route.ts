@@ -8,9 +8,14 @@ export const runtime = 'nodejs';
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  const raw = new URL(request.url).searchParams.get('after');
+  const params = new URL(request.url).searchParams;
+  const raw = params.get('after');
   const after = raw === null ? undefined : Number(raw);
+  const at = params.get('deletedAt');
+  const position = params.get('deletedPosition');
+  const deletedAfter =
+    at === null && position === null ? undefined : { at: at ?? '', position: Number(position) };
   return messagingJson('mesajlarSohbet', (userId) =>
-    getConversation(getDb(), userId, { conversationId: id, after }),
+    getConversation(getDb(), userId, { conversationId: id, after, deletedAfter }),
   );
 }

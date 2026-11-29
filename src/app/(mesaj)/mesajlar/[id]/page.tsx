@@ -37,7 +37,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
       <aside className="hidden lg:block">
-        <ListRefresher intervalMs={30_000} />
+        <ListRefresher intervalMs={30_000} desktopOnly />
         {list?.ok ? (
           <ConversationList
             list={list.data}

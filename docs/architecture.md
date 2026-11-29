@@ -245,7 +245,10 @@ Onaylanmış ya da gerçekleşmiş randevu ikilisi istek almaya kapalı olsa da 
 engelleyende sohbeti gizler. Mevcut telefon/e-posta talep–onay yolu korunur.
 
 Açık sohbet yalnız görünür sekmede 12 saniyede bir GET ile yeni konumları alır; gezinme okunmamış sayısı 60 saniyede bir yenilenir.
-İmleç konuşmaya ait sıra konumudur; sorgu indeksli ve sınırlıdır. Silme konumları önceki yüklenen mesajları da temizler. Okundu bilgisi
+Mesaj imleci konuşmaya ait sıra konumudur; sorgu indeksli ve sınırlıdır. Silme bildirimleri ayrı, sınırlı bir tarih/sıra imleciyle
+ilerler; önceki yüklenen mesajları da temizler. Silme saati aynı konuşmada commit sırasıyla ilerler; eski başlayan bir işlem
+imlecin gerisinde kalmaz. Moderasyon ve hesap silme satırları aynı sırayla kilitler: Message, ardından MessageReport;
+çoklu satırlar kimlik sırasıyla alınır. Mobilde CSS ile gizlenen yan liste yenileme zamanlayıcısı kurmaz. Okundu bilgisi
 karşı tarafa verilmez. Websocket/SSE yoktur. Yeni istek yalnız tercihe bağlı uygulama içi bildirim üretir, tek mesaj için e-posta yoktur.
 İstek/mesaj/şikâyet günlük hakları İstanbul takvim gününde yenilenir. Yetki ve durum denetimi işlem içinde kullanıcı/ikili kilidiyle tekrar yapılır.
 

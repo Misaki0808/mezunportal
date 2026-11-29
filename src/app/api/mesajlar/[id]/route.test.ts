@@ -27,6 +27,18 @@ beforeEach(() => {
 });
 
 describe('sohbet yenileme uç noktası', () => {
+  it('bağımsız silme imlecini oturumdaki üyeyle servise taşır', async () => {
+    mocks.getConversation.mockResolvedValue({ messages: [] });
+    const at = '2030-06-20T09:00:00.000Z';
+    expect(
+      (await chatRequest(`?after=12&deletedAt=${encodeURIComponent(at)}&deletedPosition=3`)).status,
+    ).toBe(200);
+    expect(mocks.getConversation).toHaveBeenCalledWith({ synthetic: 'db' }, 'u-me', {
+      conversationId: 'c1',
+      after: 12,
+      deletedAfter: { at, position: 3 },
+    });
+  });
   it('kimliği ve after değerini servise iletir; kullanıcı kimliği oturumdan gelir', async () => {
     mocks.getConversation.mockResolvedValue({ messages: [], lastPosition: 4 });
     const response = await chatRequest('?after=3');
@@ -35,11 +47,13 @@ describe('sohbet yenileme uç noktası', () => {
     expect(mocks.getConversation).toHaveBeenCalledWith({ synthetic: 'db' }, 'u-me', {
       conversationId: 'c1',
       after: 3,
+      deletedAfter: undefined,
     });
     await chatRequest();
     expect(mocks.getConversation).toHaveBeenLastCalledWith({ synthetic: 'db' }, 'u-me', {
       conversationId: 'c1',
       after: undefined,
+      deletedAfter: undefined,
     });
   });
 

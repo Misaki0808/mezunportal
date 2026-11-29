@@ -99,6 +99,14 @@ export const setMessageRequestsOpenSchema = z
 export type SetMessageRequestsOpenInput = z.infer<typeof setMessageRequestsOpenSchema>;
 
 /** Sohbet okuma/yenileme: `after` verilmezse son `MESSAGE_PAGE_SIZE` mesaj, verilirse o sıradan sonrakiler. */
+export const messageDeletionCursorSchema = z
+  .object({
+    at: z.string({ error: INVALID }).datetime({ error: INVALID }),
+    position: z.number({ error: INVALID }).int({ error: INVALID }).min(1, { error: INVALID }),
+  })
+  .strict();
+export type MessageDeletionCursor = z.infer<typeof messageDeletionCursorSchema>;
+
 export const conversationQuerySchema = z
   .object({
     conversationId: idSchema,
@@ -107,6 +115,7 @@ export const conversationQuerySchema = z
       .int({ error: INVALID })
       .min(0, { error: INVALID })
       .optional(),
+    deletedAfter: messageDeletionCursorSchema.optional(),
   })
   .strict();
 export type ConversationQuery = z.infer<typeof conversationQuerySchema>;
@@ -182,6 +191,8 @@ export const conversationThreadSchema = z.object({
   lastPosition: z.number().int().min(0),
   /** Silinen mesajların sırası; daha önce çekilmiş eski satırlar da yenilemede temizlenir. */
   deletedPositions: z.array(z.number().int().min(1)),
+  /** Silme bildirimleri kendi sınırlı sayfasını izler; mesaj sırası ilerlemiş olsa da eski silmeler kaybolmaz. */
+  deletionCursor: messageDeletionCursorSchema.nullable().default(null),
   /** Engellenen kişi engellendiğini öğrenmez: engelleyen tarafta `canSend` doğru kalır, gönderim genel kodla reddedilir. */
   canSend: z.boolean(),
   sendBlockedReason: z.enum(SEND_BLOCKED_REASONS).nullable(),

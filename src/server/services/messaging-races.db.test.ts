@@ -20,9 +20,103 @@ import { reviewJobPosting } from './job-posting-moderation';
 import { requestJobPostingContact } from './job-posting-contact';
 import { respondToContactRequest, revokeContactRequest } from './contactRequest';
 import { resolveMessageReport } from './message-moderation';
+import { blockUser } from './messaging';
+import { deleteAccount, ERASED_PERSONAL_TEXT } from './accountDeletion';
 
 const db = createTestPrisma();
 afterAll(() => db.$disconnect());
+
+it('tamamlanmış engel ikili kilit altında okunur ve başlatmayı reddeder', async () => {
+  const w = await world();
+  await blockUser(db, w.b, { userId: w.a });
+  let checked = false;
+  const pair = [w.a, w.b].sort().join(':');
+  const intercepted = db.$extends({
+    query: {
+      messageBlock: {
+        async findFirst({ args, query }) {
+          const [probe] = await db.$queryRaw<{ locked: boolean }[]>`
+      SELECT pg_try_advisory_xact_lock(hashtextextended(${`conversation:${pair}`}, 0)) AS "locked"`;
+          // İkinci gerçek bağlantı aynı kilidi alamamalı: karar yazımın ikili kilidi altında.
+          expect(probe?.locked).toBe(false);
+          checked = true;
+          return query(args);
+        },
+      },
+    },
+  }) as unknown as typeof db;
+  await expect(
+    startConversation(intercepted, w.a, { targetUserId: w.b, body: 'Engelden sonra' }),
+  ).rejects.toMatchObject({ code: 'MESSAGE_RECIPIENT_UNAVAILABLE' });
+  expect(checked).toBe(true);
+  expect(await db.conversation.count({ where: { members: { some: { userId: w.a } } } })).toBe(0);
+});
+
+it('kaldırma ile hesap silme aynı mesajda kilitlenmeden tamamlanır', async () => {
+  const w = await world();
+  await addGrant(db, { userId: w.admin, scope: 'SYSTEM' });
+  const { conversationId } = await startConversation(db, w.a, {
+    targetUserId: w.b,
+    body: 'Silinecek içerik',
+  });
+  const message = await db.message.findFirstOrThrow({ where: { conversationId } });
+  await reportMessage(db, w.b, { messageId: message.id, reason: 'İnceleme talebi' });
+  const report = await db.messageReport.findFirstOrThrow({ where: { messageId: message.id } });
+  const user = await db.user.findUniqueOrThrow({ where: { id: w.a } });
+  const erased = Promise.withResolvers<void>(),
+    release = Promise.withResolvers<void>(),
+    read = Promise.withResolvers<void>();
+  const deletingDb = db.$extends({
+    query: {
+      message: {
+        async updateMany({ args, query }) {
+          const result = await query(args);
+          erased.resolve();
+          await release.promise;
+          return result;
+        },
+      },
+    },
+  }) as unknown as typeof db;
+  const moderationDb = db.$extends({
+    query: {
+      messageReport: {
+        async findUnique({ args, query }) {
+          const result = await query(args);
+          read.resolve();
+          return result;
+        },
+      },
+    },
+  }) as unknown as typeof db;
+  const deleting = deleteAccount(
+    deletingDb,
+    w.a,
+    { publishedContent: 'DELETE', confirmEmail: user.email },
+    { removeStoredFiles: null },
+  );
+  let resolving: Promise<unknown> | undefined;
+  try {
+    await erased.promise;
+    resolving = resolveMessageReport({ db: moderationDb }, w.admin, {
+      reportId: report.id,
+      decision: 'REMOVE',
+      reason: 'İçerik kaldırıldı',
+    });
+    await read.promise;
+  } finally {
+    release.resolve();
+    const results = await Promise.allSettled([deleting, ...(resolving ? [resolving] : [])]);
+    expect(results.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled']);
+  }
+  expect(await db.message.findUniqueOrThrow({ where: { id: message.id } })).toMatchObject({
+    body: null,
+  });
+  expect(await db.messageReport.findUniqueOrThrow({ where: { id: report.id } })).toMatchObject({
+    snapshot: ERASED_PERSONAL_TEXT,
+    status: 'RESOLVED',
+  });
+});
 async function world() {
   const inst = await createInstitution(db);
   const make = async (role: 'STUDENT' | 'ACADEMIC') => {
