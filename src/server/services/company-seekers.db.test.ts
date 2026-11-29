@@ -38,9 +38,10 @@ it('firma yalnız ayrı rızalı adayları görür; talepte şirket görünür, 
   await grantRequiredConsents(db, admin);
   await addMembership(db, { userId: admin, departmentId: institution.deptA1, role: 'ACADEMIC' });
   await addGrant(db, { userId: admin, scope: 'DEPARTMENT', departmentId: institution.deptA1 });
+  const companyName = `Firma ${crypto.randomUUID()}`;
   const application = await applyForCompany(db, userId, {
     departmentId: institution.deptA1,
-    companyName: 'Örnek Firma',
+    companyName,
     contactTitle: 'Yetkili',
   });
   await decideCompanyApplication(db, admin, {
@@ -144,13 +145,13 @@ it('firma yalnız ayrı rızalı adayları görür; talepte şirket görünür, 
   );
   const incoming = await listContactRequests(db, allowed.id, { box: 'INCOMING', limit: 20 });
   const item = incoming.items.find((row) => row.id === sent.requestId)!;
-  expect(item).toMatchObject({ counterpart: null, companyRequester: { name: 'Örnek Firma' } });
+  expect(item).toMatchObject({ counterpart: null, companyRequester: { name: companyName } });
   expect(JSON.stringify(item)).not.toContain('Gizli Firma Yetkilisi');
   expect(JSON.stringify(item)).not.toContain(userId);
   const exported = await buildDataExport(db, allowed.id);
   expect(exported.contactRequests.received.find((row) => row.id === sent.requestId)).toMatchObject({
     requesterId: null,
-    requesterCompanyName: 'Örnek Firma',
+    requesterCompanyName: companyName,
   });
   await recordConsents(db, allowed.id, [
     {
