@@ -7,12 +7,13 @@ import { getPostingMessageTarget } from '@/server/services/job-posting-messaging
 
 /** Onaylanmamış ilanda yazar kimliği RSC/HTML'e de gönderilmez. */
 export async function PostingMessageEntry({ postingId }: { postingId: string }) {
+  let target: Awaited<ReturnType<typeof getPostingMessageTarget>>;
   try {
     const actor = await requirePageVerifiedMember();
-    const target = await getPostingMessageTarget(getDb(), actor.userId, postingId);
-    return target ? <MessageLink userId={target.userId} name={target.name} /> : null;
+    target = await getPostingMessageTarget(getDb(), actor.userId, postingId);
   } catch (error) {
     unstable_rethrow(error);
     return null;
   }
+  return target ? <MessageLink userId={target.userId} name={target.name} /> : null;
 }
