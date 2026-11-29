@@ -1,7 +1,17 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createTestPrisma } from '@/test/db';
 import { addMembership, grantRequiredConsents } from '@/test/fixtures';
+import { cleanupSeedTestScope, createSeedTestPrisma } from './seed-test-fixture';
+
+const { scope } = vi.hoisted(() => ({ scope: 'seed-awards-test' }));
+vi.mock('./seed-data', async (original) => {
+  const { seedDataForTest } = await import('./seed-test-fixture');
+  return seedDataForTest(await original<typeof import('./seed-data')>(), scope);
+});
+vi.mock('./seed-util', async (original) => {
+  const { seedIdsForTest } = await import('./seed-test-fixture');
+  return seedIdsForTest(await original<typeof import('./seed-util')>(), scope);
+});
 
 import {
   configureAwardCycle,
@@ -18,12 +28,18 @@ import { seedDictionary } from './seed-dictionary';
 import { seedInstitutions } from './seed-institutions';
 import { sampleAlumnusId } from './seed-phase2';
 import { seedProfileTags } from './seed-profile-tags';
+import { INSTITUTION_SEED } from './seed-data';
 
-const db = createTestPrisma();
+const db = createSeedTestPrisma(scope);
 const DAY = 24 * 60 * 60 * 1000;
 const YEARS = [2023, 2024];
 const SAMPLES = (['ornek-mezun-1', 'ornek-mezun-2'] as const).map(sampleAlumnusId);
+const ownedUserIds: string[] = [];
+const ownedMembershipIds: string[] = [];
+const isOwnCandidate = (candidate: { userId: string }) =>
+  [seedUserId('alumniMentor'), ...SAMPLES].includes(candidate.userId);
 let departmentId = '';
+let existingCycleIds: string[] = [];
 
 const cycles = () =>
   db.awardCycle.findMany({
@@ -47,8 +63,9 @@ async function snapshot() {
 }
 
 async function cleanup() {
-  await db.award.deleteMany({ where: { departmentId, year: { in: YEARS } } });
-  await db.awardCycle.deleteMany({ where: { departmentId, year: { in: YEARS } } });
+  const cycle = { departmentId, year: { in: YEARS }, id: { notIn: existingCycleIds } };
+  await db.award.deleteMany({ where: { cycle } });
+  await db.awardCycle.deleteMany({ where: cycle });
 }
 
 async function consentOnce(userId: string) {
@@ -62,9 +79,13 @@ beforeAll(async () => {
   await seedAccounts(db);
   await seedProfileTags(db);
   await seedDictionary(db);
-  departmentId = (await db.department.findFirstOrThrow({ where: { code: 'YBS' } })).id;
-  // İki örnek mezun (seed-phase2 ile aynı sabit kimlikler); testin sonunda silinir.
+  departmentId = (
+    await db.department.findFirstOrThrow({ where: { code: INSTITUTION_SEED.department.code } })
+  ).id;
+  existingCycleIds = (await cycles()).map((cycle) => cycle.id);
+  // Ortak örnek kimlikler önceden varsa korunur; yalnız burada açılan kullanıcı/üyelik silinir.
   for (const [index, id] of SAMPLES.entries()) {
+    if (!(await db.user.findUnique({ where: { id }, select: { id: true } }))) ownedUserIds.push(id);
     await db.user.upsert({
       where: { id },
       create: {
@@ -76,13 +97,15 @@ beforeAll(async () => {
       update: {},
     });
     if (!(await db.membership.count({ where: { userId: id, departmentId } })))
-      await addMembership(db, {
-        userId: id,
-        departmentId,
-        role: 'ALUMNI',
-        graduationYear: 2023,
-        verifiedById: seedUserId('systemAdmin'),
-      });
+      ownedMembershipIds.push(
+        await addMembership(db, {
+          userId: id,
+          departmentId,
+          role: 'ALUMNI',
+          graduationYear: 2023,
+          verifiedById: seedUserId('systemAdmin'),
+        }),
+      );
   }
   await cleanup();
 });
@@ -92,8 +115,9 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await cleanup();
-  await db.membership.deleteMany({ where: { userId: { in: SAMPLES } } });
-  await db.user.deleteMany({ where: { id: { in: SAMPLES } } });
+  await db.membership.deleteMany({ where: { id: { in: ownedMembershipIds } } });
+  await db.user.deleteMany({ where: { id: { in: ownedUserIds } } });
+  await cleanupSeedTestScope(db, scope);
   await db.$disconnect();
 });
 
@@ -122,10 +146,10 @@ describe('Yılın Mezunu deneme senaryosu (kart 470)', () => {
       const lag = cycle.frozenAt!.getTime() - (cycle.ceremonyAt.getTime() - 30 * DAY);
       expect(lag).toBeGreaterThanOrEqual(0);
       expect(lag).toBeLessThanOrEqual(2 * 60_000);
-      expect(cycle.candidates.map((c) => c.userId)).toEqual(
+      expect(cycle.candidates.filter(isOwnCandidate).map((c) => c.userId)).toEqual(
         [seedUserId('alumniMentor'), ...SAMPLES].sort(),
       );
-      for (const c of cycle.candidates) {
+      for (const c of cycle.candidates.filter(isOwnCandidate)) {
         expect([c.points, c.experienceCount, c.meetingCount]).toEqual([0, 0, 0]);
       }
     }
@@ -193,7 +217,9 @@ describe('Yılın Mezunu deneme senaryosu (kart 470)', () => {
       const rows = await cycles();
       expect(rows.map((c) => c.year)).toEqual([2023]);
       expect(rows[0]!.awards).toHaveLength(0);
-      expect(rows[0]!.candidates.map((c) => c.userId)).toEqual([...SAMPLES].sort());
+      expect(rows[0]!.candidates.filter(isOwnCandidate).map((c) => c.userId)).toEqual(
+        [...SAMPLES].sort(),
+      );
     } finally {
       await db.suspicionFlag.delete({ where: { id: flag.id } });
     }

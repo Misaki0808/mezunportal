@@ -1,7 +1,17 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { createTestPrisma } from '@/test/db';
 import { addMembership, createUser, grantRequiredConsents } from '@/test/fixtures';
+import { cleanupSeedTestScope, createSeedTestPrisma, seedCompanyName } from './seed-test-fixture';
+
+const { scope } = vi.hoisted(() => ({ scope: 'seed-phase2-test' }));
+vi.mock('./seed-data', async (original) => {
+  const { seedDataForTest } = await import('./seed-test-fixture');
+  return seedDataForTest(await original<typeof import('./seed-data')>(), scope);
+});
+vi.mock('./seed-util', async (original) => {
+  const { seedIdsForTest } = await import('./seed-test-fixture');
+  return seedIdsForTest(await original<typeof import('./seed-util')>(), scope);
+});
 
 import { normalizeName } from '../src/server/rules/dictionary';
 import { listCourseGuide } from '../src/server/services/course-guide';
@@ -16,8 +26,9 @@ import { seedInstitutions } from './seed-institutions';
 import { SAMPLE_ALUMNI, seedPhase2 } from './seed-phase2';
 import { seedProfileTags } from './seed-profile-tags';
 import { seedId, seedUuid } from './seed-util';
+import { INSTITUTION_SEED } from './seed-data';
 
-const db = createTestPrisma();
+const db = createSeedTestPrisma(scope);
 const NOW = new Date('2030-03-10T09:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -47,6 +58,21 @@ const EXPERIENCES = ids('experience', [
 ]);
 const COMPANIES = ids('company', ['yazilim', 'finans', 'perakende']);
 const SAMPLE_USERS = SAMPLE_ALUMNI.map((key) => seedUuid('phase2', `user:${key}`));
+const POSITIONS = ids('position', [
+  'mert-yazilim',
+  'ornek-1-yazilim',
+  'ornek-2-yazilim',
+  'ornek-3-yazilim',
+  'ornek-4-yazilim',
+  'ornek-3-finans',
+  'ornek-4-finans',
+  'mert-finans',
+  'ornek-1-finans',
+]);
+let ownedUserIds: string[] = [];
+let ownedMembershipIds: string[] = [];
+let markedCourseIds: string[] = [];
+let existingMarks: { userId: string; courseId: string }[] = [];
 let viewer = '';
 
 async function cleanup() {
@@ -54,13 +80,17 @@ async function cleanup() {
   await db.campusEvent.deleteMany({ where: { id: { in: EVENTS } } });
   await db.experience.deleteMany({ where: { id: { in: EXPERIENCES } } });
   await db.alumniCourseMark.deleteMany({
-    where: { userId: { in: [...SAMPLE_USERS, seedUserId('alumniMentor')] } },
+    where: {
+      userId: { in: [...SAMPLE_USERS, seedUserId('alumniMentor')] },
+      courseId: { in: markedCourseIds },
+      ...(existingMarks.length ? { NOT: existingMarks } : {}),
+    },
   });
-  await db.position.deleteMany({ where: { userId: { in: SAMPLE_USERS } } });
+  await db.position.deleteMany({ where: { id: { in: POSITIONS } } });
   await db.company.deleteMany({ where: { id: { in: COMPANIES } } });
   // Görüntüleyen öğrenci kalır: rıza kayıtları yalnız eklenir (silinemez), diğer testler de kullanıcılarını bırakır.
-  await db.membership.deleteMany({ where: { userId: { in: SAMPLE_USERS } } });
-  await db.user.deleteMany({ where: { id: { in: SAMPLE_USERS } } });
+  await db.membership.deleteMany({ where: { id: { in: ownedMembershipIds } } });
+  await db.user.deleteMany({ where: { id: { in: ownedUserIds } } });
 }
 
 beforeAll(async () => {
@@ -69,10 +99,38 @@ beforeAll(async () => {
   await seedProfileTags(db);
   await seedDictionary(db);
   await seedCourses(db);
+  // Ortak seed kimlikleri başka dosyadan gelebilir; yalnız bu dosyada açılacak bağları temizle.
+  const existingUsers = await db.user.findMany({
+    where: { id: { in: SAMPLE_USERS } },
+    select: { id: true },
+  });
+  ownedUserIds = SAMPLE_USERS.filter((id) => !existingUsers.some((user) => user.id === id));
+  const membershipIds = SAMPLE_ALUMNI.map((key) => seedUuid('phase2', `membership:${key}`));
+  const existingMemberships = await db.membership.findMany({
+    where: { id: { in: membershipIds } },
+    select: { id: true },
+  });
+  ownedMembershipIds = membershipIds.filter(
+    (id) => !existingMemberships.some((row) => row.id === id),
+  );
+  const courses = await db.course.findMany({
+    where: { department: { code: INSTITUTION_SEED.department.code }, elective: true },
+    orderBy: [{ semester: 'asc' }, { code: 'asc' }],
+    take: 4,
+    select: { id: true },
+  });
+  markedCourseIds = courses.map((course) => course.id);
+  existingMarks = await db.alumniCourseMark.findMany({
+    where: {
+      userId: { in: [...SAMPLE_USERS, seedUserId('alumniMentor')] },
+      courseId: { in: markedCourseIds },
+    },
+    select: { userId: true, courseId: true },
+  });
   await cleanup();
   // Seed'in İÜ YBS bölümünde bir öğrenci (K-07: aynı üniversite) ve rıza kapısı açık.
   const department = await db.department.findFirstOrThrow({
-    where: { code: 'YBS' },
+    where: { code: INSTITUTION_SEED.department.code },
     select: { id: true },
   });
   viewer = await createUser(db);
@@ -86,6 +144,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await cleanup();
+  await cleanupSeedTestScope(db, scope);
   await db.$disconnect();
 });
 
@@ -189,7 +248,9 @@ describe('eski sürümden geçiş (24 harfli kimlikler)', () => {
     await seedPhase2(db, NOW);
     expect(
       await db.company.count({
-        where: { normalizedName: normalizeName('Örnek Yazılım A.Ş.', 'COMPANY') },
+        where: {
+          normalizedName: normalizeName(seedCompanyName('Örnek Yazılım A.Ş.', scope), 'COMPANY'),
+        },
       }),
     ).toBe(1);
     expect(await db.company.count({ where: { id: legacyCompany } })).toBe(0);
@@ -253,11 +314,15 @@ describe('seed gerçekten GÖRÜNÜR içerik üretir (servisler k-anonimlik eşi
     const found = await searchCompanies({ db }, viewer, 'Örnek');
     const names = found.companies.map((c) => c.name);
     expect(names).toEqual(
-      expect.arrayContaining(['Örnek Yazılım A.Ş.', 'Örnek Finans Teknolojileri']),
+      expect.arrayContaining(
+        ['Örnek Yazılım A.Ş.', 'Örnek Finans Teknolojileri'].map((name) =>
+          seedCompanyName(name, scope),
+        ),
+      ),
     );
     const software = found.companies.find((c) => c.id === COMPANIES[0])!;
     const detail = await getCompany({ db }, viewer, software.slug);
-    expect(detail.name).toBe('Örnek Yazılım A.Ş.');
+    expect(detail.name).toBe(seedCompanyName('Örnek Yazılım A.Ş.', scope));
     expect(detail.experiences.length).toBeGreaterThanOrEqual(3);
     expect(detail.alumni).toEqual({ current: 3, former: null }); // geçmiş çalışan 2 kişi: 3'ün altı gizli
     expect(detail.periods.map((p) => p.season)).toContain('SUMMER');
