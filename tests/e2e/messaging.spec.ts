@@ -329,6 +329,7 @@ test('şikâyet yalnız tek mesajı yöneticiye açar; karar kopyayı siler ve s
     const queue = admin.locator('section[aria-labelledby="message-reports-title"]');
     await expect(queue).toHaveAttribute('data-hydrated', 'true');
     await expect(queue.getByText('592 yalnız bu mesaj şikâyetli', { exact: true })).toBeVisible();
+    await expect(admin.getByText('Açık şikâyet yok.', { exact: true })).toHaveCount(0);
     expect(await queue.innerText()).not.toContain('592 raporlanmayan ilk mesaj');
     expect((await admin.request.get(`/api/mesajlar/${conversation.id}?after=0`)).status()).toBe(
       404,

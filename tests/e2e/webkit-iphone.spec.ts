@@ -1,4 +1,5 @@
 import { loginAs } from './login';
+import { waitForHydratedControl } from './hydration';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -592,6 +593,8 @@ test.describe('WebKit iPhone: etkileşimli akışlar', () => {
       await login(page, 'alumniMentor');
       await page.goto('/ilanlar/yeni', { waitUntil: 'networkidle' });
       await expect(page.getByText('Adım 1 / 3')).toBeVisible();
+      await waitForHydratedControl(page, 'Devam et');
+      await page.getByRole('radio', { name: /Başka bir sitede/ }).check();
       await page.getByLabel('Pozisyon adı').fill(title);
       await page.getByLabel('Kurum adı').fill('Örnek Teknoloji');
       await page.getByRole('button', { name: 'Devam et' }).click();
@@ -613,7 +616,7 @@ test.describe('WebKit iPhone: etkileşimli akışlar', () => {
         .first()
         .check();
       await page.getByRole('checkbox', { name: 'Yazılım geliştirme' }).check();
-      await page.getByLabel('HTTPS başvuru bağlantısı').fill('https://example.org/staj');
+      await page.getByLabel('İlanın asıl sayfası').fill('https://example.org/staj');
       const bar = await page.evaluate(MEASURE, {
         minFont: MIN_CONTROL_FONT_PX,
         minTap: MIN_TAP_PX,

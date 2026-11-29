@@ -1,6 +1,5 @@
 import { unstable_rethrow } from 'next/navigation';
 import { adminAccess } from '@/components/admin/access';
-import { MessageReports } from '@/components/admin/message-reports';
 import { AdminReports } from '@/components/admin/reports';
 import { ErrorState } from '@/components/ui';
 import { listAdminReports } from '@/server/actions/admin';
@@ -31,18 +30,14 @@ export default async function ReportsPage() {
   if (!messages) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (!messages.ok) return <ErrorState errorCode={messages.errorCode} />;
   return (
-    <>
-      <AdminReports
-        initial={result.data}
-        jobReports={jobs.data}
-        havuzReports={havuz.data.reports}
-        list={listAdminReports}
-        resolve={resolveExperienceReport}
-      />
-      <MessageReports
-        initial={messages.data}
-        actions={{ list: listMessageReports, resolve: resolveMessageReport }}
-      />
-    </>
+    <AdminReports
+      initial={result.data}
+      jobReports={jobs.data}
+      havuzReports={havuz.data.reports}
+      messageReports={messages.data}
+      messageActions={{ list: listMessageReports, resolve: resolveMessageReport }}
+      list={listAdminReports}
+      resolve={resolveExperienceReport}
+    />
   );
 }

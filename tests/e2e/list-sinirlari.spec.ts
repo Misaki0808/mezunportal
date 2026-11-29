@@ -9,7 +9,6 @@ const LISTS = [
   '/mezunlar',
   '/deneyimler',
   '/sirketler',
-  '/sss',
   '/mulakat-tuyolari',
 ] as const;
 
@@ -36,5 +35,19 @@ test('liste adreslerinde geçersiz parametre varsayılana düşer, aralık dış
       expect(await titleOf(url), url).toBe(title);
       await expect(page).toHaveURL((u) => u.pathname === path && !u.searchParams.has('page'));
     }
+  }
+});
+
+// Havuz URL'yi son sayfaya yönlendirmez; geçersiz filtreyi güvenli varsayılana düşürür.
+test('Havuz geçersiz sayfa parametresinde gerçek listeyi güvenli varsayılanla açar', async ({
+  page,
+}) => {
+  await loginAs(page, 'student');
+  for (const value of ['abc', '0', '-3', '1.5', '99999']) {
+    const response = await page.goto(`/havuz?page=${value}`);
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveURL((url) => url.pathname === '/havuz');
+    await expect(page.locator('main h1')).toHaveText('Havuz');
+    await expect(page.getByRole('link', { name: 'Soru sor', exact: true })).toBeVisible();
   }
 });

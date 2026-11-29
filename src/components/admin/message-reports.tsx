@@ -31,9 +31,13 @@ export type MessageReportActions = {
 export function MessageReports({
   initial,
   actions,
+  hideEmpty = false,
+  onEmptyChange,
 }: {
   initial: MessageReportPage;
   actions: MessageReportActions;
+  hideEmpty?: boolean;
+  onEmptyChange?: (empty: boolean) => void;
 }) {
   const hydrated = useHydrated();
   const t = useTranslations('messaging.admin');
@@ -84,7 +88,9 @@ export function MessageReports({
       setError(result.errorCode);
       return;
     }
-    setItems((current) => current.filter((item) => item.id !== choice.id));
+    const remaining = items.filter((item) => item.id !== choice.id);
+    onEmptyChange?.(remaining.length === 0 && !cursor);
+    setItems(remaining);
     setNotice(choice.decision);
     setChoice(undefined);
     setReason('');
@@ -99,8 +105,15 @@ export function MessageReports({
       setError(result.errorCode);
       return;
     }
+    onEmptyChange?.(items.length + result.data.items.length === 0 && !result.data.nextCursor);
     setItems((current) => [...current, ...result.data.items]);
     setCursor(result.data.nextCursor);
+  }
+
+  if (hideEmpty && items.length === 0 && !cursor) {
+    return notice ? (
+      <p role="status">{notice === 'REMOVE' ? t('removedToast') : t('dismissedToast')}</p>
+    ) : null;
   }
 
   return (
