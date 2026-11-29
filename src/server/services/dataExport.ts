@@ -78,6 +78,17 @@ export async function buildDataExport(
         select: { companyId: true, sectorId: true, createdAt: true },
         orderBy: { createdAt: 'asc' },
       },
+      companyAccount: {
+        select: {
+          companyId: true,
+          departmentId: true,
+          contactTitle: true,
+          status: true,
+          rejectReason: true,
+          createdAt: true,
+          reviewedAt: true,
+        },
+      },
       profile: {
         select: {
           id: true,
@@ -213,6 +224,7 @@ export async function buildDataExport(
       where: { userId },
       select: {
         isActive: true,
+        companyRankingVisible: true,
         monthlyCapacity: true,
         sessionMinutes: true,
         meetingModes: true,
@@ -498,6 +510,13 @@ export async function buildDataExport(
       ...follow,
       createdAt: follow.createdAt.toISOString(),
     })),
+    companyAccount: user.companyAccount
+      ? {
+          ...user.companyAccount,
+          createdAt: user.companyAccount.createdAt.toISOString(),
+          reviewedAt: iso(user.companyAccount.reviewedAt),
+        }
+      : null,
     notifications: notifications.map((row) => ({
       ...row,
       createdAt: row.createdAt.toISOString(),

@@ -8,12 +8,12 @@ import {
 import { actionOk, parseInput } from '@/lib/action-result';
 import { getDb } from '../db';
 import { failAction } from '../fail-action';
-import { requireAnyAdmin, requireUser } from '../permissions';
+import { requireAnyAdmin, requireCompanyApplicant } from '../permissions';
 import * as companies from '../services/company-account';
 
 export async function companyDepartments() {
   try {
-    await requireUser();
+    await requireCompanyApplicant();
     const rows = await getDb().department.findMany({
       where: { isActive: true },
       select: {
@@ -30,7 +30,7 @@ export async function companyDepartments() {
 }
 export async function myCompanyApplication() {
   try {
-    const actor = await requireUser();
+    const actor = await requireCompanyApplicant();
     const row = await getDb().companyAccount.findUnique({
       where: { userId: actor.userId },
       select: {
@@ -47,7 +47,7 @@ export async function myCompanyApplication() {
 }
 export async function submitCompanyApplication(input: CompanyApplication) {
   try {
-    const actor = await requireUser();
+    const actor = await requireCompanyApplicant();
     const parsed = parseInput(companyApplicationSchema, input);
     if (!parsed.ok) return parsed.failure;
     return actionOk(await companies.applyForCompany(getDb(), actor.userId, parsed.data));

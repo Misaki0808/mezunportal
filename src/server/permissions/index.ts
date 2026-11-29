@@ -6,6 +6,7 @@ import { getSessionUserId } from './session';
 import { requireConsent } from '../services/privacy';
 import type { Actor } from './actor';
 import type { AdminTargetInput, MemberFilter } from './guards';
+import { codedForbidden } from '@/lib/errors';
 
 export type { Actor } from './actor';
 export { loadActor } from './actor';
@@ -45,7 +46,17 @@ export const requirePageAdmin = async (target: AdminTargetInput) =>
   withConsent(await pagePermissions.requireAdmin(target));
 
 // Rol/yetki denetimi önce, güncel zorunlu onay denetimi hemen sonra yapılır.
-export const requireUser = async () => withConsent(await permissions.requireUser());
+/** Firma başvuru/durum yolu: üyelik özellikleri için genel `requireUser` kullanılmaz. */
+export const requireCompanyApplicant = async () => withConsent(await permissions.requireUser());
+export const requireUser = async () => {
+  const actor = await withConsent(await permissions.requireUser());
+  const company = await getDb().companyAccount.findUnique({
+    where: { userId: actor.userId },
+    select: { id: true },
+  });
+  if (company) throw codedForbidden('AUTH_FORBIDDEN');
+  return actor;
+};
 export const requireVerifiedMember = async (filter?: MemberFilter) =>
   withConsent(await permissions.requireVerifiedMember(filter));
 export const requireMentor = async () => withConsent(await permissions.requireMentor());

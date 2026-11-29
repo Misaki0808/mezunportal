@@ -18,7 +18,48 @@
     "verifiedTitle": "Firma hesabın onaylandı",
     "goHome": "Firma paneline git",
     "invalid": "İşaretli alanları kontrol et.",
-    "emailHint": "Gmail, Hotmail ve üniversite adresleri firma başvurusu için kullanılamaz."
+    "emailHint": "Gmail, Hotmail ve üniversite adresleri firma başvurusu için kullanılamaz.",
+    "queueTitle": "Firma başvuruları",
+    "queueDescription": "Bölümüne gelen başvuruları incele.",
+    "queueEmpty": "Bekleyen firma başvurusu yok.",
+    "approve": "Onayla",
+    "reject": "Reddet",
+    "decisionReason": "Karar gerekçesi",
+    "decisionSaved": "Karar kaydedildi.",
+    "decisionInvalid": "En az üç karakterlik bir gerekçe yaz.",
+    "processing": "Kaydediliyor…",
+    "homeTitle": "Firma paneli",
+    "homeDescription": "Mentorları ve firman için uygun fırsatları buradan takip et.",
+    "mentorsTitle": "Mentor sıralaması",
+    "mentorsDescription": "Görünürlüğünü açmış mentorlar, tamamlanan görüşmelerine göre sıralanır.",
+    "mentorsEmpty": "Henüz gösterilecek mentor yok.",
+    "completedMeetings": "{count} tamamlanan görüşme",
+    "points": "{count} puan",
+    "rating": "{value} / 5",
+    "ratingHidden": "Henüz yeterli değerlendirme yok",
+    "backHome": "Firma paneline dön",
+    "experiencesTitle": "Deneyimler",
+    "experiencesDescription": "Üniversitendeki yayımlanmış deneyimleri yazar adı gösterilmeden oku.",
+    "experiencesEmpty": "Gösterilebilecek deneyim bulunamadı.",
+    "learned": "Öğrendiklerim",
+    "advice": "Öneriler",
+    "process": "Süreç",
+    "questions": "Mülakat soruları",
+    "role": {
+      "STUDENT": "Öğrenci",
+      "ALUMNI": "Mezun",
+      "ACADEMIC": "Akademisyen"
+    },
+    "havuzTitle": "Havuz",
+    "havuzDescription": "Üniversitendeki soruları ve cevapları oku.",
+    "havuzEmpty": "Henüz yayımlanmış soru yok.",
+    "answerCount": "{count} cevap",
+    "answersTitle": "Cevaplar",
+    "answersEmpty": "Henüz yayımlanmış cevap yok.",
+    "previous": "Önceki sayfa",
+    "next": "Sonraki sayfa",
+    "backHavuz": "Havuza dön",
+    "navigation": "Firma gezinmesi"
   },
   "landing": {
     "metaTitle": "mezunportal. | Staj ararken yalnız değilsin",
@@ -2069,7 +2110,8 @@
       "alumniStory": "Ayın mezunu",
       "googleCalendar": "Google Takvim",
       "courses": "Ders sözlüğü",
-      "sessionFeedback": "Görüşme geri bildirimleri"
+      "sessionFeedback": "Görüşme geri bildirimleri",
+      "companyApplications": "Firma başvuruları"
     },
     "intro": {
       "users": "Kullanıcıları ara ve üyeliklerini yönet.",
@@ -2091,7 +2133,8 @@
       "alumniStory": "Hikâyeleri incele ve ayın mezununu seç.",
       "googleCalendar": "Çevrimiçi randevulara otomatik Meet bağlantısı için Google hesabını bağla.",
       "courses": "Bölümünün derslerini ekle veya güncelle.",
-      "sessionFeedback": "Bölüm kapsamındaki görüşme değerlendirmelerini incele."
+      "sessionFeedback": "Bölüm kapsamındaki görüşme değerlendirmelerini incele.",
+      "companyApplications": "Kurumsal hesap başvurularını incele."
     },
     "users": {
       "title": "Kullanıcılar",
@@ -2928,7 +2971,9 @@
         "step": "Saatleri 5 dakikalık adımlarla gir.",
         "pauseDate": "Geçerli bir tarih seç."
       },
-      "midnightHint": "00:00, bu günün sonunu ifade eder."
+      "midnightHint": "00:00, bu günün sonunu ifade eder.",
+      "companyRankingVisible": "Firmalar beni sıralamada görebilsin",
+      "companyRankingVisibleHint": "Kapatırsan firma hesaplarının mentor sıralamasında görünmezsin."
     },
     "request": {
       "eyebrow": "RANDEVU",
