@@ -60,7 +60,7 @@ test('yeni hesap iki adımlı e-posta değiştirir, oturumunu yeniler, çıkar v
     const link = await emailLink(page, address, '/magic-link/verify');
     const verified = await context.request.get(link, { maxRedirects: 0 }).catch(() => null);
     expect(verified?.status()).toBe(302);
-    await page.goto('/hesap', { waitUntil: 'networkidle' });
+    await page.goto('/hesap', { waitUntil: 'domcontentloaded' });
   }
   try {
     await signIn(email);
@@ -99,19 +99,21 @@ test('yeni hesap iki adımlı e-posta değiştirir, oturumunu yeniler, çıkar v
       where: { userId: owner.id },
       data: { updatedAt: new Date(now - 2 * day), expiresAt: new Date(now + 10 * day) },
     });
-    await page.goto('/hesap', { waitUntil: 'networkidle' });
+    // Hazır oluşu hesap ekranı ve aşağıdaki oturum uzama ölçümü belirler.
+    await page.goto('/hesap', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'Hesap ayarları', exact: true })).toBeVisible();
     const refreshed = await db.session.findFirstOrThrow({
       where: { userId: owner.id },
       orderBy: { expiresAt: 'desc' },
     });
     expect(refreshed.expiresAt.getTime()).toBeGreaterThan(now + 13 * day);
-    await page.goto('/cikis', { waitUntil: 'networkidle' });
+    await page.goto('/cikis', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Çıkış yap', exact: true }).click();
     await expect(page).toHaveURL(/\/giris$/);
     expect(await db.session.count({ where: { userId: owner.id } })).toBe(0);
     await signIn(nextEmail);
     await expect(page).toHaveURL(/\/hesap$/);
+    await expect(page.getByRole('heading', { name: 'Hesap ayarları', exact: true })).toBeVisible();
     expect((await db.user.findUniqueOrThrow({ where: { email: nextEmail } })).id).toBe(owner.id);
   } finally {
     await stopEmailWorker(worker);

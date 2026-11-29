@@ -30,6 +30,7 @@ import {
 import type { Prisma } from '@/generated/prisma/client';
 import { codedForbidden, codedNotFound } from '@/lib/errors';
 import { jobPostingReportScopeWhere } from './job-posting-report-scope';
+import { messageReportScopeWhere } from './message-moderation';
 
 import { isIdentifierField, looksLikePersonalData } from '@/lib/personal-data';
 import { accountStatusOf } from '../rules/authorization';
@@ -150,6 +151,9 @@ export async function getAdminOverview(
       const openJobReports = await tx.jobPostingReport.count({
         where: jobPostingReportScopeWhere(departmentIds, 'OPEN'),
       });
+      const openMessageReports = await tx.messageReport.count({
+        where: messageReportScopeWhere(departmentIds, system, 'OPEN'),
+      });
       const openHavuzReports = await tx.havuzReport.count({
         where: {
           status: 'OPEN',
@@ -191,7 +195,8 @@ export async function getAdminOverview(
           pendingReferrals,
           pendingCampusEvents,
           pendingAlumniStories: Number(pendingAlumniStoriesRows[0]!.count),
-          openReports: openExperienceReports + openJobReports + openHavuzReports,
+          openReports:
+            openExperienceReports + openJobReports + openMessageReports + openHavuzReports,
           suspendedUsers,
           openUnmatchedValues: unmatched,
         },

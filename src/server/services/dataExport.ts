@@ -75,6 +75,11 @@ export async function buildDataExport(
       image: true,
       createdAt: true,
       deletedAt: true,
+      messageRequestsOpen: true,
+      sentMessages: {
+        select: { id: true, body: true, createdAt: true, deletedAt: true },
+        orderBy: { id: 'asc' },
+      },
       experiences: { select: experienceSelect, orderBy: { id: 'asc' } },
       courseMarks: { select: { courseId: true, createdAt: true }, orderBy: { courseId: 'asc' } },
       companyFollows: {
@@ -457,6 +462,15 @@ export async function buildDataExport(
   const result: DataExport = {
     profilePhoto,
     formatVersion: DATA_EXPORT_FORMAT_VERSION,
+    messaging: {
+      requestsOpen: user.messageRequestsOpen,
+      sentMessages: user.sentMessages.map((message) => ({
+        id: message.id,
+        body: message.body,
+        createdAt: message.createdAt.toISOString(),
+        deletedAt: iso(message.deletedAt),
+      })),
+    },
     exportedAt: now.toISOString(),
     alumniStories: alumniStories.map((row) => ({
       ...row,

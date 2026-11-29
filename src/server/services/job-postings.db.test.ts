@@ -22,6 +22,7 @@ import {
   withdrawContactRequest,
 } from './contactRequest';
 import { buildDataExport } from './dataExport';
+import { getPostingMessageTarget } from './job-posting-messaging';
 import { settleEvents } from './event';
 import {
   closeJobPosting,
@@ -2738,5 +2739,41 @@ describe('ilan bölümleri ve proje / ekip arkadaşı türü (kart 580)', () => 
     const preview = await previewJobPostingContact(deps, w.student, { jobPostingId: id });
     expect(JSON.stringify(preview)).not.toContain('Mert Yıldız');
     if (preview.canRequest) expect(preview.organizationName).toBeNull();
+  });
+});
+
+describe('kişisel ilan mesaj girişi (592, D7 korunur)', () => {
+  it('yalnız aynı ilan kaynaklı onayda kimlik açılır; başka ilan, kapsam, istek kapalı, engel ve geri almada gizlidir', async () => {
+    const w = await world();
+    const id = await published(w, w.academic, { applyMethod: 'CONTACT_REQUEST', applyUrl: null });
+    const otherId = await published(w, w.academic, {
+      applyMethod: 'CONTACT_REQUEST',
+      applyUrl: null,
+      title: 'İkinci kişisel ilan',
+    });
+    expect(await getPostingMessageTarget(db, w.student, id, NOW)).toBeNull();
+    const { requestId } = await requestJobPostingContact(deps, w.student, {
+      jobPostingId: id,
+      fields: ['EMAIL'],
+    });
+    expect(await getPostingMessageTarget(db, w.student, id, NOW)).toBeNull();
+    await respondToContactRequest(db, w.academic, { requestId, decision: 'APPROVE' });
+    expect(await getPostingMessageTarget(db, w.student, id, NOW)).toEqual({
+      userId: w.academic,
+      name: 'Dr. Selin Kaya',
+    });
+    expect(await getPostingMessageTarget(db, w.student, otherId, NOW)).toBeNull();
+    expect(await getPostingMessageTarget(db, w.foreignStudent, id, NOW)).toBeNull();
+    expect(await getPostingMessageTarget(db, w.academic, id, NOW)).toBeNull();
+    await db.user.update({ where: { id: w.academic }, data: { messageRequestsOpen: false } });
+    expect(await getPostingMessageTarget(db, w.student, id, NOW)).toBeNull();
+    await db.user.update({ where: { id: w.academic }, data: { messageRequestsOpen: true } });
+    await db.messageBlock.create({ data: { blockerId: w.academic, blockedId: w.student } });
+    expect(await getPostingMessageTarget(db, w.student, id, NOW)).toBeNull();
+    await db.messageBlock.delete({
+      where: { blockerId_blockedId: { blockerId: w.academic, blockedId: w.student } },
+    });
+    await revokeContactRequest(db, w.academic, { requestId });
+    expect(await getPostingMessageTarget(db, w.student, id, NOW)).toBeNull();
   });
 });

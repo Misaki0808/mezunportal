@@ -34,7 +34,10 @@ const STUDENT_MORE = [
   '/deneyimlerim',
   '/deneyim/yeni',
   '/baslangic',
-  '/sss',
+  '/havuz',
+  '/havuz/sor',
+  '/mesajlar',
+  '/mesajlar/ayarlar',
   '/hikayeler',
   '/hesap/ad-soyad',
   '/hesap/aylik-ozet',
@@ -43,7 +46,6 @@ const STUDENT_MORE = [
   '/hesap/e-posta',
   '/hesap/gorusmeler',
   '/hesap/guvenilirlik',
-  '/hesap/sss',
   '/hesap/staj-ariyorum',
   '/hesap/gizlilik',
   '/hesap/hesabi-sil',
@@ -57,7 +59,9 @@ const ALUMNI = [
   '/ilanlarim',
   '/ilanlar/yeni',
   '/mentor/ayarlar',
-  '/mentor/sss',
+  '/havuz',
+  '/mesajlar',
+  '/mesajlar/ayarlar',
   '/profil/dersler',
   '/hesap/hikayem',
   '/odullerim',
@@ -76,7 +80,7 @@ const ADMIN_MORE = [
   '/yonetim/kullanim',
   '/yonetim/referanslar',
   '/yonetim/sikayetler',
-  '/yonetim/sss',
+  '/yonetim/havuz',
   '/yonetim/yilin-mezunu',
 ];
 const SYSTEM_ADMIN = ['/yonetim/deneyimler', '/yonetim/ayin-mezunu'];
@@ -99,7 +103,11 @@ const STUDENT_DETAILS: Detail[] = [
   { list: '/sirketler', link: 'a[href^="/sirketler/"]' },
   { list: '/mentorlar', link: 'a[href^="/randevu-al/"]' },
   { list: '/randevular', link: 'a[href^="/randevular/"]', optional: true },
-  { list: '/sss', link: 'a[href^="/sss/"]', optional: true },
+  {
+    list: '/havuz',
+    link: 'a[href^="/havuz/"]:not([href="/havuz/sor"])',
+    optional: true,
+  },
   { list: '/hikayeler', link: 'a[href^="/hikayeler/"]', optional: true },
 ];
 const ADMIN_DETAILS: Detail[] = [

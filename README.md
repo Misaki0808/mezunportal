@@ -55,6 +55,7 @@ vermek için bir karşılığı (tanınma, kapasiteyi kendi belirlemesi) olur.
    değilim” der. Sık merak edilen sorular Havuz’da öne çıkar.
 2. **İletişim kontrollüdür.** Telefon ve e-posta varsayılan olarak gizlidir; talep ve onayla
    açılır, geri alınabilir. Randevu onayında e-posta adresinin paylaşılacağı önceden söylenir.
+   Doğrulanmış üyeler uygulama içinden mesaj isteği gönderebilir; kabul sonrası yazışır, onaylı veya gerçekleşmiş randevusu olan ikili doğrudan yazışabilir. Mesajlar sayfa açıkken periyodik yenilenir; engelleme ve tek mesaj şikâyeti vardır.
 3. **Doğrulanmamış kişi içeri giremez.** Doğrulanana kadar yalnız kendi profilini düzenler.
 4. **Yapılandırılmış veri akıştan iyidir.** Deneyimler serbest metin değil, yönlendirici
    şablonla yazılır; aranabilir ve raporlanabilir olması bundandır.
@@ -92,7 +93,7 @@ baştan üniversite → fakülte → bölüm yapısındadır).
 
 ### Kapsam dışı (kararlaştırıldı)
 
-Canlı sohbet · chatbot · ayrı mobil uygulama · konaklama · dönemlik mentorluk programı · şirket
+Websocket/anlık sohbet · chatbot · ayrı mobil uygulama · konaklama · dönemlik mentorluk programı · şirket
 puanlama · LinkedIn kazıma.
 
 ## 5. Başarı

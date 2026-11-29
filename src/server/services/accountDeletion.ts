@@ -11,6 +11,7 @@ import { revokeErasedGoogleToken } from './google-calendar-connection';
 import { pruneOrphanSkillTags } from './profile-skills';
 import { RATE_LIMITS, consumeRateLimit } from './rateLimit';
 import { eraseExperienceContent } from './experiencePrivacy';
+import { eraseMessagingData } from './messaging-erasure';
 import { eraseHavuzContent } from './havuz-privacy';
 
 /**
@@ -189,6 +190,10 @@ export async function deleteAccount(
       where: { OR: [{ targetId: userId }, { requesterId: userId }], status: 'APPROVED' },
       data: { status: 'REVOKED', closedAt: now },
     });
+
+    // Mesajlaşma (kart 582): yazdığı mesajların içeriği silinir (karşı tarafta "mesaj kaldırıldı"), şikâyet kopyaları temizlenir,
+    // engel kayıtları kalkar, bekleyen istekler kapanır.
+    await eraseMessagingData(tx, userId, now, ERASED_PERSONAL_TEXT);
 
     // SSS (P1-17): yayınlanmamış talepler (cevaplarıyla) silinir; yayınlanmışta soran bağı kopar. Yazdığı cevaplar silinir,
     // yayında seçilmiş cevap kimliksiz kalır. Yayınlanan SSS kimlik taşımadığı için olduğu gibi kalır.

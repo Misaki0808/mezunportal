@@ -29,12 +29,19 @@ test('öğrenci: ilan, şirket, mülakat tüyoları, takvim ve etkinlik örnek i
   test.setTimeout(180_000);
   await login(page, 'student');
 
-  // İlanlar: üç yayında örnek ilan; incelemedeki ve taslak ilan öğrenciye görünmez.
-  await page.goto('/ilanlar', { waitUntil: 'networkidle' });
-  for (const title of SEEDED.postings) await expect(page.getByText(title).first()).toBeVisible();
-  await expect(page.getByText(SEEDED.pendingPosting)).toHaveCount(0);
-  await expect(page.getByText(SEEDED.draftPosting)).toHaveCount(0);
-  await noOverflow(page);
+  // Üç örnek ilan artık başvuru yoluna göre iki sekmededir (#275).
+  for (const section of [
+    { query: 'kisisel', titles: [SEEDED.postings[1]!] },
+    { query: 'disaridan', titles: [SEEDED.postings[0]!, SEEDED.postings[2]!] },
+  ]) {
+    await page.goto(`/ilanlar?tur=${section.query}`, { waitUntil: 'networkidle' });
+    for (const title of section.titles) await expect(page.getByText(title).first()).toBeVisible();
+    for (const title of SEEDED.postings.filter((title) => !section.titles.includes(title)))
+      await expect(page.getByText(title)).toHaveCount(0);
+    await expect(page.getByText(SEEDED.pendingPosting)).toHaveCount(0);
+    await expect(page.getByText(SEEDED.draftPosting)).toHaveCount(0);
+    await noOverflow(page);
+  }
   await page.getByText(SEEDED.postings[0]!).first().click();
   await expect(page.getByText(SEEDED.company).first()).toBeVisible();
   await expect(page.locator('body')).not.toContainText('alumni-mentor@');

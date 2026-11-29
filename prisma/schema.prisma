@@ -137,6 +137,8 @@ model User {
   role          String?
   /// Hesap silindi (P1-03): satır kalır (işlem kaydı ve ilişkiler için), kişisel alanlar temizlenir.
   deletedAt     DateTime?
+  /// Uygulama içi mesaj isteği alınır mı (kart 582); kapalıysa kimse bu kişiye yeni istek gönderemez, var olan sohbetler sürer.
+  messageRequestsOpen Boolean @default(true)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -218,6 +220,15 @@ model User {
   campusEventRegistrations  CampusEventRegistration[]
   campusEventAttendances    EventAttendance[]
   integrationConnections    IntegrationConnection[]
+
+  startedConversations    Conversation[]       @relation("ConversationInitiator")
+  conversationMemberships ConversationMember[]
+  sentMessages            Message[]            @relation("MessageSender")
+  blocksGiven             MessageBlock[]       @relation("MessageBlocker")
+  blocksReceived          MessageBlock[]       @relation("MessageBlocked")
+  messageReportsFiled     MessageReport[]      @relation("MessageReportReporter")
+  messageReportsAbout     MessageReport[]      @relation("MessageReportSender")
+  messageReportsReviewed  MessageReport[]      @relation("MessageReportReviewer")
 
   @@index([nameSearch(ops: raw("gin_trgm_ops"))], type: Gin, map: "User_nameSearch_trgm")
 }
@@ -479,6 +490,7 @@ enum NotificationType {
   JOB_MATCH
   APPLICATION_WINDOW
   MONTHLY_DIGEST
+  MESSAGE_REQUEST
 }
 
 enum StillThereChoice {
@@ -1381,6 +1393,7 @@ enum ReportTargetType {
   JOB_POSTING
   HAVUZ_QUESTION
   HAVUZ_ANSWER
+  MESSAGE
 }
 
 enum ReportStatus {
@@ -2210,4 +2223,112 @@ model ProfilePhoto {
   smallKey  String   @unique
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Uygulama içi mesajlaşma (kart 582) — docs/architecture.md "Mesajlaşma"
+// ---------------------------------------------------------------------------------------------
+
+/// `REQUESTED`: ilk mesaj "mesaj isteği" olarak gitti, alıcı karar vermedi. `ACCEPTED`: sohbet iki tarafa açık (randevulu ikili
+/// istek gerekmeden doğrudan buradadır). `DECLINED`: alıcı reddetti; gönderene bildirilmez, gönderen için "beklemede" görünür ve
+/// `decidedAt` + 30 gün dolmadan yeni istek atamaz.
+enum ConversationStatus {
+  REQUESTED
+  ACCEPTED
+  DECLINED
+}
+
+/// Aynı iki kişi için tek konuşma (`pairKey`: küçük kimlik + ":" + büyük kimlik). Mesajlar `Message.position` ile konuşma içinde
+/// 1'den artan sıradadır; yazma konuşma satırı kilitliyken yapıldığı için sıra boşluksuzdur ve sorgu `position > after` ile eksiksiz çeker.
+model Conversation {
+  id            String             @id @default(uuid(7))
+  pairKey       String             @unique
+  /// Konuşmayı (isteği) başlatan taraf.
+  initiatorId   String
+  status        ConversationStatus
+  /// Kabul ya da ret anı.
+  decidedAt     DateTime?
+  /// Son mesajın sırası (silinenler dahil).
+  messageCount  Int                @default(0)
+  lastMessageAt DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  initiator User                 @relation("ConversationInitiator", fields: [initiatorId], references: [id], onDelete: Restrict)
+  members   ConversationMember[]
+  messages  Message[]
+
+  @@index([status, decidedAt])
+}
+
+model ConversationMember {
+  conversationId   String
+  userId           String
+  /// Bu kişinin okuduğu son mesajın sırası; kendi yazdığı mesaj okunmuş sayılır.
+  lastReadPosition Int    @default(0)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+}
+
+/// Yalnız metin. Silinen mesajda (`deletedAt` dolu) `body` DB'de YOKTUR (CHECK); satır sıra bütünlüğü için kalır.
+model Message {
+  id             String    @id @default(uuid(7))
+  conversationId String
+  senderId       String
+  position       Int
+  body           String?
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  conversation Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User            @relation("MessageSender", fields: [senderId], references: [id], onDelete: Restrict)
+  reports      MessageReport[]
+
+  @@unique([conversationId, position])
+  @@index([senderId])
+}
+
+/// Engelleyen kişi engellenenden mesaj ve istek almaz, sohbet engelleyende gizlenir; engellenene haber verilmez.
+model MessageBlock {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker User @relation("MessageBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("MessageBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+/// Mesaj şikâyeti. Yönetici sohbetleri OKUYAMAZ; yalnız şikâyet edilen mesajın şikâyet anındaki kopyasını (`snapshot`) ve gönderenini
+/// görür (mesaj sonradan silinse de kanıt kalır; gönderen hesabını silerse kopya temizlenir). Ayrı tablo: `Report` deneyime bağlıdır.
+model MessageReport {
+  id             String       @id @default(uuid(7))
+  messageId      String
+  reporterId     String?
+  /// Şikâyet edilen mesajın göndereni (moderasyon kapsamı bu kişinin bölümüdür).
+  senderId       String
+  snapshot       String
+  reason         String
+  status         ReportStatus @default(OPEN)
+  reviewedById   String?
+  reviewedAt     DateTime?
+  resolutionNote String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  message    Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporter   User?   @relation("MessageReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  sender     User    @relation("MessageReportSender", fields: [senderId], references: [id], onDelete: Restrict)
+  reviewedBy User?   @relation("MessageReportReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([senderId, status])
+  @@index([messageId])
+  @@index([reporterId])
 }

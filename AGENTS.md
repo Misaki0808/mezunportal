@@ -59,7 +59,7 @@ incele; yalnız ihtiyaç duyulan belgeyi aç.
   `messages/tr.json` `errors.codes` altına eklenir. Bekçi testi: kayıt ↔ metin eşleşmesi.
 - Kimlik, rol ve yetki istemci girdisinden güvenilir kabul edilmez; her sunucu eylemi ve rota
   önce yetkiyi kontrol eder (`src/server/permissions`).
-- Kapsam dışı ürünler hiçbir kartla yapılmaz: canlı sohbet/websocket, chatbot, ayrı mobil
+- Kapsam dışı ürünler hiçbir kartla yapılmaz: websocket/anlık sohbet, chatbot, ayrı mobil
   uygulama, konaklama, dönemlik mentorluk programı, şirket puanlama, LinkedIn kazıma.
 
 ## 4. Frontend ve metin

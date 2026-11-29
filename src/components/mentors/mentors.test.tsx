@@ -577,3 +577,17 @@ it('inceleyici: bekleyen gezinmede Uygula, çip kaldırma ve temizle ikinci gön
   await user.click(screen.getByRole('button', { name: 'Filtreleri temizle' }));
   expect(router.push).not.toHaveBeenCalled();
 });
+
+it('Mesaj gönder yalnız açık kabul alanında görünür; kapalı ve bilinmeyende yok', () => {
+  const { unmount } = renderUi(<MentorCard mentor={mentor({ acceptsMessages: true })} />);
+  expect(screen.getByRole('link', { name: /Mesaj gönder/ })).toHaveAttribute(
+    'href',
+    '/mesajlar/yeni?kime=m1',
+  );
+  unmount();
+  const off = renderUi(<MentorCard mentor={mentor({ acceptsMessages: false })} />);
+  expect(screen.queryByRole('link', { name: /Mesaj gönder/ })).toBeNull();
+  off.unmount();
+  renderUi(<MentorCard mentor={mentor()} />);
+  expect(screen.queryByRole('link', { name: /Mesaj gönder/ })).toBeNull();
+});

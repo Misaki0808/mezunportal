@@ -210,6 +210,29 @@ Gerekçeler `docs/decisions.md`'dedir (P2-01…P2-13 kayıtları); burada yalnı
 - **Bekçiler:** sızıntı testleri (`*.db.test.ts`: aday/ilan/deneyim yanıtında ad-e-posta-kimlik yok), `ai-traces`/log bekçileri, rıza kapısı kataloğu
   testi (her sunucu eylemi), migration bekçisi.
 
+## Mesajlaşma
+
+Kişisel ilandaki mesaj girişi yalnız aynı ilan kaynaklı D7 iletişim talebi onaylandığında yazar kimliğini kullanır. Onay öncesinde ve geri almada bu giriş yazar kimliğini HTML/RSC'ye taşımaz. Mesajlaşmanın istek, engel ve randevu uygunluğu ayrıca denetlenir.
+
+İstek, mesaj, ayar ve şikâyet eylemleri önce doğrulanmış etkin üyeyi ve güncel zorunlu onayı denetler; kimlik oturumdan gelir.
+Konuşma, mesaj ve incremental imleç erişimi yalnız iki katılımcıya açıktır; yabancı kimlikte aynı 404 döner. İstek kabul edilmeden
+ilk gönderen ikinci mesaj yazamaz; alıcı yanıtı kabul sayılır. Onaylı/gerçekleşmiş randevu istisnası sunucuda hesaplanır. Ret ve
+engel için tek genel erişilemezlik kodu kullanılır; istemci durumundan yetki çıkarılmaz. Engelleme iki yönde yazmayı durdurur.
+İstek/mesaj/şikâyet limitleri İstanbul takvim günüdür; aynı kullanıcı kilidi hesap silme ve yazmayı sıralar.
+
+Yöneticiler sohbetleri okuyamaz. Yalnız şikâyet edilen mesajın kopyası ve göndereni, gönderenin güncel doğrulanmış etkin bölüm üyeliği
+kapsamındaki yöneticiye açılır; sistem yöneticisi tüm şikâyetleri görür. Şikâyet edilmemiş mesaj ve konuşma geçmişi yönetim çıktısında yoktur.
+Karar gerekçesi ve işlem kaydı vardır; mesaj içeriği, şikâyet kopyası ve HTTP yanıt gövdesi loglanmaz.
+
+**Silme kabulünün açık istisnası (PM592):** kullanıcı mesajı silince `Message.body` NULL olur; sohbetten içerik kalkar.
+Mesaj daha önce şikâyet edilmişse `MessageReport.snapshot` yalnız açık şikâyet boyunca yönetici kararı için kalır. Yönetici kaldırma
+veya ret kararı verdiğinde kopya kişisel veri içermeyen yer tutucuya çevrilir. Kaldırma mesajı da siler, aynı mesajın diğer açık şikâyetlerini
+kapatıp kopyalarını temizler. Silinmiş mesaj sonradan şikâyet edilemez. Hesap silme bütün durumlarda kişinin mesajlarını ve şikâyetlerdeki
+kopyalarını temizler; karşı tarafta silinmiş kullanıcı ve kaldırılmış mesaj görünür. Hesap silme/şikâyet yarışı aynı kullanıcı kilitlerinde sıralanır.
+
+Veri dökümü yalnız kişinin kendi gönderdiği mesajları (silinenin içeriği NULL) ve istek alma tercihini içerir; konuşma/karşı taraf kimliği,
+alınan mesaj ve şikâyet kopyası dökülmez. Metin bağlantıları yalnız güvenli HTTPS adreslerinde tıklanabilir; HTML çalıştırılmaz ve dosya eki yoktur.
+
 ## KVKK
 
 Mezun rehberi tercihi varsayılan kapalıdır; açma ve kapama yalnız hesap sahibinin işlemidir. Yalnız aynı

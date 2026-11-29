@@ -550,6 +550,18 @@ export const dataExportSchema = z.strictObject({
       ),
     })
     .strict(),
+  /** Mesajlaşma: yalnız kendi gönderdiğin içerik ve kendi istek alma tercihin; karşı taraf kimliği yok. */
+  messaging: z.strictObject({
+    requestsOpen: z.boolean(),
+    sentMessages: z.array(
+      z.strictObject({
+        id: z.string(),
+        body: z.string().nullable(),
+        createdAt: z.string(),
+        deletedAt: z.string().nullable(),
+      }),
+    ),
+  }),
   /** Havuz: yalnız kişinin kendi gönderileri ve verdiği tepkiler. */
   havuz: z
     .object({

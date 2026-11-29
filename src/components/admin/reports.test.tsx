@@ -226,3 +226,49 @@ it('boş gerekçe hatası, geçerli karardan sonra sıradaki şikâyetin pencere
   dialog = within(screen.getByRole('dialog'));
   expect(dialog.queryByText(invalid)).toBeNull();
 });
+
+it('yalnız mesaj şikâyeti doluyken ortak boş durum gizlidir, son karardan sonra görünür', async () => {
+  const resolveMessage = vi.fn().mockResolvedValue({
+    ok: true,
+    data: { reportId: 'message-report', status: 'DISMISSED' },
+  });
+  const { user } = renderUi(
+    <main>
+      <AdminReports
+        initial={{ items: [], nextCursor: null }}
+        jobReports={{ items: [], nextCursor: null }}
+        messageReports={{
+          items: [
+            {
+              id: 'message-report',
+              createdAt: '2030-06-17T10:00:00Z',
+              reason: 'İncelenecek mesaj',
+              snapshot: 'Şikâyet edilen sentetik metin',
+              senderId: 'sender',
+              senderName: 'Örnek Gönderen',
+              messageDeleted: false,
+              openAboutSender: 1,
+            },
+          ],
+          nextCursor: null,
+        }}
+        messageActions={{ list: vi.fn(), resolve: resolveMessage }}
+        list={vi.fn()}
+        resolve={vi.fn()}
+      />
+    </main>,
+  );
+  expect(screen.queryByText('Açık şikâyet yok.')).toBeNull();
+  expect(screen.getByText('Şikâyet edilen sentetik metin')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Şikâyeti reddet' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.type(dialog.getByRole('textbox', { name: /Gerekçe/ }), 'İhlal doğrulanmadı');
+  await user.click(dialog.getByRole('button', { name: 'Onayla' }));
+  await waitFor(() => expect(screen.getAllByText('Açık şikâyet yok.')).toHaveLength(1));
+  expect(screen.queryByText('Şikâyet edilen sentetik metin')).toBeNull();
+  expect(resolveMessage).toHaveBeenCalledWith({
+    reportId: 'message-report',
+    decision: 'DISMISS',
+    reason: 'İhlal doğrulanmadı',
+  });
+});

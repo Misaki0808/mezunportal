@@ -82,6 +82,11 @@ aday alanları (`seekingInternship`, `seekerRef` opak ve benzersiz, `seekerViewC
 Mülakat tüyoları, beceri açığı ve takvim kesitleri **ayrı tablo tutmaz**: yayınlanmış deneyimden sorgu anında görünürlük ve eşikle türer.
 Rıza belgeleri `ConsentDocument` değerleridir (`JOB_SEEKER_VISIBILITY` isteğe bağlı, sürümlü; ödül/hikâye yayın kararları kendi karar tablolarında).
 
+**Mesajlaşma:** konuşma/katılımcı, mesaj, engel ve ayrı şikâyet kaydı kanonik `prisma/schema.prisma` içindedir.
+Konuşma ikili anahtarı ve mesaj sıra konumu benzersizdir; sıra aynı ikili kilidi altında verilir. Silinen mesajın içeriği NULL olur.
+Açık şikâyetin kopyası karar süresince kalır; her iki kararda yer tutucuya çevrilir, hesap silmede her durumda temizlenir
+(`docs/security.md` “Mesajlaşma”). Şikâyet ayrı tutulur; mevcut deneyim rapor tablosuna sohbet geçmişi eklenmez.
+
 ## Temel değişmezler
 
 - Firma hesabı ve etkin üyelik aynı kullanıcıda bir arada bulunamaz; iki yazım yolu kullanıcı satırını
@@ -170,6 +175,10 @@ Rıza belgeleri `ConsentDocument` değerleridir (`JOB_SEEKER_VISIBILITY` isteğe
 - Her migration boş veritabanında ve seed'li veritabanında koşulur.
 - Canlıya alımdan sonra H3 migration'ından önce yedek doğrulanır.
 
+Mesajlaşma geri alınırken önce ekran/eylem girişleri kapatılır; yeni tablolar, kullanıcı tercihi ve enumlar Prisma şemasında korunur.
+Mesaj geçmişi ve şikâyet kayıtları geri dönüş için silinmez. Enum değerlerinin kaldırılması veya tabloların düşürülmesi bu geri dönüşün
+parçası değildir; veri koruyan ileri onarım tercih edilir.
+
 ### Faz 2 migration geri alma tablosu
 
 Hepsi **ekleyicidir** (yeni tablo, sütun, enum değeri; var olan veri değişmez) ve temiz veritabanında sırayla uygulanır (`migrations.db.test.ts` ve taze veritabanı denemesi).
@@ -204,6 +213,7 @@ kullanıcı verisini siler; PR'da onay ister. `p2_04_*`, `p2_06_*`, `contact_req
   sürücünün ad biçimine uymayan dosyalar aday sayılmaz. CV bağlılığı sınırlı gruplar halinde
   sorgulanır.
 - `NotificationIntent` kalıcı hataları (`FAILED`), `failedAt` üzerinden 90 günü aşınca günlük işte silinir; diğer durumlar bu temizliğe girmez.
+- Mesaj içerikleri kullanıcı silince veya hesap silinince temizlenir. Önceden açılmış şikâyet kopyasının yalnız açık karar süresince saklanması açık istisnadır; kararda yer tutucu olur.
 - `EmailLog` 6 ay; `Event` 24 ay sonra kullanıcıdan koparılır (userId `null`).
 - Hesap silmede kişisel alanlar anında temizlenir, dosyalar silinir; yayınlanmış içerik kullanıcının
   seçimine göre silinir (varsayılan) ya da yazar bağı koparılarak kalır (K-09, `docs/decisions.md`).

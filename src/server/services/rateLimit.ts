@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { MESSAGE_DAILY_LIMIT, MESSAGE_REQUEST_DAILY_LIMIT } from '@/contracts/messaging';
 import type { Prisma } from '@/generated/prisma/client';
 import { codedRateLimited, type ErrorCode } from '@/lib/errors';
 import { istanbulDayStart } from '../rules/istanbul-day';
@@ -59,6 +60,27 @@ export const RATE_LIMITS = {
   },
   /** Hesap adı değişikliği (kart 353): her değişiklik işlem kaydı yazar; kullanıcı başına saatte 10. */
   accountName: { name: 'account-name', limit: 10, windowMs: 60 * 60 * 1000 },
+  /** Mesaj isteği (kart 582): kişi başı günde 10 yeni istek. */
+  messageRequest: {
+    name: 'message-request',
+    limit: MESSAGE_REQUEST_DAILY_LIMIT,
+    windowMs: 24 * 60 * 60 * 1000,
+    istanbulCalendarDay: true,
+  },
+  /** Mesaj (kart 582): kişi başı günde 300 mesaj (istek mesajı dahil). */
+  messageSend: {
+    name: 'message-send',
+    limit: MESSAGE_DAILY_LIMIT,
+    windowMs: 24 * 60 * 60 * 1000,
+    istanbulCalendarDay: true,
+  },
+  /** Mesaj şikâyeti (kart 582): kullanıcı başına günde 10. */
+  messageReport: {
+    name: 'message-report',
+    limit: 10,
+    windowMs: 24 * 60 * 60 * 1000,
+    istanbulCalendarDay: true,
+  },
   /** Deneyim gönderimi (kart 572): kişi başına günde 3 (onaya gönderme anı). */
   experienceSubmit: {
     name: 'experience-submit',

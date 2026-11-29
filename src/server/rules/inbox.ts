@@ -37,6 +37,11 @@ export const INBOX_KINDS = {
   moderationRejected: { category: 'experience', list: '/deneyimlerim' },
   invitation: { category: 'experience', list: '/deneyimlerim' },
   contact: { category: 'contact', list: '/hesap/iletisim' },
+  messageRequest: {
+    category: 'contact',
+    list: '/mesajlar',
+    item: (id) => `/mesajlar/${encode(id)}`,
+  },
   faqPublished: { category: 'faq', list: '/hesap/sss' },
   faqRejected: { category: 'faq', list: '/hesap/sss' },
   faqRedirected: { category: 'faq', list: '/hesap/sss' },

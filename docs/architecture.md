@@ -237,6 +237,24 @@ kurallar `src/server/rules/jobPosting.ts`.
 
 Şikâyet kuyruğu ilanın hedef bölümleriyle sınırlandırılır; paneldeki açık şikâyet toplamı deneyim ve ilan şikâyetlerini kapsar. İlan listesinin ve sayacının hedef filtresi ortaktır (`src/server/services/job-posting-report-scope.ts`); çok hedefli ilan aynı raporu çoğaltmaz.
 
+### Uygulama içi mesajlaşma
+
+Doğrulanmış etkin üyeler arasında bölüm sınırı olmadan tek ilk mesajla istek açılır; alıcının kabulü veya yanıtı sohbeti açar.
+Onaylanmış ya da gerçekleşmiş randevu ikilisi istek almaya kapalı olsa da doğrudan yazışır. Retten sonra aynı kişiye yeni istek için
+30 gün beklenir; ret ve engel gönderene ayrı ayrı açıklanmaz. Alıcı istek almayı kapatabilir; engel iki yönde yazmayı kapatır ve
+engelleyende sohbeti gizler. Mevcut telefon/e-posta talep–onay yolu korunur.
+
+Açık sohbet yalnız görünür sekmede 12 saniyede bir GET ile yeni konumları alır; gezinme okunmamış sayısı 60 saniyede bir yenilenir.
+Mesaj imleci konuşmaya ait sıra konumudur; sorgu indeksli ve sınırlıdır. Silme bildirimleri ayrı, sınırlı bir tarih/sıra imleciyle
+ilerler; önceki yüklenen mesajları da temizler. Silme saati aynı konuşmada commit sırasıyla ilerler; eski başlayan bir işlem
+imlecin gerisinde kalmaz. Moderasyon ve hesap silme satırları aynı sırayla kilitler: Message, ardından MessageReport;
+çoklu satırlar kimlik sırasıyla alınır. Mobilde CSS ile gizlenen yan liste yenileme zamanlayıcısı kurmaz. Okundu bilgisi
+karşı tarafa verilmez. Websocket/SSE yoktur. Yeni istek yalnız tercihe bağlı uygulama içi bildirim üretir, tek mesaj için e-posta yoktur.
+İstek/mesaj/şikâyet günlük hakları İstanbul takvim gününde yenilenir. Yetki ve durum denetimi işlem içinde kullanıcı/ikili kilidiyle tekrar yapılır.
+
+Yönetici sohbeti açamaz; yalnız kapsamındaki şikâyet edilmiş tek mesajı inceler. Mesaj silme, açık şikâyet kopyası istisnası ve hesap silme
+kuralları `docs/security.md` “Mesajlaşma” bölümündedir; kanonik sözleşme `src/contracts/messaging.ts` ve Prisma şemasıdır.
+
 ### Bildirimler ve zamanlanmış işler (pg-boss)
 
 | İş | Ne zaman |

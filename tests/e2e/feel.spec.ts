@@ -3,7 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { expect, test, type Page } from './fixture';
 import { PrismaClient } from '../../src/generated/prisma/client';
 import { loginAs } from './login';
-import { waitForHydratedForm } from './hydration';
+import { waitForHydratedControl, waitForHydratedForm } from './hydration';
 import { watchPageErrors } from './page-errors';
 import messages from '../../messages/tr.json' with { type: 'json' };
 
@@ -408,6 +408,8 @@ test.describe('kullanım hissi: geri bildirim anları (390)', () => {
       await login(page, 'alumniMentor');
       const state = await watchActions(page);
       await page.goto('/ilanlar/yeni', { waitUntil: 'networkidle' });
+      await waitForHydratedControl(page, 'Devam et');
+      await page.getByRole('radio', { name: /Başka bir sitede/ }).check();
       await page.getByLabel('Pozisyon adı').fill(title);
       await page.getByLabel('Kurum adı').fill('Örnek Teknoloji');
       await page.getByRole('button', { name: 'Devam et' }).click();
@@ -425,7 +427,7 @@ test.describe('kullanım hissi: geri bildirim anları (390)', () => {
         .first()
         .check();
       await page.getByRole('checkbox', { name: 'Yazılım geliştirme' }).check();
-      await page.getByLabel('HTTPS başvuru bağlantısı').fill('https://example.org/staj');
+      await page.getByLabel('İlanın asıl sayfası').fill('https://example.org/staj');
       await page.getByRole('button', { name: 'Devam et' }).click();
       // Hata: gönderim kesilir → ilan formu ekranda, veri korunur, hata görünür, yönlendirme yok.
       state.abort = true;

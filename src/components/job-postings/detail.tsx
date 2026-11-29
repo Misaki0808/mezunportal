@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import messages from '../../../messages/tr.json';
 import { useTranslations } from 'next-intl';
 import {
@@ -14,9 +15,11 @@ import { SharedBy } from './shared-by';
 export function PostingDetail({
   posting,
   canRequestContact = false,
+  messageEntry,
 }: {
   posting: JobPostingDetail;
   canRequestContact?: boolean;
+  messageEntry?: ReactNode;
 }) {
   const t = useTranslations('jobs');
   const tagLabels = useTranslations('profileTags');
@@ -41,7 +44,18 @@ export function PostingDetail({
   return (
     <article className="w-full min-w-0">
       <BackLink href="/ilanlar">{t('back')}</BackLink>
-      <PageHeader eyebrow={t('eyebrow')} title={posting.title} actions={action}>
+      <PageHeader
+        eyebrow={t('eyebrow')}
+        title={posting.title}
+        actions={
+          action || messageEntry ? (
+            <div className="flex flex-wrap gap-2">
+              {action}
+              {messageEntry}
+            </div>
+          ) : undefined
+        }
+      >
         <div className="mt-3 flex flex-wrap gap-2 text-sm">
           <Badge tone={posting.daysLeft <= 7 ? 'accent' : 'info'}>
             {posting.daysLeft === 0 ? t('today') : t('daysLeft', { count: posting.daysLeft })}

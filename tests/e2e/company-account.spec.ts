@@ -21,6 +21,20 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
   });
   const adminContext = await browser.newContext({ baseURL });
+  const expectMessagingDenied = async (status: 'PENDING' | 'VERIFIED') => {
+    await test.step(`${status}: firma mesaj gezinmesi, URL ve sayaç kapalı`, async () => {
+      await expect(page.getByRole('link', { name: 'Mesajlar', exact: true })).toHaveCount(0);
+      const response = await page.request.get('/api/mesajlar/okunmamis');
+      expect(response.status()).toBe(403);
+      expect(await response.json()).toEqual({ errorCode: 'AUTH_NOT_VERIFIED' });
+      await page.goto('/mesajlar');
+      await expect(
+        page.getByRole('heading', { name: 'Üyeliğini doğrulaman gerekiyor', exact: true }),
+      ).toBeVisible();
+      await expect(page.locator('form')).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Mesajlar', exact: true })).toHaveCount(0);
+    });
+  };
   try {
     const email = `firma-${randomUUID()}@ornek-kurum.example`;
     const company = `Firma ${randomUUID()}`;
@@ -89,6 +103,7 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
       await page.setViewportSize({ width, height: 900 });
       await page.screenshot({ path: testInfo.outputPath(`bekliyor-${width}.png`), fullPage: true });
     }
+    await expectMessagingDenied('PENDING');
     await page.goto('/firma/mentorlar');
     await expect(page.getByText(/yetkin|yetki/i).first()).toBeVisible();
     const admin = await adminContext.newPage();
@@ -248,6 +263,7 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
     await page.getByRole('button', { name: 'İlan ver' }).click();
     await expect(page).toHaveURL(/\/firma\/ilanlarim$/);
     await expect(page.getByText('Sentetik staj pozisyonu')).toBeVisible();
+    await expectMessagingDenied('VERIFIED');
     const posting = await db.jobPosting.findFirstOrThrow({
       where: { status: 'PUBLISHED' },
       select: { id: true },

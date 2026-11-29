@@ -87,6 +87,8 @@ test('yeni öğrenci e-posta doğrulamasından ilk deneyim listesine ulaşır', 
     await page.getByRole('button', { name: 'Devam et' }).click();
     await page.getByRole('checkbox', { name: 'Staj bulmak' }).check();
     await page.getByRole('button', { name: 'Devam et' }).click();
+    // 2024 girişli öğrenci artık üst sınıftır: #272 otomatik mentor adımı da tamamlanır.
+    await page.getByRole('button', { name: 'Tamam, mentor kalıyorum' }).click();
     await page.getByRole('button', { name: 'Tercihlerimi gözden geçirdim' }).click();
     await page.getByRole('button', { name: 'Başlangıcı tamamla' }).click();
     await expect(page.getByRole('heading', { name: 'Hazırsın!' })).toBeVisible();

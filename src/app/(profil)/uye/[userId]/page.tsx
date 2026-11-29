@@ -7,6 +7,8 @@ import { getMentorEntryPoints } from '@/server/actions/mentor-directory';
 import { ProfileView } from '@/components/profile/profile-view';
 import { ErrorState } from '@/components/ui';
 import { getCvReviewAvailability } from '@/server/actions/cv-review-request';
+import { getMessageTarget } from '@/server/actions/messaging';
+import { MessageLink } from '@/components/messages/message-link';
 import { requestMemberProfile } from '@/app/detail-route';
 
 export const dynamic = 'force-dynamic';
@@ -19,10 +21,13 @@ export default async function MemberProfilePage({
   const result = await requestMemberProfile(userId).catch(() => null);
   if (!result) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (!result.ok) return <ErrorState errorCode={result.errorCode} />;
-  const [entry, availability] = await Promise.all([
+  const [entry, availability, messageTarget] = await Promise.all([
     getMentorEntryPoints({ userId }).catch(() => null),
     getCvReviewAvailability({ mentorId: userId }).catch(() => null),
+    // "Mesaj gönder" yalnız yazılabilen kişide görünür (kendi profilin, kapalı istek ve erişilemeyen kişi dahil değil).
+    getMessageTarget({ targetUserId: userId }).catch(() => null),
   ]);
+  const canMessage = Boolean(messageTarget?.ok && messageTarget.data.mode !== 'UNAVAILABLE');
   const [count, t, feedback] = await Promise.all([
     getDb().referralClaim.count({
       where: {
@@ -59,12 +64,21 @@ export default async function MemberProfilePage({
         ) : undefined
       }
       actions={
-        entry?.ok ? (
-          <MentorEntryPoints
-            userId={userId}
-            entry={entry.data}
-            cvAvailability={availability?.ok ? availability.data : null}
-          />
+        entry?.ok || canMessage ? (
+          <div className="flex flex-col gap-3">
+            {entry?.ok && (
+              <MentorEntryPoints
+                userId={userId}
+                entry={entry.data}
+                cvAvailability={availability?.ok ? availability.data : null}
+              />
+            )}
+            {canMessage && (
+              <div>
+                <MessageLink userId={userId} name={result.data.displayName} />
+              </div>
+            )}
+          </div>
         ) : undefined
       }
     />

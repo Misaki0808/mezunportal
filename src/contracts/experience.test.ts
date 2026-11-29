@@ -104,6 +104,7 @@ describe('P1-07 sözleşmesi', () => {
       'HAVUZ_ANSWER',
       'HAVUZ_QUESTION',
       'JOB_POSTING',
+      'MESSAGE',
     ]);
   });
   it.each(EXPERIENCE_TYPES)(

@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   actor: vi.fn(),
   consented: vi.fn(),
   count: vi.fn(),
+  messages: vi.fn(),
   shellUser: vi.fn(),
   company: vi.fn(),
 }));
@@ -18,6 +19,7 @@ vi.mock('@/server/permissions', () => ({
 const db = { companyAccount: { findUnique: mocks.company } };
 vi.mock('@/server/db', () => ({ getDb: () => db }));
 vi.mock('@/server/services/inbox', () => ({ countMyUnread: mocks.count }));
+vi.mock('@/server/services/messaging', () => ({ countUnread: mocks.messages }));
 vi.mock('@/server/services/shell-user', () => ({ getShellUser: mocks.shellUser }));
 
 import { AppShell } from './app-shell';
@@ -36,17 +38,23 @@ beforeEach(() => {
   mocks.admin.mockResolvedValue(false);
   mocks.consented.mockResolvedValue({ userId: 'u1' });
   mocks.shellUser.mockResolvedValue(null);
+  mocks.count.mockResolvedValue(0);
+  mocks.messages.mockResolvedValue({ unread: 0 });
   mocks.company.mockResolvedValue(null);
 });
 
 describe('AppShell (sunucu): okunmamış bildirim sayısı', () => {
-  it('firma hesabına üye kabuğunu ve bildirim isteğini açmaz', async () => {
-    mocks.actor.mockResolvedValue({ userId: 'u1', facts: { memberships: [] } });
-    mocks.company.mockResolvedValue({ id: 'company-account' });
-    expect(await AppShell({ children: 'x' })).toBe('x');
-    expect(mocks.count).not.toHaveBeenCalled();
-    expect(mocks.consented).not.toHaveBeenCalled();
-  });
+  it.each(['PENDING', 'VERIFIED'] as const)(
+    '%s firma hesabına üye kabuğunu ve mesaj sayacını açmaz',
+    async (status) => {
+      mocks.actor.mockResolvedValue({ userId: 'u1', facts: { memberships: [] } });
+      mocks.company.mockResolvedValue({ id: 'company-account', status });
+      expect(await AppShell({ children: 'x' })).toBe('x');
+      expect(mocks.count).not.toHaveBeenCalled();
+      expect(mocks.consented).not.toHaveBeenCalled();
+      expect(mocks.messages).not.toHaveBeenCalled();
+    },
+  );
   it('oturumdaki Next kontrol sinyalini yutmaz', async () => {
     const signal = Object.assign(new Error('dynamic'), { digest: 'DYNAMIC_SERVER_USAGE' });
     mocks.actor.mockRejectedValue(signal);
@@ -185,5 +193,26 @@ describe('AppShell (sunucu): "Ders rehberi" bayrağı (kart 457)', () => {
     expect(await flagFor([member('STUDENT', { endedAt: new Date() })])).toBe(false);
     expect(await flagFor([])).toBe(false);
     expect(await flagFor(null)).toBe(false);
+  });
+});
+
+describe('AppShell: mesaj rozeti', () => {
+  it('yalnız oturumdaki kimliğin okunmamış mesaj sayısı istemciye gider', async () => {
+    mocks.actor.mockResolvedValue({ userId: 'u1', facts: { memberships: [] } });
+    mocks.messages.mockResolvedValue({ unread: 7 });
+    expect((await render()).props).toMatchObject({ unreadMessages: 7 });
+    expect(mocks.messages).toHaveBeenCalledWith(db, 'u1');
+  });
+  it('sayım çökünce0; oturumsuz ve rızasız sayım yok', async () => {
+    mocks.actor.mockResolvedValue({ userId: 'u1', facts: { memberships: [] } });
+    mocks.messages.mockRejectedValue(new Error('ağ'));
+    expect((await render()).props).toMatchObject({ unreadMessages: 0 });
+    mocks.messages.mockClear();
+    mocks.consented.mockRejectedValue(codedForbidden('CONSENT_REQUIRED'));
+    expect((await render()).props).toMatchObject({ unreadMessages: 0 });
+    expect(mocks.messages).not.toHaveBeenCalled();
+    mocks.actor.mockResolvedValue(null);
+    await render();
+    expect(mocks.messages).not.toHaveBeenCalled();
   });
 });

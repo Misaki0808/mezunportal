@@ -1393,6 +1393,26 @@ Yalnız iki tarafın da gerçekleşti dediği (COMPLETED) görüşmeler mentor o
 
 İki taraf birbirinden bağımsız üç sabit soruyu ve 0,5–5 arası yarım adımlı puanı yanıtlar; gerçekleşmeyen görüşmede bu alanlar boş kalır. Eski kayıtlar korunur. Puan küçük tam sayı olarak yarım birimlerde saklanır. Mentor için görüşme alan kişilerin puan ortalaması ve adedi en az üç farklı görüşme alan kişinin değerlendirmesi varsa gösterilir; rol fark etmez. Tekil yanıt ve not karşı tarafa verilmez. Talep alan mentora öğrencinin özeti en az iki farklı başka mentorun yanıtıyla açılır; kendi yanıtını toplamdan çıkarma yoluyla diğer mentoru çözmesini önlemek için mevcut mentorun yanıtı özetten çıkarılır. Ham yanıtlar yalnız öğrencinin güncel bölüm kapsamındaki yöneticidedir. Hesap silinince diğer tarafın silinen kişiyi tarif edebilen cevapları, puanı ve notu temizlenir; gerçekleşme kanıtı korunur.
 
+
+## 2026-11-29 · İstekle açılan ve periyodik yenilenen mesajlaşma
+
+Kaynak: hocanın 28 Kas “İlla canlı chat akmasına gerek yok” önerisi, kullanıcının “5 de okey” onayı ve PM 582/592 kararları.
+Websocket/anlık sohbet kapsam dışı kalır; görünür sekmede 12 saniye, okunmamış sayısında 60 saniye periyodik GET kapsam içidir.
+Doğrulanmış etkin üyeler bölüm sınırı olmadan ilk 500 karakterlik istek gönderebilir; kabul veya alıcının yanıtı sohbeti açar.
+Onaylı/gerçekleşmiş randevu ikilisi doğrudan yazışır. Retten sonra 30 gün tekrar isteği yoktur; ret/engel tek genel erişilemezlik kodudur.
+Engel iki yönde yazmayı durdurur ve engelleyende sohbeti gizler. Tek mesaj 2000 karakter; yalnız HTTPS bağlantısı, dosya ve düzenleme yoktur.
+Günlük 10 istek / 300 mesaj / 10 şikâyet İstanbul takvim günüdür. Yeni istek yalnız tercihe bağlı uygulama içi bildirimdir, mesaj e-postası yoktur.
+
+Mevcut rapor tablosu deneyime bağlı olduğu için mesaj şikâyeti ayrı `MessageReport` kaydıdır. Konuşmaya ait benzersiz sıra konumu
+incremental imleçtir; iki taraf/hesap silme yarışları aynı kullanıcı ve ikili kilitleriyle sıralanır. Yönetici sohbeti açamaz, yalnız kapsamındaki
+şikâyet edilmiş tek mesajı görür; sistem yöneticisi tüm şikâyetleri görür.
+
+Silme kabulünün açık istisnası (PM592, Seçenek B): silmede `Message.body` NULL olur; önceden şikâyet edilmiş mesajın kopyası yalnız
+şikâyet açıkken delil olarak kalır. Her iki yönetici kararında snapshot yer tutucuya çevrilir. REMOVE mesajı da siler ve aynı mesajın diğer
+açık şikâyetlerini kapatıp kopyalarını temizler. Önceden silinmiş mesaj şikâyet edilemez. Hesap silmede kopya her durumda temizlenir.
+Veri dökümü yalnız kendi gönderdiği mesajlar ve kendi istek alma tercihidir; karşı taraf kimliği ve alınan içerik yoktur. Kişisel ilan mesaj girişi aynı ilan kaynaklı D7 onayını bekler; başka ilan veya profil onayı bu kimliği açmaz.
+Aydınlatma taslağı mevcut taslak-1 içinde onay öncesi güncellenir; hoca/hukuk onayı gereği korunur. Tek PR teslim edilir, bağımsız inceleme
+arka taraf ve ekran olarak iki geçiştir (PM592).
 ## 2026-11-29 · Firma hesabı
 
 Firma üye değildir: kurumsal adresle başvuru ve bölüm yöneticisi onayı ayrı hesapta tutulur; etkin üyelikle birlikte bulunamaz. Erişim doğrulanmış firma için açık izin listesine bağlıdır. Mentorların firma sıralamasındaki görünürlüğü varsayılan açıktır ve mentor kapatabilir. Deneyimlerde firmaya yazar kimliği verilmez; metinde kimlik saptanırsa ya da silinmiş yazarın eski adı artık denetlenemiyorsa içerik firmaya sunulmaz. Böylece firma hakkındaki deneyimin yazarına yönelik baskı riski azaltılır.

@@ -17,6 +17,7 @@ import {
   InboxIcon,
   MapPinIcon,
   MenuIcon,
+  MessageSquareIcon,
   SearchIcon,
   Sheet,
   SlidersIcon,
@@ -26,6 +27,8 @@ import {
 } from '@/components/ui';
 
 import { NotificationBell, UnreadProvider } from '@/components/inbox/notification-bell';
+import { useMessageUnreadCount } from '@/components/messages/unread';
+import { MESSAGE_UNREAD_CAP } from '@/contracts/messaging';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 
 import type { ShellUser } from '@/contracts/shell-user';
@@ -56,6 +59,7 @@ type NavId =
   | 'mentors'
   | 'alumni'
   | 'appointments'
+  | 'messages'
   | 'experiences'
   | 'havuz'
   | 'events'
@@ -70,6 +74,7 @@ const MAIN_ITEMS: readonly { id: NavId; href: string; icon: ReactNode }[] = [
   { id: 'mentors', href: '/mentorlar', icon: <UsersIcon /> },
   { id: 'alumni', href: '/mezunlar', icon: <BadgeCheckIcon /> },
   { id: 'appointments', href: '/randevular', icon: <CalendarIcon /> },
+  { id: 'messages', href: '/mesajlar', icon: <MessageSquareIcon /> },
   { id: 'experiences', href: '/deneyimler', icon: <FileTextIcon /> },
   { id: 'havuz', href: '/havuz', icon: <InboxIcon /> },
   { id: 'events', href: '/etkinlikler', icon: <MapPinIcon /> },
@@ -91,7 +96,14 @@ const TAB_ITEMS: readonly { id: TabId; href: string; icon: ReactNode }[] = [
 ];
 
 /** "Menü" alt sayfasının keşfet grubu: alt çubukta yeri olmayan ekranlar (kimlik `MAIN_ITEMS` ile aynı). */
-const MENU_EXPLORE_IDS: readonly NavId[] = ['experiences', 'havuz', 'alumni', 'events', 'courses'];
+const MENU_EXPLORE_IDS: readonly NavId[] = [
+  'messages',
+  'experiences',
+  'havuz',
+  'alumni',
+  'events',
+  'courses',
+];
 
 /** Erişim bayrağına bağlı öğe: bayrak kapalıyken hem yan menüde hem telefon Menü'sünde çizilmez. */
 const COURSE_GUIDE_ID: NavId = 'courses';
@@ -111,6 +123,20 @@ function sideLinkClasses(current: boolean): string {
   );
 }
 
+/** Okunmamış mesaj sayısı rozeti (yan menü ve telefon Menü'sü); sayı yokken çizilmez. Erişilebilir ad bağlantının `aria-label`'ındadır. */
+function MessageCountPill({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span
+      data-testid="message-badge"
+      aria-hidden="true"
+      className="ml-auto inline-flex min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-sm font-semibold leading-6 text-on-accent"
+    >
+      {count >= MESSAGE_UNREAD_CAP ? '99+' : count}
+    </span>
+  );
+}
+
 /**
  * Uygulama düzeni (görünüm A "Gece ve Kâğıt", docs/design.md): ≥ 1024 px'te sabit lacivert yan menü + üst çubuk,
  * altında telefon düzeni: yapışkan üst çubuk + beş sekmeli alt çubuk. Atlama bağlantısı klavye kullanıcısını gezinmenin
@@ -124,6 +150,7 @@ export function AppShellClient({
   consentPending = false,
   canRefreshNotifications = false,
   unreadNotifications = 0,
+  unreadMessages = 0,
   shellUser = null,
 }: {
   children: ReactNode;
@@ -136,6 +163,8 @@ export function AppShellClient({
   canRefreshNotifications?: boolean;
   /** Okunmamış bildirim sayısı (üst sınırlı); yalnız oturum açıkken anlamlıdır. */
   unreadNotifications?: number;
+  /** Okunmamış mesaj sayısı (üst sınırlı; kart 582); yalnız oturum açıkken anlamlıdır, kabuk 60 sn'de bir tazeler. */
+  unreadMessages?: number;
   /** Yan menü alt kartı: oturumdaki kişinin kendi adı ve üyelik satırı; yoksa kart çizilmez. */
   shellUser?: ShellUser | null;
 }) {
@@ -145,6 +174,8 @@ export function AppShellClient({
   const themeText = useTranslations('theme');
   const themeLabels = { toLight: themeText('switchToLight'), toDark: themeText('switchToDark') };
   const pathname = usePathname();
+  const messageUnread = useMessageUnreadCount(unreadMessages, canRefreshNotifications);
+  const messaging = useTranslations('messaging');
   // Telefon menüsü: açık/kapalı durumu bulunulan yola bağlıdır, sayfa değişince kendiliğinden kapanır (etki gerekmez).
   const [menu, setMenu] = useState({ open: false, path: pathname });
   const menuOpen = menu.open && menu.path === pathname;
@@ -261,6 +292,12 @@ export function AppShellClient({
     );
   }
 
+  const messageLabel =
+    messageUnread >= MESSAGE_UNREAD_CAP
+      ? messaging('navLabelMany')
+      : messageUnread > 0
+        ? messaging('navLabelUnread', { count: messageUnread })
+        : messaging('navLabel');
   const closeMenu = () => setMenu({ open: false, path: pathname });
   const menuCurrent =
     [...menuExplore, PROFILE_ITEM, ACCOUNT_ITEM].some((item) => isCurrent(pathname, item.href)) ||
@@ -282,7 +319,16 @@ export function AppShellClient({
           : 'text-fg-muted hover:bg-surface-strong',
       )}
     >
-      <MenuIcon />
+      <span className="relative inline-flex">
+        <MenuIcon />
+        {messageUnread > 0 && (
+          <span
+            data-testid="menu-message-dot"
+            aria-hidden="true"
+            className="absolute -top-0.5 -right-1 size-2.5 rounded-full bg-accent ring-2 ring-surface"
+          />
+        )}
+      </span>
       <span className="max-w-full break-words text-center leading-[1.125] @max-[416px]:whitespace-nowrap @max-[416px]:text-[12px] @max-[416px]:tracking-[-0.05em]">
         {t('shortItems.menu')}
       </span>
@@ -294,6 +340,7 @@ export function AppShellClient({
     return (
       <Link
         href={item.href}
+        aria-label={item.id === 'messages' ? messageLabel : undefined}
         aria-current={current ? 'page' : undefined}
         onClick={closeMenu}
         className={cn(
@@ -303,6 +350,7 @@ export function AppShellClient({
       >
         {item.icon}
         <span>{t(`items.${item.id}`)}</span>
+        {item.id === 'messages' && <MessageCountPill count={messageUnread} />}
       </Link>
     );
   }
@@ -312,11 +360,13 @@ export function AppShellClient({
     return (
       <Link
         href={item.href}
+        aria-label={item.id === 'messages' ? messageLabel : undefined}
         aria-current={current ? 'page' : undefined}
         className={sideLinkClasses(current)}
       >
         {item.icon}
         <span>{t(`items.${item.id}`)}</span>
+        {item.id === 'messages' && <MessageCountPill count={messageUnread} />}
       </Link>
     );
   }
