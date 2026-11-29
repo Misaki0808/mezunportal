@@ -1,3 +1,12 @@
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing) {
+    scroll-behavior: smooth;
+  }
+}
+.landing-section[id] {
+  scroll-margin-top: 5rem;
+}
+
 /*
  * Tanıtım sayfası (İÜ İktisat Fakültesi YBS). Renkler yalnız globals.css token'larıdır (açık tema soğuk kâğıt, koyu tema lacivert);
  * burada sabit #hex yoktur. `.landing` bloğu yalnız renk dışı ölçü değişkenlerini tanımlar.

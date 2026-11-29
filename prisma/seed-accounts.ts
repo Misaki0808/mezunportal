@@ -50,6 +50,23 @@ export async function seedAccounts(prisma: PrismaClient) {
   for (const key of ORDER) {
     const persona: Persona = TEST_PERSONAS[key];
     const userId = seedUserId(key);
+    // Silinmiş hesabı ya da kapatılmış deterministik üyeliği seed ile sessizce geri açma.
+    const existingUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { deletedAt: true },
+    });
+    if (existingUser?.deletedAt) continue;
+    const deterministicMembership = await prisma.membership.findUnique({
+      where: { id: seedId('membership', key) },
+      select: { endedAt: true },
+    });
+    if (deterministicMembership?.endedAt) {
+      const active = await prisma.membership.findFirst({
+        where: { userId, departmentId: department.id, role: persona.role, endedAt: null },
+        select: { id: true },
+      });
+      if (!active) continue;
+    }
     const profile = {
       name: persona.name,
       email: persona.email,

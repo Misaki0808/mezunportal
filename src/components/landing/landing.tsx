@@ -237,6 +237,7 @@ export async function Landing({ stats }: { stats: LandingStats }) {
             <Link href="/hukuki/aydinlatma">{t('footerPrivacy')}</Link>
             <Link href="/hukuki/kullanim-sartlari">{t('footerTerms')}</Link>
             <Link href="/giris">{t('navLogin')}</Link>
+            <a href="mailto:mezunportal.iu@gmail.com">{t('footerEmail')}</a>
           </div>
           <small>{t('footerNote')}</small>
         </div>
