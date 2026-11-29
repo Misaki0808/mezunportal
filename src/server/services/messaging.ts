@@ -748,13 +748,20 @@ export async function blockUser(
 ): Promise<{ userId: string }> {
   const parsed = blockUserSchema.parse(input);
   if (parsed.userId === userId) throw codedValidation('MESSAGE_SELF');
-  const target = await db.user.findUnique({ where: { id: parsed.userId }, select: { id: true } });
-  if (!target) throw codedNotFound('RESOURCE_NOT_FOUND');
-  await db.messageBlock.createMany({
-    data: [{ blockerId: userId, blockedId: target.id }],
-    skipDuplicates: true,
-  });
-  return { userId: target.id };
+  return db.$transaction(async (tx) => {
+    const now = new Date();
+    await lockSender(tx, userId, now);
+    const key = pairKeyOf(userId, parsed.userId);
+    await lockPair(tx, key);
+    const known = await tx.conversation.findUnique({ where: { pairKey: key }, select: { id: true } });
+    // Yalnız ulaşılabilir doğrulanmış kişi ya da zaten yazışılan eski kişi; ayarlardan gizli hesap adı çözülmesin.
+    if (!known && !(await loadReachable(tx, parsed.userId, now))) throw codedNotFound('RESOURCE_NOT_FOUND');
+    await tx.messageBlock.createMany({
+      data: [{ blockerId: userId, blockedId: parsed.userId }],
+      skipDuplicates: true,
+    });
+    return { userId: parsed.userId };
+  }, TX);
 }
 
 export async function unblockUser(

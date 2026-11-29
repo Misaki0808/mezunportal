@@ -1,3 +1,4 @@
+import { unstable_rethrow } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 
@@ -10,7 +11,7 @@ import { listConversations, respondMessageRequest } from '@/server/actions/messa
 export const dynamic = 'force-dynamic';
 
 export default async function MessagesPage() {
-  const result = await listConversations().catch(() => null);
+  const result = await listConversations().catch((error: unknown) => { unstable_rethrow(error); return null; });
   if (!result) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (!result.ok) return <ErrorState errorCode={result.errorCode} />;
   const t = await getTranslations('messaging');

@@ -57,6 +57,7 @@ function emptyExport(): Record<string, unknown> {
     },
     faq: { requests: [], answers: [] },
     havuz: { questions: [], answers: [], interests: [], likes: [], reports: [] },
+    messaging: { requestsOpen: true, sentMessages: [] },
     jobPostings: [],
     referrals: [],
     jobMatches: [],

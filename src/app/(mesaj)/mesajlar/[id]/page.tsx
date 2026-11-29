@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, unstable_rethrow } from 'next/navigation';
 
 import { requestConversation } from '@/app/detail-route';
 import { ConversationList } from '@/components/messages/conversation-list';
@@ -20,8 +20,8 @@ export const dynamic = 'force-dynamic';
 export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [thread, list] = await Promise.all([
-    requestConversation(id).catch(() => null),
-    listConversations().catch(() => null),
+    requestConversation(id).catch((error: unknown) => { unstable_rethrow(error); return null; }),
+    listConversations().catch((error: unknown) => { unstable_rethrow(error); return null; }),
   ]);
   if (!thread) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (!thread.ok) {

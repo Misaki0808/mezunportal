@@ -157,6 +157,25 @@ test('istek → kabul → mesaj → hafif yenileme → okundu ve silme;390/1440'
         })
       ).body,
     ).toBeNull();
+    // Uzun içerikle masaüstü sohbet paneli ve telefonun sabit yazma alanı ölçülür.
+    await db.message.createMany({data: Array.from({length: 40}, (_, i) => ({conversationId: conversation.id, senderId: bId, position: i + 3, body: `Uzun satır ${i} ` + 'İ'.repeat(1500)}))});
+    await db.conversation.update({where: {id: conversation.id}, data: {messageCount: 42}});
+    await page.reload();
+    await expect(thread(page).getByText(/^Uzun satır 39 /)).toBeVisible();
+    for (const width of [390,1440]) {
+      await page.setViewportSize({width,height:900});
+      const composer = thread(page).getByRole('textbox', {name: 'Mesajın'});
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await expect(composer).toBeInViewport({ratio:1});
+      if(width === 1440){
+        const log = thread(page).getByRole('log');
+        expect(await log.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
+        const side = page.locator('aside').filter({has:page.locator('#message-chats')});
+        await expect(side).toBeVisible();
+        const left=await side.boundingBox(), right=await thread(page).boundingBox();
+        expect(left!.x+left!.width).toBeLessThanOrEqual(right!.x);
+      }
+    }
   } finally {
     await peerContext.close();
   }
@@ -205,7 +224,7 @@ test('ret ve engel açıklanmaz; engel kaldırılır ve istek alma ayarı kapat�
     await peer.goto('/mesajlar/ayarlar');
     await expect(peer.getByRole('switch')).toBeVisible();
     await screenshot(peer, 'messaging-settings');
-    const unblock = peer.getByRole('button', { name: /engelini kaldır/i });
+    const unblock = peer.getByRole('button', { name: /engeli kaldır/i });
     await waitForFormReady(unblock);
     await unblock.click();
     await expect
@@ -222,7 +241,7 @@ test('ret ve engel açıklanmaz; engel kaldırılır ve istek alma ayarı kapat�
     await page.goto(`/mesajlar/yeni?kime=${bId}`);
     await expect(page.getByRole('textbox', { name: /Mesajın/ })).toHaveCount(0);
     await page.goto(`/uye/${bId}`);
-    await expect(page.getByRole('link', { name: /Mesaj gönder/ })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Mesaj gönder/i })).toHaveCount(0);
   } finally {
     await peerContext.close();
   }
@@ -266,6 +285,7 @@ test('şikâyet yalnız tek mesajı yöneticiye açar; karar kopyayı siler ve s
       .getByRole('dialog')
       .getByRole('button', { name: 'Şikâyeti gönder', exact: true })
       .click();
+    await expect.poll(() => db.messageReport.count({ where: { senderId: bId, reporterId: aId, status: 'OPEN' } })).toBe(1);
     const report = await db.messageReport.findFirstOrThrow({
       where: { senderId: bId, reporterId: aId, status: 'OPEN' },
     });
@@ -340,7 +360,7 @@ test('onaylı randevuda istek kapalıyken doğrudan mesaj; randevu giriş noktas
     await db.user.update({ where: { id: mentorId }, data: { messageRequestsOpen: false } });
     await loginAs(page, 'student');
     await page.goto(`/randevular/${appointment.id}`);
-    const link = page.getByRole('link', { name: /Mesaj gönder/ });
+    const link = page.getByRole('link', { name: /Mesaj gönder/i });
     await expect(link).toBeVisible();
     await link.click();
     await waitForHydratedForm(page, 'Gönder');

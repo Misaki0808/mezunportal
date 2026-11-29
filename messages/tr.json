@@ -1799,12 +1799,12 @@
               "item1": "Kimlik ve iletişim: ad, soyad, e-posta, (isteğe bağlı) telefon, profil fotoğrafı.",
               "item2": "Eğitim ve mesleki bilgi: bölüm, giriş/mezuniyet yılı, eğitim ve iş geçmişi, beceriler, diller, sertifikalar, CV dosyası.",
               "item3": "Doğrulama: okul/kurum e-posta adresi; mezunlar için e-Devlet mezun belgesi (karar verildiği anda silinir).",
-              "item4": "Platform kullanımı: deneyim paylaşımları, randevu ve görüşme kayıtları, Havuz soru ve cevapları, katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları. Havuz gönderilerinde adınız, rolünüz ve bölümünüz aynı üniversitenin doğrulanmış üyelerine görünür. Görüşme sonrası değerlendirme yanıtları ve puanları görüşme kalitesini izlemek ve eşiklerle özetler sunmak için işlenir; tekil yanıtlar diğer katılımcıya gösterilmez, bölüm kapsamındaki yetkili yönetici tarafından incelenebilir."
+              "item4": "Platform kullanımı: deneyim paylaşımları, randevu ve görüşme kayıtları, Havuz soru ve cevapları, katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları. Havuz gönderilerinde adınız, rolünüz ve bölümünüz aynı üniversitenin doğrulanmış üyelerine görünür. Görüşme sonrası değerlendirme yanıtları ve puanları görüşme kalitesini izlemek ve eşiklerle özetler sunmak için işlenir; tekil yanıtlar diğer katılımcıya gösterilmez, bölüm kapsamındaki yetkili yönetici tarafından incelenebilir. Uygulama içi mesajlar yazışmayı sağlamak için işlenir; yalnız iki katılımcı görür. Yönetici yalnız şikâyet edilen tek mesajın kopyasını ve gönderenini inceleyebilir; sohbetin geri kalanını göremez."
             }
           },
           "section3": {
             "title": "3. İşleme amaçları",
-            "body": "Üyeliğin doğrulanması; profil oluşturma; öğrencilerin mentor ve deneyimlere erişimi; randevu düzenlenmesi; moderasyon ve platform güvenliği; bölümün mezun takibi için toplu ve kimliksiz raporlar; bildirim gönderimi. Mezun rehberini açmayı seçenlerin adı ve mesleki profil bilgileri aynı üniversitenin doğrulanmış üyelerinin erişimine sunulur; bu tercih istenildiğinde kapatılabilir."
+            "body": "Üyeliğin doğrulanması; profil oluşturma; öğrencilerin mentor ve deneyimlere erişimi; randevu düzenlenmesi; moderasyon ve platform güvenliği; bölümün mezun takibi için toplu ve kimliksiz raporlar; bildirim gönderimi. Mezun rehberini açmayı seçenlerin adı ve mesleki profil bilgileri aynı üniversitenin doğrulanmış üyelerinin erişimine sunulur; bu tercih istenildiğinde kapatılabilir. Uygulama içi yazışmayı sağlamak."
           },
           "section4": {
             "title": "4. Hukuki sebepler",
@@ -1819,7 +1819,7 @@
           },
           "section6": {
             "title": "6. Saklama süreleri",
-            "body": "Mezun belgesi: karar anında silinir. CV: son sürüm, siz silene ya da hesabınızı kapatana kadar. E-posta gönderim kayıtları: 6 ay. Kullanım metrikleri: 24 ay sonra kimliksizleştirilir. Hesap silindiğinde kişisel alanlar derhal silinir."
+            "body": "Mezun belgesi: karar anında silinir. CV: son sürüm, siz silene ya da hesabınızı kapatana kadar. E-posta gönderim kayıtları: 6 ay. Kullanım metrikleri: 24 ay sonra kimliksizleştirilir. Hesap silindiğinde kişisel alanlar derhal silinir. Mesajı sildiğinizde içeriği sohbet kaydından kaldırılır. Silmeden önce şikâyet edilmişse kopyası yalnız açık şikâyet kararı için saklanır ve yönetici kaldırma veya ret kararı verince temizlenir. Hesap silmede mesaj içerikleri ve şikâyet kopyaları her durumda temizlenir; karşı tarafta silinmiş kullanıcı ve kaldırılmış mesaj görünür."
           },
           "section7": {
             "title": "7. Çerezler",
@@ -4249,12 +4249,12 @@
       "menu": "Mesaj işlemleri",
       "delete": "Mesajı sil",
       "deleteTitle": "Mesaj silinsin mi?",
-      "deleteDescription": "Mesajın içeriği her iki taraf için de kalkar; yerinde “Bu mesaj silindi” görünür. Geri alınamaz.",
+      "deleteDescription": "Mesaj sohbetten kaldırılır. Daha önce şikâyet edildiyse kopyası yalnız açık şikâyet kararı verilene kadar saklanır. Geri alınamaz.",
       "deleteConfirm": "Sil",
       "deletedToast": "Mesaj silindi.",
       "report": "Şikâyet et",
       "reportTitle": "Mesajı şikâyet et",
-      "reportDescription": "Yalnız bu mesaj incelenir; yöneticiler sohbetin geri kalanını göremez.",
+      "reportDescription": "Yalnız bu mesaj ve göndereni incelenir; yöneticiler sohbetin geri kalanını göremez. Mesaj silinse de kopyası şikâyet karara bağlanana kadar saklanır, kararda temizlenir.",
       "reportReason": "Neden şikâyet ediyorsun?",
       "reportSubmit": "Şikâyeti gönder",
       "reportSentToast": "Şikâyetin alındı. Teşekkürler.",

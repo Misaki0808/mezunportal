@@ -37,13 +37,13 @@ Efe Baydemir (gerçek kişi; MezunPortal projesinin sahibi).
 - **Doğrulama:** okul/kurum e-posta adresi; mezunlar için e-Devlet mezun belgesi (karar verildiği
   anda silinir).
 - **Platform kullanımı:** deneyim paylaşımları, randevu ve görüşme kayıtları, Havuz soru ve cevapları,
-  katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları. Havuz gönderilerinde adınız, rolünüz ve bölümünüz aynı üniversitenin doğrulanmış üyelerine görünür. Görüşme sonrası değerlendirme yanıtları ve puanları görüşme kalitesini izlemek ve eşiklerle özetler sunmak için işlenir; tekil yanıtlar diğer katılımcıya gösterilmez, bölüm kapsamındaki yetkili yönetici tarafından incelenebilir.
+  katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları. Havuz gönderilerinde adınız, rolünüz ve bölümünüz aynı üniversitenin doğrulanmış üyelerine görünür. Görüşme sonrası değerlendirme yanıtları ve puanları görüşme kalitesini izlemek ve eşiklerle özetler sunmak için işlenir; tekil yanıtlar diğer katılımcıya gösterilmez, bölüm kapsamındaki yetkili yönetici tarafından incelenebilir. Uygulama içi mesajlar yazışmayı sağlamak için işlenir; yalnız iki katılımcı görür. Yönetici yalnız şikâyet edilen tek mesajın kopyasını ve gönderenini inceleyebilir; sohbetin geri kalanını göremez.
 
 ### 3. İşleme amaçları
 Üyeliğin doğrulanması; profil oluşturma; öğrencilerin mentor ve deneyimlere erişimi; randevu
 düzenlenmesi; moderasyon ve platform güvenliği; bölümün mezun takibi için **toplu ve kimliksiz**
 raporlar; bildirim gönderimi. Mezun rehberini açmayı seçenlerin adı ve mesleki profil bilgileri aynı
-üniversitenin doğrulanmış üyelerinin erişimine sunulur; bu tercih istenildiğinde kapatılabilir.
+üniversitenin doğrulanmış üyelerinin erişimine sunulur; bu tercih istenildiğinde kapatılabilir. Uygulama içi yazışmayı sağlamak.
 
 ### 4. Hukuki sebepler
 [Her amaç için KVKK m. 5/2 ve m. 6 kapsamındaki sebepler — hukuk görüşüyle doldurulacak.]
@@ -57,7 +57,7 @@ raporlar; bildirim gönderimi. Mezun rehberini açmayı seçenlerin adı ve mesl
 ### 6. Saklama süreleri
 Mezun belgesi: karar anında silinir. CV: son sürüm, siz silene ya da hesabınızı kapatana kadar.
 E-posta gönderim kayıtları: 6 ay. Kullanım metrikleri: 24 ay sonra kimliksizleştirilir. Hesap
-silindiğinde kişisel alanlar derhal silinir.
+silindiğinde kişisel alanlar derhal silinir. Mesajı sildiğinizde içeriği sohbet kaydından kaldırılır. Silmeden önce şikâyet edilmişse kopyası yalnız açık şikâyet kararı için saklanır ve yönetici kaldırma veya ret kararı verince temizlenir. Hesap silmede mesaj içerikleri ve şikâyet kopyaları her durumda temizlenir; karşı tarafta silinmiş kullanıcı ve kaldırılmış mesaj görünür.
 
 ### 7. Çerezler
 Oturumunuzun çalışması için zorunlu çerez ve görünüm tercihinizi (sistem, açık ya da koyu) hatırlayan işlevsel çerez kullanılır; analitik veya reklam çerezi yoktur.
