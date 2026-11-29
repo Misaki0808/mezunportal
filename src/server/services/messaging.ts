@@ -692,7 +692,7 @@ export async function markConversationRead(
  * Görünür bir sohbet varsa o sohbete yönlendirilir; reddedilmiş istekte bekleme süresi dolduysa yeniden istek mümkündür.
  */
 export async function getMessageTarget(
-  db: Db,
+  db: Db | Tx,
   userId: string,
   input: MessageTargetInput,
   now: Date = new Date(),
@@ -841,13 +841,27 @@ export async function reportMessage(
         select: { id: true, body: true, senderId: true },
       });
       if (!message?.body) throw codedNotFound('RESOURCE_NOT_FOUND');
+      // Aynı raportörün yazımları Message kilidinden önce sıralanır. Açık şikâyeti
+      // erken reddet: karar işlemi Report → Message sırasıyla kilit alır.
       await consumeRateLimit(tx, RATE_LIMITS.messageReport, userId, now);
+      const existing = await tx.messageReport.findFirst({
+        where: { messageId: message.id, reporterId: userId, status: 'OPEN' },
+        select: { id: true },
+      });
+      if (existing) throw codedConflict('REPORT_ALREADY_OPEN');
+      // Kullanıcı kilitleri hesap silmeyi sıralar; tek mesaj silme ise Message satırını
+      // günceller. Son içeriği SHARE altında tekrar oku ve kopya yazılana kadar koru.
+      const [current] = await tx.$queryRaw<{ id: string; body: string | null; senderId: string }[]>`
+        SELECT "id", "body", "senderId" FROM "Message"
+        WHERE "id" = ${message.id} AND "deletedAt" IS NULL AND "body" IS NOT NULL
+        FOR SHARE`;
+      if (!current?.body) throw codedNotFound('RESOURCE_NOT_FOUND');
       await tx.messageReport.create({
         data: {
-          messageId: message.id,
+          messageId: current.id,
           reporterId: userId,
-          senderId: message.senderId,
-          snapshot: message.body,
+          senderId: current.senderId,
+          snapshot: current.body,
           reason: parsed.reason,
         },
       });
