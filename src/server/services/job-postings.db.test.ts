@@ -2542,14 +2542,14 @@ describe('ilan bölümleri ve proje / ekip arkadaşı türü (kart 580)', () => 
   const CONTACT = { applyMethod: 'CONTACT_REQUEST' as const, applyUrl: null };
 
   async function lowGrade(w: World) {
-    // NOW = 20 Haziran 2030 (akademik yıl 2029): giriş yılı 2028 → 2. sınıf.
-    const userId = await createUser(db, { name: 'İkinci Sınıf' });
+    // NOW = 20 Haziran 2030 (akademik yıl 2029): giriş yılı 2027 → 3. sınıf.
+    const userId = await createUser(db, { name: 'Üçüncü Sınıf' });
     await addMembership(db, {
       userId,
       departmentId: w.inst.deptA1,
       role: 'STUDENT',
       status: 'VERIFIED',
-      entryYear: 2028,
+      entryYear: 2027,
     });
     await grantRequiredConsents(db, userId);
     return userId;
@@ -2557,6 +2557,11 @@ describe('ilan bölümleri ve proje / ekip arkadaşı türü (kart 580)', () => 
 
   it('4. sınıf öğrenci iki bölümde de (kişisel, dışarıdan, proje) açar; 1-2-3. sınıf hiçbirini açamaz', async () => {
     const w = await world();
+    // Sınır değeri: 2026 girişi bu tarihte tam 4. sınıftır (uzatma değil).
+    await db.membership.updateMany({
+      where: { userId: w.student, role: 'STUDENT' },
+      data: { entryYear: 2026 },
+    });
     for (const over of [
       { ...CONTACT, kind: 'PROJECT' as const, organizationName: undefined },
       CONTACT,
