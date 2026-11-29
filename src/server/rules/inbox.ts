@@ -46,6 +46,7 @@ export const INBOX_KINDS = {
   faqRejected: { category: 'faq', list: '/hesap/sss' },
   faqRedirected: { category: 'faq', list: '/hesap/sss' },
   faqAnswerPublished: { category: 'faq', list: '/sss' },
+  havuzAnswer: { category: 'faq', list: '/havuz', item: (id) => `/havuz/${encode(id)}` },
   referralUpdated: { category: 'referral', list: '/hesap/referanslar' },
   appointmentRequested: appointment(),
   appointmentConfirmed: appointment(),

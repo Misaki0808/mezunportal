@@ -101,6 +101,8 @@ describe('P1-07 sözleşmesi', () => {
     expect(REPORT_TARGET_TYPES).toEqual(['EXPERIENCE']);
     expect(Object.values(ReportTargetType).sort()).toEqual([
       'EXPERIENCE',
+      'HAVUZ_ANSWER',
+      'HAVUZ_QUESTION',
       'JOB_POSTING',
       'MESSAGE',
     ]);

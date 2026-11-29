@@ -57,6 +57,8 @@ model Department {
   experiences         Experience[]
   faqRequests         FaqRequest[]
   faqItems            FaqItem[]
+  havuzQuestions      HavuzQuestion[]
+  havuzAnswers        HavuzAnswer[]
   graduationDocuments GraduationDocument[]
   events              Event[]
   jobPostings         JobPosting[]
@@ -189,6 +191,11 @@ model User {
   badges                    UserBadge[]
   faqRequests               FaqRequest[]               @relation("FaqAsker")
   faqAnswers                FaqAnswer[]
+  havuzQuestions            HavuzQuestion[]
+  havuzAnswers              HavuzAnswer[]
+  havuzInterests            HavuzInterest[]
+  havuzLikes                HavuzLike[]
+  havuzReports              HavuzReport[]
   jobPostings               JobPosting[]               @relation("JobPostingAuthor")
   moderatedJobPostings      JobPosting[]               @relation("JobPostingModerator")
   endedJobPostings          JobPosting[]               @relation("JobPostingEnder")
@@ -1342,6 +1349,8 @@ enum ApplicationChannel {
 enum ReportTargetType {
   EXPERIENCE
   JOB_POSTING
+  HAVUZ_QUESTION
+  HAVUZ_ANSWER
   MESSAGE
 }
 
@@ -1605,6 +1614,7 @@ enum PointRevokeReason {
   POSTING_WITHDRAWN
   REFERRAL_CANCELLED
   EVENT_CANCELLED
+  HAVUZ_SELECTION_CHANGED
 }
 
 enum SuspicionRule {
@@ -1793,6 +1803,107 @@ model FaqItem {
   @@index([publishedAt(sort: Desc), id])
   @@index([searchVector], type: Gin, map: "FaqItem_searchVector_idx")
   @@index([searchKeys(ops: raw("gin_trgm_ops"))], type: Gin, map: "FaqItem_searchKeys_trgm")
+}
+
+// Havuz: arşivdeki eski SSS içerikleri hiçbir yazar kimliği taşımadan göçer.
+enum HavuzCategory {
+  CAMPUS
+  COURSES
+  CAREER
+  OTHER
+}
+
+enum HavuzStatus {
+  WAITING
+  REVIEW
+  PUBLISHED
+  REJECTED
+  DELETED
+}
+
+model HavuzQuestion {
+  id                  String        @id @default(uuid(7))
+  authorId            String?
+  departmentIdAtWrite String
+  authorRole          MembershipRole?
+  text                String
+  category            HavuzCategory @default(OTHER)
+  status              HavuzStatus   @default(WAITING)
+  visibleAt           DateTime
+  publishedAt         DateTime?
+  isArchive           Boolean       @default(false)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  searchVector        Unsupported("tsvector")? @default(dbgenerated())
+  searchKeys          String? @default(dbgenerated())
+
+  author     User?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  department Department      @relation(fields: [departmentIdAtWrite], references: [id], onDelete: Restrict)
+  answers    HavuzAnswer[]
+  interests  HavuzInterest[]
+  reports    HavuzReport[]
+
+  @@index([departmentIdAtWrite, status, visibleAt])
+  @@index([authorId, createdAt])
+  @@index([searchVector], type: Gin, map: "HavuzQuestion_searchVector_idx")
+  @@index([searchKeys(ops: raw("gin_trgm_ops"))], type: Gin, map: "HavuzQuestion_searchKeys_trgm")
+}
+
+model HavuzAnswer {
+  id                  String         @id @default(uuid(7))
+  questionId          String
+  authorId            String?
+  departmentIdAtWrite String
+  authorRole          MembershipRole?
+  text                String
+  status              HavuzStatus    @default(WAITING)
+  visibleAt           DateTime
+  publishedAt         DateTime?
+  isArchive           Boolean        @default(false)
+  isSelected          Boolean        @default(false)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  question            HavuzQuestion  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  author              User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  department          Department     @relation(fields: [departmentIdAtWrite], references: [id], onDelete: Restrict)
+  likes               HavuzLike[]
+  reports             HavuzReport[]
+
+  @@index([questionId, status, visibleAt])
+  @@index([departmentIdAtWrite, status])
+  @@index([authorId, createdAt])
+}
+
+model HavuzInterest {
+  questionId String
+  userId     String
+  question   HavuzQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([questionId, userId])
+}
+
+model HavuzLike {
+  answerId String
+  userId   String
+  answer   HavuzAnswer @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([answerId, userId])
+}
+
+model HavuzReport {
+  id         String            @id @default(uuid(7))
+  targetType ReportTargetType
+  questionId String?
+  answerId   String?
+  reporterId String?
+  reason     String
+  status     ReportStatus      @default(OPEN)
+  createdAt  DateTime          @default(now())
+  reviewedAt DateTime?
+  question   HavuzQuestion?    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answer     HavuzAnswer?      @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  reporter   User?             @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  @@index([status, createdAt])
 }
 
 // ---------------------------------------------------------------------------------------------

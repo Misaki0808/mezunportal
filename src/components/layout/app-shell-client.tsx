@@ -61,6 +61,7 @@ type NavId =
   | 'appointments'
   | 'messages'
   | 'experiences'
+  | 'havuz'
   | 'events'
   | 'courses'
   | 'profile'
@@ -75,6 +76,7 @@ const MAIN_ITEMS: readonly { id: NavId; href: string; icon: ReactNode }[] = [
   { id: 'appointments', href: '/randevular', icon: <CalendarIcon /> },
   { id: 'messages', href: '/mesajlar', icon: <MessageSquareIcon /> },
   { id: 'experiences', href: '/deneyimler', icon: <FileTextIcon /> },
+  { id: 'havuz', href: '/havuz', icon: <InboxIcon /> },
   { id: 'events', href: '/etkinlikler', icon: <MapPinIcon /> },
   { id: 'courses', href: '/ders-rehberi', icon: <BookOpenIcon /> },
 ];
@@ -97,6 +99,7 @@ const TAB_ITEMS: readonly { id: TabId; href: string; icon: ReactNode }[] = [
 const MENU_EXPLORE_IDS: readonly NavId[] = [
   'messages',
   'experiences',
+  'havuz',
   'alumni',
   'events',
   'courses',

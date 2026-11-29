@@ -77,6 +77,8 @@ const nextConfig: NextConfig = {
   logging: nextLogging,
   async redirects() {
     return [
+      { source: '/sss', destination: '/havuz', permanent: true },
+      { source: '/sss/:id', destination: '/havuz/:id', permanent: true },
       {
         source: '/mulakat-sorulari',
         destination: '/mulakat-tuyolari',

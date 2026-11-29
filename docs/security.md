@@ -84,11 +84,12 @@ ve akademisyen açabilir; 3. sınıf ve üstü öğrenci kendiliğinden öğrenc
 |---|---|---|---|---|---|
 | Kendi profili, CV, görünürlük | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Deneyim yaz / taslak / moderasyona gönder | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Yayınlanmış deneyim, SSS ve ilan okuma | ✓ (K-07) | ✓ | ✓ | ✓ | ✓ |
+| Yayınlanmış deneyim, Havuz ve ilan okuma | ✓ (K-07) | ✓ | ✓ | ✓ | ✓ |
 | İlan yaz / gönder / çek (mezun ve akademisyen; 4. sınıf ve üstü öğrenci yalnız dış bağlantılı) | ✓ (yalnız `URL`) | ✓ | — | — | — |
 | Mentor dizini; randevu, CV inceleme, iletişim talebi | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Müsaitlik, randevu onayı, CV incelemesi, SSS cevabı | — | ✓ | — | — | — |
-| Deneyim/SSS/ilan moderasyonu, şikâyet kuyruğu | — | — | kendi bölümü | fakülte | hepsi |
+| Müsaitlik, randevu onayı, CV incelemesi | — | ✓ | — | — | — |
+| Havuz sorusu ve cevabı | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Deneyim/Havuz/ilan moderasyonu, şikâyet kuyruğu | — | — | kendi bölümü | fakülte | hepsi |
 | Mezun belgesi onayı, rol düzeltme, askıya alma | — | — | kendi bölümü | fakülte | hepsi |
 | Rapor, Excel dışa aktarma, metrik paneli | — | — | kendi bölümü | fakülte | hepsi |
 | Puan kuralları, sözlükler, yönetici atama, şüphe kararı | — | — | — | — | ✓ |
@@ -361,8 +362,7 @@ uygunsuz fotoğrafı gerekçeyle kaldırabilir; dosya ve gerekçe kişisel veri 
   talebi, randevu talebi.
 - İmzalı bağlantılar (ör. “hâlâ orada mısın?”) süreli ve tek kullanımlıktır.
 - Puan hilesi kuralları `docs/architecture.md` “Puan motoru”nda.
-- SSS: soran, cevap yazan ve moderatör kimliği hiçbir çıktıda yoktur; yayın metni adları ve e-posta/telefon biçimini içeremez
-  (sunucuda, yayın anında). Karar notu yalnız soran öğrenciye görünür.
+- Havuz’da yeni soru ve cevapların ad, rol ve bölümü aynı üniversitenin doğrulanmış üyelerine açıktır; eski yayımlanmış SSS arşivi kimliksizdir ve eski yazarları çıkarıma açmamak için bölüm bilgisi/süzgeci göstermez. Yeni gönderiler 15 dakika bekler, çağrı sözcüğü eşleşmesi yöneticinin onayı olmadan yayınlanmaz. Yazma yetkisi, üniversite kapsamı ve moderasyon bölümü sunucuda yeniden doğrulanır; günlük sınır soru için 5, cevap için 20’dir. Şikâyet yalnız içeriğin yazım anındaki bölümü yönetenlere açılır.
 - İlanlar (P2-04): okuyucu çıktısında yazarın adı, kimliği ve iletişim bilgisi yoktur (yalnız rol türü); `CONTACT_REQUEST` ilanında iletişim talebi
   ilan üzerinden gider ve ilan→yazar eşlemesi yalnız sunucudadır (önizleme ad değil ilan başlığı gösterir; ad onayda açılır, D7). Hedef bölümler ve
   kapsam bölümü servis kapısında yazarın üniversitesine bağlanır (K-07; veritabanında tetikleyici yoktur). Başvuru bağlantısı yalnız `https`

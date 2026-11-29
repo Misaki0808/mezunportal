@@ -1,3 +1,4 @@
+import { unstable_rethrow } from 'next/navigation';
 import { adminAccess } from '@/components/admin/access';
 import { MessageReports } from '@/components/admin/message-reports';
 import { AdminReports } from '@/components/admin/reports';
@@ -6,6 +7,7 @@ import { listAdminReports } from '@/server/actions/admin';
 import { resolveExperienceReport } from '@/server/actions/experience';
 import { listJobPostingReports } from '@/server/actions/job-postings';
 import { listMessageReports, resolveMessageReport } from '@/server/actions/messaging';
+import { listHavuzModeration } from '@/server/actions/havuz';
 export const dynamic = 'force-dynamic';
 export default async function ReportsPage() {
   const access = await adminAccess('reports');
@@ -16,6 +18,12 @@ export default async function ReportsPage() {
   const jobs = await listJobPostingReports({}).catch(() => null);
   if (!jobs) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (!jobs.ok) return <ErrorState errorCode={jobs.errorCode} />;
+  const havuz = await listHavuzModeration().catch((error: unknown) => {
+    unstable_rethrow(error);
+    return null;
+  });
+  if (!havuz) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
+  if (!havuz.ok) return <ErrorState errorCode={havuz.errorCode} />;
   const messages = await listMessageReports({}).catch(() => null);
   if (!messages) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (!messages.ok) return <ErrorState errorCode={messages.errorCode} />;
@@ -24,6 +32,7 @@ export default async function ReportsPage() {
       <AdminReports
         initial={result.data}
         jobReports={jobs.data}
+        havuzReports={havuz.data.reports}
         list={listAdminReports}
         resolve={resolveExperienceReport}
       />

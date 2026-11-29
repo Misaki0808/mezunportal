@@ -12,6 +12,7 @@ import { pruneOrphanSkillTags } from './profile-skills';
 import { RATE_LIMITS, consumeRateLimit } from './rateLimit';
 import { eraseExperienceContent } from './experiencePrivacy';
 import { eraseMessagingData } from './messaging-erasure';
+import { eraseHavuzContent } from './havuz-privacy';
 
 /**
  * Hesap silme (P1-03, K-09). Kullanıcı satırı SİLİNMEZ, anonimleştirilir: rıza ve işlem kaydı hukuki
@@ -43,7 +44,10 @@ export type PublishedContentHandler = (
   userId: string,
   choice: PublishedContentChoice,
 ) => Promise<void>;
-export const PUBLISHED_CONTENT_HANDLERS: PublishedContentHandler[] = [eraseExperienceContent];
+export const PUBLISHED_CONTENT_HANDLERS: PublishedContentHandler[] = [
+  eraseExperienceContent,
+  eraseHavuzContent,
+];
 
 export type AccountDeletionDeps = {
   /** Depolamadan dosya siler (idempotent: olmayan dosya hata değildir). Bağlı değilse `null`. */
