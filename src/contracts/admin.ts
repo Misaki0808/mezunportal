@@ -374,6 +374,8 @@ export type ResolveUnmatchedValueOutput = z.infer<typeof resolveUnmatchedValueOu
  * sözleşme sunucu koduna bağlanmaz).
  */
 export const AUDIT_ACTION_NAMES = [
+  'COMPANY_APPROVE',
+  'COMPANY_REJECT',
   'PROFILE_PHOTO_REMOVE',
   'DOCUMENT_APPROVE',
   'DOCUMENT_REJECT',
@@ -414,6 +416,7 @@ export type AuditActionName = (typeof AUDIT_ACTION_NAMES)[number];
 
 export const AUDIT_TARGET_TYPE_NAMES = [
   'USER',
+  'COMPANY_ACCOUNT',
   'MEMBERSHIP',
   'GRADUATION_DOCUMENT',
   'EXPERIENCE',

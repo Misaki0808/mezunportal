@@ -2240,6 +2240,8 @@
       "targetId": "Hedef kimliği",
       "actorId": "Yönetici kimliği",
       "actions": {
+        "COMPANY_APPROVE": "Firma başvurusu onayı",
+        "COMPANY_REJECT": "Firma başvurusu reddi",
         "DOCUMENT_APPROVE": "Belge onayı",
         "DOCUMENT_REJECT": "Belge reddi",
         "ROLE_CORRECT": "Üyelik düzeltmesi",
@@ -2278,6 +2280,7 @@
       },
       "targets": {
         "USER": "Kullanıcı",
+        "COMPANY_ACCOUNT": "Firma hesabı",
         "MEMBERSHIP": "Üyelik",
         "GRADUATION_DOCUMENT": "Mezun belgesi",
         "EXPERIENCE": "Deneyim",
