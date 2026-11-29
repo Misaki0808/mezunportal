@@ -3186,6 +3186,9 @@
   },
   "havuz": {
     "title": "Havuz",
+    "moreAnswers": "Daha fazla cevap",
+    "ownAnswers": "Senin cevapların",
+    "firstAnswers": "İlk cevaplara dön",
     "description": "Kampüs, dersler ve kariyer hakkında sor; topluluğun deneyimlerinden yararlan.",
     "search": "Sorularda ara",
     "searchAction": "Ara",

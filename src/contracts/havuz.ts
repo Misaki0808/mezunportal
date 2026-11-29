@@ -20,6 +20,9 @@ export const updateHavuzAnswerSchema = z
   .object({ id: havuzIdSchema, text: havuzAnswerTextSchema })
   .strict();
 export const havuzTargetSchema = z.object({ id: havuzIdSchema }).strict();
+export const havuzDetailSchema = havuzTargetSchema
+  .extend({ answerCursor: havuzIdSchema.optional() })
+  .strict();
 export const havuzReportSchema = z
   .object({
     id: havuzIdSchema,
@@ -48,6 +51,7 @@ export type CreateHavuzAnswer = z.input<typeof createHavuzAnswerSchema>;
 export type UpdateHavuzQuestion = z.input<typeof updateHavuzQuestionSchema>;
 export type UpdateHavuzAnswer = z.input<typeof updateHavuzAnswerSchema>;
 export type HavuzTarget = z.input<typeof havuzTargetSchema>;
+export type HavuzDetailInput = z.input<typeof havuzDetailSchema>;
 export type HavuzReportInput = z.input<typeof havuzReportSchema>;
 export type HavuzModerateInput = z.input<typeof havuzModerateSchema>;
 export type SearchHavuzInput = z.input<typeof searchHavuzSchema>;

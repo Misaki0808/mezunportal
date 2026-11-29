@@ -1333,10 +1333,10 @@ bir tahmindir; mevcut hesapların ve kimlik sağlayıcısından gelen adların �
 
 SSS yerine üniversite içindeki doğrulanmış kullanıcıların soru ve cevap yazdığı Havuz gelir; yeni
 gönderilerde ad, rol ve bölüm görünür. Yayımlanmış eski SSS içeriği yalnız kimliksiz arşiv olarak
-taşınır, açık eski talepler eski tablolarda kalır. Eski yazarı dolaylı tanımlamamak için arşivde bölüm gösterilmez ve bölüm filtrelerinde arşiv kayıtları yer almaz. 15 dakikalık bekleme, kullanıcı başına 24 saatte
+taşınır, açık eski talepler eski tablolarda kalır. Eski yazarı dolaylı tanımlamamak için arşivde bölüm gösterilmez ve bölüm filtrelerinde arşiv kayıtları yer almaz. 15 dakikalık bekleme, kullanıcı başına İstanbul takvim gününde
 5 soru/20 cevap ve Türkçe katlanmış toplu çağrı sözcüklerinde bölüm yöneticisi onayı kötüye kullanımı
 yavaşlatır. Merak ve beğeni kişiye birer kez, kendi içeriği hariçtir; beğeni puan getirmez. Soranın
-en iyi cevabı değiştirmesi veya kaldırması puanı aynı işlemde düzeltir.
+en iyi cevabı değiştirmesi veya kaldırması puanı aynı işlemde düzeltir. Ayrıntı yanıtları seçili ve beğeni sırasıyla 50’şer imleçle gösterilir; görüntüleyen kendi bekleyen dahil tüm yanıtlarını her sayfada görür, diğer bekleyenler gizli kalır.
 ## 2026-11-28 · Öğrenci mentor, yarım görüşme puanı, “Günlük hayat” deneyimi ve günlük gönderim sınırı (kart 572, hoca önerisi)
 
 **K-08 değişti.** Önceki kural (etkin sınıf ≥ 3 + ≥ 1 yayınlanmış deneyim + öğrencinin başvurusu) yerine doğrulanmış öğrenci üyeliği + etkin

@@ -4,6 +4,7 @@ import {
   createHavuzAnswerSchema,
   createHavuzQuestionSchema,
   havuzModerateSchema,
+  havuzDetailSchema,
   havuzReportSchema,
   havuzTargetSchema,
   searchHavuzSchema,
@@ -12,6 +13,7 @@ import {
   type CreateHavuzAnswer,
   type CreateHavuzQuestion,
   type HavuzModerateInput,
+  type HavuzDetailInput,
   type HavuzReportInput,
   type HavuzTarget,
   type SearchHavuzInput,
@@ -35,10 +37,10 @@ export async function searchHavuz(input: SearchHavuzInput = {}) {
     return failAction(error, 'searchHavuz');
   }
 }
-export async function getHavuzQuestion(input: HavuzTarget) {
+export async function getHavuzQuestion(input: HavuzDetailInput) {
   try {
     const actor = await requireVerifiedMember();
-    const parsed = parseInput(havuzTargetSchema, input);
+    const parsed = parseInput(havuzDetailSchema, input);
     if (!parsed.ok) return parsed.failure;
     return actionOk(await havuz.getHavuzQuestion(getDb(), actor.userId, parsed.data));
   } catch (error) {

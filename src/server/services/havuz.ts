@@ -4,11 +4,13 @@ import {
   createHavuzAnswerSchema,
   createHavuzQuestionSchema,
   havuzTargetSchema,
+  havuzDetailSchema,
   updateHavuzAnswerSchema,
   updateHavuzQuestionSchema,
   type CreateHavuzAnswer,
   type CreateHavuzQuestion,
   type HavuzTarget,
+  type HavuzDetailInput,
   type UpdateHavuzAnswer,
   type UpdateHavuzQuestion,
 } from '@/contracts/havuz';
@@ -383,10 +385,10 @@ export async function searchHavuz(
 export async function getHavuzQuestion(
   db: PrismaClient,
   userId: string,
-  input: HavuzTarget,
+  input: HavuzDetailInput,
   now = new Date(),
 ) {
-  const { id } = havuzTargetSchema.parse(input);
+  const { id, answerCursor } = havuzDetailSchema.parse(input);
   return withMember(db, userId, now, async (tx, actor) => {
     // Kaldırma/yayın değişikliğiyle detayın gönderilmesi aynı içerik kilidi altında sıralanır.
     await tx.$queryRaw`SELECT "id" FROM "HavuzQuestion" WHERE "id" = ${id} FOR SHARE`;
@@ -404,26 +406,46 @@ export async function getHavuzQuestion(
       select: questionSelect,
     });
     if (!row) throw codedNotFound('RESOURCE_NOT_FOUND');
-    const answers = await tx.havuzAnswer.findMany({
+    // İmleç yalnız aynı sorunun yayımlanmış cevabı olabilir. Yabancı veya silinmiş imleç veri açığa çıkarmaz.
+    if (
+      answerCursor &&
+      !(await tx.havuzAnswer.findFirst({
+        where: { id: answerCursor, questionId: id, status: 'PUBLISHED' },
+        select: { id: true },
+      }))
+    )
+      throw codedNotFound('RESOURCE_NOT_FOUND');
+    const published = await tx.havuzAnswer.findMany({
+      where: { questionId: id, status: 'PUBLISHED' },
+      select: answerSelect,
+      // ID son eşitlik bozucudur: aynı puan ve zamanda sıra sayfalar arasında belirgindir.
+      orderBy: [
+        { isSelected: 'desc' },
+        { likes: { _count: 'desc' } },
+        { createdAt: 'asc' },
+        { id: 'asc' },
+      ],
+      ...(answerCursor ? { cursor: { id: answerCursor }, skip: 1 } : {}),
+      take: 51,
+    });
+    const nextAnswerCursor = published.length > 50 ? published[49]!.id : null;
+    const page = published.slice(0, 50);
+    // Yazarın bütün cevapları sayfa sınırından bağımsız görünür; başkasının bekleyeni okunmaz.
+    const own = await tx.havuzAnswer.findMany({
       where: {
         questionId: id,
-        question: {
-          department: { faculty: { universityId: { in: universityIds } } },
-          OR: [
-            { status: 'PUBLISHED' },
-            { authorId: userId, status: { in: ['WAITING', 'REVIEW', 'REJECTED'] } },
-          ],
-        },
-        OR: [
-          { status: 'PUBLISHED' },
-          { authorId: userId, status: { in: ['WAITING', 'REVIEW', 'REJECTED'] } },
-        ],
+        authorId: userId,
+        status: { in: ['PUBLISHED', 'WAITING', 'REVIEW', 'REJECTED'] },
       },
       select: answerSelect,
-      orderBy: [{ isSelected: 'desc' }, { likes: { _count: 'desc' } }, { createdAt: 'asc' }],
-      take: 100,
+      orderBy: [
+        { isSelected: 'desc' },
+        { likes: { _count: 'desc' } },
+        { createdAt: 'asc' },
+        { id: 'asc' },
+      ],
     });
-    const answerIds = answers.map((answer) => answer.id);
+    const answerIds = [...new Set([...page, ...own].map((answer) => answer.id))];
     if (answerIds.length)
       await tx.$queryRaw`SELECT "id" FROM "HavuzAnswer" WHERE "id" IN (${Prisma.join(answerIds)}) ORDER BY "id" FOR SHARE`;
     // Kilit alınırken kaldırılmış cevaplar son okumada yer almaz.
@@ -444,6 +466,8 @@ export async function getHavuzQuestion(
     return {
       ...publicQuestion(row, userId, now),
       answers: answerIds.flatMap((answerId) => (byId.has(answerId) ? [byId.get(answerId)!] : [])),
+      pageAnswerIds: page.map((answer) => answer.id),
+      nextAnswerCursor,
     };
   });
 }

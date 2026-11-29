@@ -252,3 +252,83 @@ test('toplu çağrı sözcüklü soru yalnız bölüm yöneticisi onayından son
     await adminContext.close();
   }
 });
+
+test('cevaplar 50’şer sayfalanır, kendi bekleyen cevap her sayfada görünür', async ({ page }) => {
+  test.setTimeout(120_000);
+  const student = await db.user.findUniqueOrThrow({
+    where: { email: 'student@test.mezunportal.local' },
+    include: { memberships: { where: { endedAt: null, verificationStatus: 'VERIFIED' }, take: 1 } },
+  });
+  const academic = await db.user.findUniqueOrThrow({
+    where: { email: 'academic@test.mezunportal.local' },
+  });
+  const departmentId = student.memberships[0]!.departmentId;
+  const old = new Date(Date.now() - 60 * 60_000);
+  const visible = new Date(old.getTime() + 20 * 60_000);
+  const question = await db.havuzQuestion.create({
+    data: {
+      authorId: student.id,
+      authorRole: 'STUDENT',
+      departmentIdAtWrite: departmentId,
+      text: 'Sayfalı cevaplar nasıl gösterilir?',
+      status: 'PUBLISHED',
+      createdAt: old,
+      visibleAt: visible,
+      publishedAt: visible,
+    },
+  });
+  try {
+    await db.havuzAnswer.createMany({
+      data: Array.from({ length: 51 }, (_, index) => ({
+        questionId: question.id,
+        authorId: academic.id,
+        authorRole: 'ACADEMIC' as const,
+        departmentIdAtWrite: departmentId,
+        text: `Sayfalı cevap ${String(index).padStart(2, '0')}`,
+        status: 'PUBLISHED' as const,
+        createdAt: new Date(old.getTime() + index * 1000),
+        visibleAt: visible,
+        publishedAt: visible,
+      })),
+    });
+    await db.havuzAnswer.create({
+      data: {
+        questionId: question.id,
+        authorId: student.id,
+        authorRole: 'STUDENT',
+        departmentIdAtWrite: departmentId,
+        text: 'Bu benim bekleyen cevabım.',
+        status: 'WAITING',
+        visibleAt: new Date(Date.now() + 16 * 60_000),
+      },
+    });
+    await loginAs(page, 'student');
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/havuz/${question.id}`);
+      await expect(page.getByText('Sayfalı cevap 00')).toBeVisible();
+      await expect(page.getByText('Sayfalı cevap 50')).toHaveCount(0);
+      await expect(page.getByText('Bu benim bekleyen cevabım.')).toHaveCount(1);
+      await expect(page.getByRole('heading', { name: 'Senin cevapların' })).toBeVisible();
+      const more = page.getByRole('link', { name: 'Daha fazla cevap' });
+      await more.scrollIntoViewIfNeeded();
+      await expect(more).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+      if (process.env.HAVUZ_EVIDENCE_DIR) {
+        mkdirSync(process.env.HAVUZ_EVIDENCE_DIR, { recursive: true });
+        await page.screenshot({
+          path: join(process.env.HAVUZ_EVIDENCE_DIR, `havuz-cevaplar-${width}.png`),
+        });
+      }
+      await more.click();
+      await expect(page.getByText('Sayfalı cevap 50')).toBeVisible();
+      await expect(page.getByText('Sayfalı cevap 00')).toHaveCount(0);
+      await expect(page.getByText('Bu benim bekleyen cevabım.')).toHaveCount(1);
+      await expect(page.getByRole('link', { name: 'İlk cevaplara dön' })).toBeVisible();
+    }
+  } finally {
+    await db.havuzQuestion.deleteMany({ where: { id: question.id } });
+  }
+});
