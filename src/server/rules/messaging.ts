@@ -68,7 +68,8 @@ export function decideStart(facts: StartFacts): StartDecision {
     return existing.initiatedByMe ? 'PENDING' : 'ACCEPT_AND_APPEND';
   // DECLINED
   if (existing.initiatedByMe) {
-    if (!existing.decidedAt || requestCooldownEndsAt(existing.decidedAt) > now) return 'UNAVAILABLE';
+    if (!existing.decidedAt || requestCooldownEndsAt(existing.decidedAt) > now)
+      return 'UNAVAILABLE';
   }
   return recipientAcceptsRequests ? 'REOPEN_REQUEST' : 'UNAVAILABLE';
 }

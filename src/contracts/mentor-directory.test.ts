@@ -136,6 +136,8 @@ describe('çıktı şemaları', () => {
 
   it('kart e-posta/telefon gibi ek alan kabul etmez', () => {
     expect(mentorCardSchema.safeParse(card).success).toBe(true);
+    expect(mentorCardSchema.parse({ ...card, acceptsMessages: false }).acceptsMessages).toBe(false);
+    expect(mentorCardSchema.safeParse({ ...card, acceptsMessages: 'evet' }).success).toBe(false);
     expect(mentorCardSchema.safeParse({ ...card, email: 'a@b.co' }).success).toBe(false);
     expect(mentorCardSchema.safeParse({ ...card, phone: '0532' }).success).toBe(false);
     expect(mentorCardSchema.safeParse({ ...card, skills: Array(6).fill('x') }).success).toBe(false);

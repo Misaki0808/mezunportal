@@ -94,14 +94,14 @@ describe('decideStart', () => {
       'PROMOTE_AND_APPEND',
     ],
     [
-      'reddedilen istek 29 gün önce: yine beklemede görünür',
+      'reddedilen istek 29 gün önce: genel erişilemezlik',
       {
         existing: conv('DECLINED', true, 29),
         appointment: false,
         recipientAcceptsRequests: true,
         now: NOW,
       },
-      'PENDING',
+      'UNAVAILABLE',
     ],
     [
       'reddedilen istek tam 30 gün önce: yeniden istek',
@@ -156,7 +156,7 @@ describe('decideSend', () => {
     ['REQUESTED', true, false, 'PENDING'],
     ['REQUESTED', false, false, 'ACCEPT_AND_APPEND'],
     ['REQUESTED', true, true, 'PROMOTE_AND_APPEND'],
-    ['DECLINED', true, false, 'PENDING'],
+    ['DECLINED', true, false, 'UNAVAILABLE'],
     ['DECLINED', false, false, 'NOT_FOUND'],
     ['DECLINED', false, true, 'PROMOTE_AND_APPEND'],
   ] as const)(

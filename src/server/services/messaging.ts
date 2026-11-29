@@ -2,8 +2,8 @@ import 'server-only';
 
 import {
   MESSAGE_PAGE_SIZE,
-  MESSAGE_REQUEST_MAX_LENGTH,
   MESSAGE_UNREAD_CAP,
+  messageRequestBodySchema,
   blockUserSchema,
   conversationListSchema,
   conversationQuerySchema,
@@ -55,9 +55,10 @@ import {
   type ErrorCode,
 } from '@/lib/errors';
 import { messagePreview } from '@/lib/message-text';
-import { userTextLength } from '@/lib/user-text';
 
 import { accountStatusOf } from '../rules/authorization';
+import { createPermissions } from '../permissions/guards';
+import { requireConsent } from './privacy';
 import {
   decideSend,
   decideStart,
@@ -110,11 +111,20 @@ async function lockPair(tx: Tx, key: string) {
 /** Gönderen kilitlenir ve hesabın hâlâ etkin olduğu kilit altında doğrulanır. */
 async function lockSender(tx: Tx, userId: string, now: Date) {
   await lockUser(tx, userId);
+  await ensureMember(tx, userId, now);
+}
+async function ensureMember(tx: Tx, userId: string, now: Date) {
   const me = await tx.user.findUnique({
     where: { id: userId },
     select: { banned: true, banExpires: true, deletedAt: true },
   });
   if (!me || accountStatusOf(me, now) !== 'ACTIVE') throw codedForbidden('AUTH_ACCOUNT_SUSPENDED');
+  await createPermissions({
+    db: () => tx,
+    getSessionUserId: async () => userId,
+    now: () => now,
+  }).requireVerifiedMember();
+  await requireConsent(tx, userId);
 }
 
 const REACHABLE_SELECT = {
@@ -226,6 +236,11 @@ async function appendMessage(
 
 /** Yeni mesaj isteğinde alıcıya uygulama içi bildirim: aynı konuşmada yeniden istek yeniden bildirir. */
 async function notifyRequest(tx: Tx, recipientId: string, conversationId: string) {
+  const preference = await tx.notificationPreference.findUnique({
+    where: { userId_type: { userId: recipientId, type: 'MESSAGE_REQUEST' } },
+    select: { enabled: true },
+  });
+  if (preference?.enabled === false) return;
   await tx.inAppNotification.deleteMany({
     where: { key: `messageRequest:${conversationId}:${recipientId}` },
   });
@@ -233,9 +248,9 @@ async function notifyRequest(tx: Tx, recipientId: string, conversationId: string
 }
 
 function requestBody(body: string): string {
-  if (userTextLength(body) > MESSAGE_REQUEST_MAX_LENGTH)
-    throw codedValidation('VALIDATION_INVALID');
-  return body;
+  const parsed = messageRequestBodySchema.safeParse(body);
+  if (!parsed.success) throw codedValidation('VALIDATION_INVALID');
+  return parsed.data;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -385,7 +400,7 @@ export async function respondMessageRequest(
 ): Promise<RespondMessageRequestOutput> {
   const parsed = respondMessageRequestSchema.parse(input);
   const status = await db.$transaction(async (tx) => {
-    await lockUser(tx, userId);
+    await lockSender(tx, userId, now);
     const member = await tx.conversationMember.findUnique({
       where: { conversationId_userId: { conversationId: parsed.conversationId, userId } },
       select: {
@@ -790,6 +805,21 @@ export async function reportMessage(
   const parsed = reportMessageSchema.parse(input);
   try {
     await db.$transaction(async (tx) => {
+      const candidate = await tx.message.findFirst({
+        where: {
+          id: parsed.messageId,
+          deletedAt: null,
+          senderId: { not: userId },
+          conversation: { members: { some: { userId } } },
+        },
+        select: { senderId: true },
+      });
+      if (!candidate) throw codedNotFound('RESOURCE_NOT_FOUND');
+      // Hesap silme kullanıcıyı önce kilitler. İki kişinin paylaşım kilitleri hem
+      // karşılıklı şikâyete izin verir hem de silmeden sonra eski kopya eklenmesini önler.
+      const users = [...new Set([userId, candidate.senderId])].sort();
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" IN (${Prisma.join(users)}) ORDER BY "id" FOR SHARE`;
+      await ensureMember(tx, userId, now);
       const message = await tx.message.findFirst({
         where: {
           id: parsed.messageId,

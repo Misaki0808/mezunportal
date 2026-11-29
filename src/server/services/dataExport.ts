@@ -586,7 +586,7 @@ export async function buildDataExport(
     reports: [
       ...experienceReports.map((row) => ({
         id: row.id,
-        targetType: row.targetType,
+        targetType: row.targetType as 'EXPERIENCE' | 'JOB_POSTING',
         targetId: row.targetId,
         reason: row.reason,
         status: row.status,

@@ -2553,6 +2553,10 @@
       "MONTHLY_DIGEST": {
         "label": "Aylık özet",
         "description": "Bölümünden yeni deneyimleri ve sana uyan ilanları ayda bir özetle."
+      },
+      "MESSAGE_REQUEST": {
+        "label": "Mesaj istekleri",
+        "description": "Sana gelen yeni mesaj istekleri için uygulama içi bildirimler."
       }
     },
     "email": {
@@ -4127,7 +4131,7 @@
     },
     "chats": {
       "title": "Sohbetler",
-      "pending": "Yanıt bekleniyor",
+      "pending": "Mesaj isteğin gönderildi",
       "incoming": "Mesaj isteği",
       "unread": "{count} okunmamış mesaj",
       "you": "Sen: ",
@@ -4140,7 +4144,7 @@
       "incomingTitle": "{name} sana mesaj isteği gönderdi",
       "incomingDescription": "Kabul edersen yazışabilirsiniz. Reddedersen ona haber verilmez.",
       "waitingTitle": "İsteğin gönderildi",
-      "waitingDescription": "{name} kabul edene kadar yeni mesaj yazamazsın.",
+      "waitingDescription": "Mesaj isteğini gönderdin. Sohbet açıldığında buradan yazabilirsin.",
       "unavailable": "Bu kişiye artık mesaj yazılamıyor.",
       "deleted": "Bu mesaj silindi",
       "removed": "Silinmiş kullanıcı · mesaj kaldırıldı",
@@ -4168,7 +4172,8 @@
       "blockDescription": "Engellediğin kişi sana mesaj ya da istek gönderemez, sohbet senden gizlenir. Ona haber verilmez. Engeli Mesaj ayarlarından kaldırabilirsin.",
       "blockConfirm": "Engelle",
       "blockedToast": "Kişi engellendi.",
-      "cancel": "Vazgeç"
+      "cancel": "Vazgeç",
+      "reportInvalid": "3 ile 1000 karakter arasında bir şikâyet nedeni yaz."
     },
     "compose": {
       "title": "Mesaj gönder",
@@ -4185,7 +4190,8 @@
       "openExisting": "Sohbeti aç",
       "unavailableTitle": "Bu kişiye şu an mesaj gönderemezsin",
       "unavailableDescription": "Kişi mesaj isteği almıyor ya da şu an ulaşılamıyor.",
-      "toList": "Mesajlara git"
+      "toList": "Mesajlara git",
+      "invalidBody": "1 ile {max} karakter arasında bir mesaj yaz."
     },
     "entry": {
       "send": "Mesaj gönder",

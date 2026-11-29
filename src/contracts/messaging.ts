@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { ErrorCode } from '@/lib/errors';
 import { idTextSchema } from '@/lib/id-text';
-import { userTextSchema } from '@/lib/user-text';
+import { normalizeUserText, userTextLength, userTextSchema } from '@/lib/user-text';
 
 /**
  * Uygulama içi mesajlaşma sözleşmesi (kart 582; docs/architecture.md "Mesajlaşma").
@@ -38,7 +38,16 @@ export const MESSAGE_UNREAD_CAP = 99;
 /** Tek yenileme ya da ilk açılışta dönen en çok mesaj. */
 export const MESSAGE_PAGE_SIZE = 100;
 
-const bodySchema = userTextSchema(1, MESSAGE_MAX_LENGTH, INVALID);
+const messageTextSchema = (max: number) =>
+  z
+    .string({ error: INVALID })
+    .transform(normalizeUserText)
+    .refine((value) => userTextLength(value) >= 1 && userTextLength(value) <= max, {
+      error: INVALID,
+    });
+export const messageBodySchema = messageTextSchema(MESSAGE_MAX_LENGTH);
+export const messageRequestBodySchema = messageTextSchema(MESSAGE_REQUEST_MAX_LENGTH);
+const bodySchema = messageBodySchema;
 const idSchema = idTextSchema(INVALID);
 
 // ---------------------------------------------------------------------------------------------

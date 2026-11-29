@@ -1,0 +1,365 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../../src/generated/prisma/client';
+import { seedUserId } from '../../prisma/seed-accounts';
+import messages from '../../messages/tr.json' with { type: 'json' };
+import { expect, test, type Page } from './fixture';
+import { loginAs } from './login';
+import { waitForFormReady, waitForHydratedForm } from './hydration';
+
+const db = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+});
+test.afterAll(() => db.$disconnect());
+// Her koşunun tek kullanımlık E2E DB'si vardır; iki akademik rolde randevu yan etkisi yoktur.
+const aId = seedUserId('academic'),
+  bId = seedUserId('departmentAdmin');
+const key = [aId, bId].sort().join(':');
+const thread = (page: Page) =>
+  page.getByRole('region').filter({ has: page.getByRole('log', { name: 'Mesajlar' }) });
+const bubble = (page: Page, text: string) =>
+  thread(page).getByText(text, { exact: true }).locator('xpath=ancestor::div[2]');
+async function cleanup() {
+  const rows = await db.conversation.findMany({ where: { pairKey: key }, select: { id: true } });
+  await db.inAppNotification.deleteMany({
+    where: { kind: 'messageRequest', refId: { in: rows.map((r) => r.id) } },
+  });
+  await db.conversation.deleteMany({ where: { pairKey: key } });
+  await db.messageBlock.deleteMany({
+    where: {
+      OR: [
+        { blockerId: aId, blockedId: bId },
+        { blockerId: bId, blockedId: aId },
+      ],
+    },
+  });
+  await db.rateLimit.deleteMany({
+    where: {
+      key: {
+        in: [aId, bId].flatMap((id) =>
+          ['message-send', 'message-request', 'message-report'].map((kind) => `app:${kind}:${id}`),
+        ),
+      },
+    },
+  });
+  await db.user.updateMany({
+    where: { id: { in: [aId, bId] } },
+    data: { messageRequestsOpen: true },
+  });
+}
+test.beforeEach(cleanup);
+test.afterEach(cleanup);
+async function screenshot(page: Page, name: string) {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    if (process.env.MESSAGING_EVIDENCE_DIR) {
+      mkdirSync(process.env.MESSAGING_EVIDENCE_DIR, { recursive: true });
+      await page.screenshot({
+        path: join(process.env.MESSAGING_EVIDENCE_DIR, `${name}-${width}.png`),
+        fullPage: true,
+      });
+    }
+  }
+}
+async function request(page: Page, body = '592 ilk mesaj isteği') {
+  await loginAs(page, 'academic');
+  await page.goto(`/mesajlar/yeni?kime=${bId}`);
+  await waitForHydratedForm(page, 'İsteği gönder');
+  await page.getByRole('textbox', { name: /Mesajın/ }).fill(body);
+  await page.getByRole('button', { name: 'İsteği gönder', exact: true }).click();
+  await expect(page).toHaveURL(/\/mesajlar\/[^/?]+$/);
+  return db.conversation.findUniqueOrThrow({ where: { pairKey: key } });
+}
+async function refreshThread(page: Page) {
+  await page.bringToFront();
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+}
+
+test('istek → kabul → mesaj → hafif yenileme → okundu ve silme;390/1440', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180000);
+  const peerContext = await browser.newContext({ baseURL });
+  try {
+    await loginAs(page, 'academic');
+    await page.goto(`/mesajlar/yeni?kime=${bId}`);
+    await waitForHydratedForm(page, 'İsteği gönder');
+    await screenshot(page, 'messaging-compose');
+    await page.getByRole('textbox', { name: /Mesajın/ }).fill('592 ilk mesaj isteği');
+    await page.getByRole('button', { name: 'İsteği gönder', exact: true }).click();
+    await expect(page).toHaveURL(/\/mesajlar\/[^/?]+$/);
+    const conversation = await db.conversation.findUniqueOrThrow({ where: { pairKey: key } });
+    await expect(thread(page).getByText('İsteğin gönderildi', { exact: true })).toBeVisible();
+    await expect(thread(page).getByRole('textbox', { name: 'Mesajın' })).toHaveCount(0);
+    expect(await db.message.count({ where: { conversationId: conversation.id } })).toBe(1);
+    const peer = await peerContext.newPage();
+    await loginAs(peer, 'departmentAdmin');
+    await peer.goto('/mesajlar');
+    await expect(peer.getByText('592 ilk mesaj isteği', { exact: true })).toBeVisible();
+    await screenshot(peer, 'messaging-list');
+    await peer.goto(`/mesajlar/${conversation.id}`);
+    const accept = thread(peer).getByRole('button', { name: 'Kabul et', exact: true });
+    await waitForFormReady(accept);
+    await accept.click();
+    const input = thread(peer).getByRole('textbox', { name: 'Mesajın' });
+    await expect(input).toBeVisible();
+    await input.fill('592 karşı tarafın cevabı');
+    await thread(peer).getByRole('button', { name: 'Gönder', exact: true }).click();
+    await expect(thread(peer).getByText('592 karşı tarafın cevabı', { exact: true })).toBeVisible();
+    await refreshThread(page);
+    await expect(thread(page).getByText('592 karşı tarafın cevabı', { exact: true })).toBeVisible({
+      timeout: 20000,
+    });
+    await expect
+      .poll(async () => (await page.request.get('/api/mesajlar/okunmamis')).json())
+      .toMatchObject({ unread: 0 });
+    const tail = await page.request.get(`/api/mesajlar/${conversation.id}?after=1`);
+    expect(tail.status()).toBe(200);
+    expect(tail.headers()['cache-control']).toContain('private, no-store');
+    const data = await tail.json();
+    expect(data.messages).toHaveLength(1);
+    expect(data.messages[0].body).toBe('592 karşı tarafın cevabı');
+    expect(data.messages[0]).not.toHaveProperty('senderId');
+    await screenshot(page, 'messaging-thread');
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.evaluate(() => document.documentElement.setAttribute('data-keyboard', 'open'));
+    const composer = thread(page).getByRole('textbox', { name: 'Mesajın' });
+    await composer.scrollIntoViewIfNeeded();
+    await composer.focus();
+    expect((await composer.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+    expect(
+      (await composer.boundingBox())!.y + (await composer.boundingBox())!.height,
+    ).toBeLessThanOrEqual(500);
+    await page.evaluate(() => document.documentElement.removeAttribute('data-keyboard'));
+    await page.setViewportSize({ width: 390, height: 900 });
+    await bubble(page, '592 ilk mesaj isteği')
+      .getByRole('button', { name: 'Mesajı sil', exact: true })
+      .click();
+    await page
+      .getByRole('dialog', { name: 'Mesaj silinsin mi?' })
+      .getByRole('button', { name: 'Sil', exact: true })
+      .click();
+    await expect(thread(page).getByText('592 ilk mesaj isteği', { exact: true })).toHaveCount(0);
+    await refreshThread(peer);
+    await expect(thread(peer).getByText('Bu mesaj silindi', { exact: true })).toBeVisible({
+      timeout: 20000,
+    });
+    expect(
+      (
+        await db.message.findFirstOrThrow({
+          where: { conversationId: conversation.id, position: 1 },
+        })
+      ).body,
+    ).toBeNull();
+  } finally {
+    await peerContext.close();
+  }
+});
+
+test('ret ve engel açıklanmaz; engel kaldırılır ve istek alma ayarı kapatılır', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180000);
+  const peerContext = await browser.newContext({ baseURL });
+  try {
+    const conversation = await request(page);
+    const peer = await peerContext.newPage();
+    await loginAs(peer, 'departmentAdmin');
+    await peer.goto(`/mesajlar/${conversation.id}`);
+    const decline = thread(peer).getByRole('button', { name: 'Reddet', exact: true });
+    await waitForFormReady(decline);
+    await decline.click();
+    await expect(peer).toHaveURL(/\/mesajlar$/);
+    await page.reload();
+    await expect(thread(page).getByText('İsteğin gönderildi', { exact: true })).toBeVisible();
+    expect(await thread(page).innerText()).not.toMatch(/reddedildi|engellendi/i);
+    await page.goto(`/mesajlar/yeni?kime=${bId}`);
+    await expect(page.getByRole('textbox', { name: /Mesajın/ })).toHaveCount(0);
+    await db.conversation.update({
+      where: { id: conversation.id },
+      data: { status: 'ACCEPTED', decidedAt: new Date() },
+    });
+    await peer.goto(`/mesajlar/${conversation.id}`);
+    const block = thread(peer).getByRole('button', { name: 'Kişiyi engelle', exact: true });
+    await waitForFormReady(block);
+    await block.click();
+    await peer.getByRole('dialog').getByRole('button', { name: 'Engelle', exact: true }).click();
+    await expect(peer).toHaveURL(/\/mesajlar$/);
+    expect((await peer.request.get(`/api/mesajlar/${conversation.id}?after=0`)).status()).toBe(404);
+    await page.goto(`/mesajlar/${conversation.id}`);
+    await waitForHydratedForm(page, 'Gönder');
+    await thread(page).getByRole('textbox', { name: 'Mesajın' }).fill('592 engel denemesi');
+    await thread(page).getByRole('button', { name: 'Gönder', exact: true }).click();
+    await expect(
+      page.getByText(messages.errors.codes.MESSAGE_RECIPIENT_UNAVAILABLE, { exact: true }),
+    ).toBeVisible();
+    expect(await db.message.count({ where: { conversationId: conversation.id } })).toBe(1);
+    await peer.goto('/mesajlar/ayarlar');
+    await expect(peer.getByRole('switch')).toBeVisible();
+    await screenshot(peer, 'messaging-settings');
+    const unblock = peer.getByRole('button', { name: /engelini kaldır/i });
+    await waitForFormReady(unblock);
+    await unblock.click();
+    await expect
+      .poll(() => db.messageBlock.count({ where: { blockerId: bId, blockedId: aId } }))
+      .toBe(0);
+    await peer.getByRole('switch').uncheck();
+    await expect
+      .poll(
+        async () => (await db.user.findUniqueOrThrow({ where: { id: bId } })).messageRequestsOpen,
+      )
+      .toBe(false);
+    await cleanup();
+    await db.user.update({ where: { id: bId }, data: { messageRequestsOpen: false } });
+    await page.goto(`/mesajlar/yeni?kime=${bId}`);
+    await expect(page.getByRole('textbox', { name: /Mesajın/ })).toHaveCount(0);
+    await page.goto(`/uye/${bId}`);
+    await expect(page.getByRole('link', { name: /Mesaj gönder/ })).toHaveCount(0);
+  } finally {
+    await peerContext.close();
+  }
+});
+
+test('şikâyet yalnız tek mesajı yöneticiye açar; karar kopyayı siler ve sohbet IDOR kapalıdır', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180000);
+  const peerContext = await browser.newContext({ baseURL }),
+    adminContext = await browser.newContext({ baseURL });
+  try {
+    const conversation = await request(page, '592 raporlanmayan ilk mesaj');
+    const peer = await peerContext.newPage();
+    await loginAs(peer, 'departmentAdmin');
+    await peer.goto(`/mesajlar/${conversation.id}`);
+    const accept = thread(peer).getByRole('button', { name: 'Kabul et', exact: true });
+    await waitForFormReady(accept);
+    await accept.click();
+    await thread(peer)
+      .getByRole('textbox', { name: 'Mesajın' })
+      .fill('592 yalnız bu mesaj şikâyetli');
+    await thread(peer).getByRole('button', { name: 'Gönder', exact: true }).click();
+    await expect(
+      thread(peer).getByText('592 yalnız bu mesaj şikâyetli', { exact: true }),
+    ).toBeVisible();
+    await refreshThread(page);
+    await expect(
+      thread(page).getByText('592 yalnız bu mesaj şikâyetli', { exact: true }),
+    ).toBeVisible({ timeout: 20000 });
+    await bubble(page, '592 yalnız bu mesaj şikâyetli')
+      .getByRole('button', { name: 'Şikâyet et', exact: true })
+      .click();
+    await page
+      .getByRole('dialog')
+      .getByRole('textbox', { name: /Neden şikâyet/ })
+      .fill('İçerik incelensin');
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Şikâyeti gönder', exact: true })
+      .click();
+    const report = await db.messageReport.findFirstOrThrow({
+      where: { senderId: bId, reporterId: aId, status: 'OPEN' },
+    });
+    await bubble(peer, '592 yalnız bu mesaj şikâyetli')
+      .getByRole('button', { name: 'Mesajı sil', exact: true })
+      .click();
+    await peer.getByRole('dialog').getByRole('button', { name: 'Sil', exact: true }).click();
+    await expect
+      .poll(
+        async () => (await db.message.findUniqueOrThrow({ where: { id: report.messageId } })).body,
+      )
+      .toBeNull();
+    expect((await db.messageReport.findUniqueOrThrow({ where: { id: report.id } })).snapshot).toBe(
+      '592 yalnız bu mesaj şikâyetli',
+    );
+    const admin = await adminContext.newPage();
+    await loginAs(admin, 'systemAdmin');
+    await admin.goto('/yonetim/sikayetler');
+    const queue = admin.locator('section[aria-labelledby="message-reports-title"]');
+    await expect(queue).toHaveAttribute('data-hydrated', 'true');
+    await expect(queue.getByText('592 yalnız bu mesaj şikâyetli', { exact: true })).toBeVisible();
+    expect(await queue.innerText()).not.toContain('592 raporlanmayan ilk mesaj');
+    expect((await admin.request.get(`/api/mesajlar/${conversation.id}?after=0`)).status()).toBe(
+      404,
+    );
+    expect((await admin.request.get(`/api/mesajlar/${conversation.id}?after=2`)).status()).toBe(
+      404,
+    );
+    await screenshot(admin, 'messaging-reports');
+    await queue.getByRole('button', { name: 'Şikâyeti reddet', exact: true }).click();
+    await admin
+      .getByRole('dialog')
+      .getByRole('textbox', { name: /Gerekçe/ })
+      .fill('İhlal doğrulanmadı');
+    await admin.getByRole('dialog').getByRole('button', { name: 'Onayla', exact: true }).click();
+    await expect
+      .poll(
+        async () =>
+          (await db.messageReport.findUniqueOrThrow({ where: { id: report.id } })).snapshot,
+      )
+      .toBe(messages.privacyScreens.erasedPersonalText);
+  } finally {
+    await peerContext.close();
+    await adminContext.close();
+  }
+});
+
+test('onaylı randevuda istek kapalıyken doğrudan mesaj; randevu giriş noktası korunur', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const menteeId = seedUserId('student'),
+    mentorId = seedUserId('alumniMentor'),
+    pairKey = [menteeId, mentorId].sort().join(':');
+  const old = await db.user.findUniqueOrThrow({
+    where: { id: mentorId },
+    select: { messageRequestsOpen: true },
+  });
+  const appointment = await db.appointment.create({
+    data: {
+      mentorId,
+      menteeId,
+      startsAt: new Date('2040-06-17T10:00:00Z'),
+      endsAt: new Date('2040-06-17T10:30:00Z'),
+      expiresAt: new Date('2040-06-16T10:00:00Z'),
+      decidedAt: new Date(),
+      status: 'CONFIRMED',
+      mode: 'ONLINE',
+    },
+  });
+  try {
+    await db.user.update({ where: { id: mentorId }, data: { messageRequestsOpen: false } });
+    await loginAs(page, 'student');
+    await page.goto(`/randevular/${appointment.id}`);
+    const link = page.getByRole('link', { name: /Mesaj gönder/ });
+    await expect(link).toBeVisible();
+    await link.click();
+    await waitForHydratedForm(page, 'Gönder');
+    await page.getByRole('textbox', { name: /Mesajın/ }).fill('592 randevudan doğrudan mesaj');
+    await page.getByRole('button', { name: 'Gönder', exact: true }).click();
+    await expect(page).toHaveURL(/\/mesajlar\/[^/?]+$/);
+    expect((await db.conversation.findUniqueOrThrow({ where: { pairKey } })).status).toBe(
+      'ACCEPTED',
+    );
+    await expect(thread(page).getByRole('textbox', { name: 'Mesajın' })).toBeVisible();
+  } finally {
+    const c = await db.conversation.findUnique({ where: { pairKey }, select: { id: true } });
+    if (c)
+      await db.inAppNotification.deleteMany({ where: { kind: 'messageRequest', refId: c.id } });
+    await db.conversation.deleteMany({ where: { pairKey } });
+    await db.appointment.delete({ where: { id: appointment.id } });
+    await db.user.update({
+      where: { id: mentorId },
+      data: { messageRequestsOpen: old.messageRequestsOpen },
+    });
+  }
+});

@@ -1,9 +1,11 @@
 'use client';
 
+import { useHydrated } from '@/hooks/use-hydrated';
+
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import {
   Button,
@@ -17,6 +19,8 @@ import {
 import {
   MESSAGE_MAX_LENGTH,
   MESSAGE_REQUEST_MAX_LENGTH,
+  messageRequestBodySchema,
+  startConversationSchema,
   type MessageTargetView,
   type StartConversationInput,
   type StartConversationOutput,
@@ -39,10 +43,13 @@ export function ComposeForm({
   target: MessageTargetView;
   actions: ComposeActions;
 }) {
+  const hydrated = useHydrated();
   const t = useTranslations('messaging.compose');
   const router = useRouter();
   const action = useAction();
   const [body, setBody] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   if (target.mode === 'UNAVAILABLE' || !target.target) {
     return (
@@ -88,11 +95,19 @@ export function ComposeForm({
   return (
     <Card>
       <form
+        data-hydrated={hydrated ? 'true' : undefined}
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (action.busy || length === 0 || tooLong) return;
-          void action.run(() => actions.start({ targetUserId, body }), {
+          if (action.busy) return;
+          const parsed = startConversationSchema.safeParse({ targetUserId, body });
+          if (!parsed.success || (request && !messageRequestBodySchema.safeParse(body).success)) {
+            setInvalid(true);
+            bodyRef.current?.focus();
+            return;
+          }
+          setInvalid(false);
+          void action.run(() => actions.start(parsed.data), {
             success: (data) => (data.mode === 'REQUEST' ? t('requestSentToast') : t('sentToast')),
             onOk: (data) => router.push(`/mesajlar/${encodeURIComponent(data.conversationId)}`),
           });
@@ -105,14 +120,19 @@ export function ComposeForm({
         <Field
           label={t('bodyLabel')}
           hint={`${length} / ${max}`}
-          error={tooLong ? `${length} / ${max}` : undefined}
+          error={invalid || tooLong ? t('invalidBody', { max }) : undefined}
+          required
         >
           {(props) => (
             <Textarea
               {...props}
+              ref={bodyRef}
               rows={5}
               value={body}
-              onChange={(event) => setBody(event.target.value)}
+              onChange={(event) => {
+                setBody(event.target.value);
+                setInvalid(false);
+              }}
             />
           )}
         </Field>

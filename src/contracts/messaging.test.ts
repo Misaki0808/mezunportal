@@ -160,3 +160,12 @@ describe('eylem hata kodları', () => {
     expect(MESSAGING_ACTION_ERRORS.sendMessage).toContain('MESSAGE_DAILY_LIMIT');
   });
 });
+
+it('mesaj sınırı NFC ve Unicode kod noktasıyla tutarlı, emoji iki karakter sayılmaz', () => {
+  expect(
+    sendMessageSchema.safeParse({ conversationId: 'c', body: '🙂'.repeat(2000) }).success,
+  ).toBe(true);
+  expect(
+    sendMessageSchema.safeParse({ conversationId: 'c', body: '🙂'.repeat(2001) }).success,
+  ).toBe(false);
+});

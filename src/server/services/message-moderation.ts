@@ -50,7 +50,11 @@ export function messageReportScopeWhere(
       : {
           sender: {
             memberships: {
-              some: { verificationStatus: 'VERIFIED', departmentId: { in: [...departmentIds] } },
+              some: {
+                endedAt: null,
+                verificationStatus: 'VERIFIED',
+                departmentId: { in: [...departmentIds] },
+              },
             },
           },
         }),
@@ -134,7 +138,7 @@ export async function resolveMessageReport(
         sender: {
           select: {
             memberships: {
-              where: { verificationStatus: 'VERIFIED' },
+              where: { endedAt: null, verificationStatus: 'VERIFIED' },
               select: { departmentId: true },
             },
           },

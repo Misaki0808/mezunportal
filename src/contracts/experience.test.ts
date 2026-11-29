@@ -99,7 +99,11 @@ describe('P1-07 sözleşmesi', () => {
     }
     // Deneyim çıktısı yalnız deneyim hedefi taşır; ilanlar ayrı tablo kullanır.
     expect(REPORT_TARGET_TYPES).toEqual(['EXPERIENCE']);
-    expect(Object.values(ReportTargetType).sort()).toEqual(['EXPERIENCE', 'JOB_POSTING']);
+    expect(Object.values(ReportTargetType).sort()).toEqual([
+      'EXPERIENCE',
+      'JOB_POSTING',
+      'MESSAGE',
+    ]);
   });
   it.each(EXPERIENCE_TYPES)(
     '%s: eksik taslak kaydedilebilir; tam şablon zorunlu alanları ister',

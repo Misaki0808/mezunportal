@@ -1,5 +1,7 @@
 'use client';
 
+import { useHydrated } from '@/hooks/use-hydrated';
+
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -154,6 +156,7 @@ export function ConversationList({
   activeId?: string;
   actions: ConversationListActions;
 }) {
+  const hydrated = useHydrated();
   const t = useTranslations('messaging');
   if (list.requests.length === 0 && list.chats.length === 0) {
     return (
@@ -163,7 +166,7 @@ export function ConversationList({
     );
   }
   return (
-    <div className="flex flex-col gap-4">
+    <div data-hydrated={hydrated ? 'true' : undefined} className="flex flex-col gap-4">
       {list.requests.length > 0 && (
         <section aria-labelledby="message-requests">
           <h2 id="message-requests" className="text-lg font-semibold text-fg">

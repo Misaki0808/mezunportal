@@ -1,5 +1,7 @@
 'use client';
 
+import { useHydrated } from '@/hooks/use-hydrated';
+
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 
@@ -33,6 +35,7 @@ export function MessageReports({
   initial: MessageReportPage;
   actions: MessageReportActions;
 }) {
+  const hydrated = useHydrated();
   const t = useTranslations('messaging.admin');
   const errors = useTranslations('errors.codes');
   const admin = useTranslations('admin');
@@ -101,7 +104,11 @@ export function MessageReports({
   }
 
   return (
-    <section aria-labelledby="message-reports-title" className="mt-10 space-y-4">
+    <section
+      data-hydrated={hydrated ? 'true' : undefined}
+      aria-labelledby="message-reports-title"
+      className="mt-10 space-y-4"
+    >
       <div>
         <h2 id="message-reports-title" className="text-xl font-semibold">
           {t('title')}

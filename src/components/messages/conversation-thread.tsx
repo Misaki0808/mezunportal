@@ -1,5 +1,7 @@
 'use client';
 
+import { useHydrated } from '@/hooks/use-hydrated';
+
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -19,6 +21,8 @@ import {
   MESSAGE_MAX_LENGTH,
   MESSAGE_POLL_INTERVAL_MS,
   conversationThreadSchema,
+  sendMessageSchema,
+  reportMessageSchema,
   type BlockUserInput,
   type ConversationThread as Thread,
   type DeleteMessageInput,
@@ -79,12 +83,19 @@ export function mergeThread(current: Thread, incoming: Thread): Thread {
   const deleted = new Set(incoming.deletedPositions);
   const updated = new Map(incoming.messages.map((message) => [message.position, message]));
   const messages = [...current.messages, ...fresh].map((message) => {
-    const senderRemoved = message.senderRemoved || updated.get(message.position)?.senderRemoved ||
+    const senderRemoved =
+      message.senderRemoved ||
+      updated.get(message.position)?.senderRemoved ||
       (!message.mine && incoming.counterpart.removed);
     // Silinmiş içerik, gecikmiş eski bir yenileme yanıtıyla geri getirilemez.
-    const erased = message.deleted || updated.get(message.position)?.deleted ||
-      deleted.has(message.position) || senderRemoved;
-    return erased ? { ...message, body: null, deleted: true, senderRemoved: Boolean(senderRemoved) } : message;
+    const erased =
+      message.deleted ||
+      updated.get(message.position)?.deleted ||
+      deleted.has(message.position) ||
+      senderRemoved;
+    return erased
+      ? { ...message, body: null, deleted: true, senderRemoved: Boolean(senderRemoved) }
+      : message;
   });
   return {
     ...incoming,
@@ -104,6 +115,7 @@ export function ConversationThread({
   fetchThread?: FetchThread;
   pollIntervalMs?: number;
 }) {
+  const hydrated = useHydrated();
   const t = useTranslations('messaging');
   const router = useRouter();
   const [thread, setThread] = useState(initial);
@@ -112,6 +124,10 @@ export function ConversationThread({
   const [body, setBody] = useState('');
   const [dialog, setDialog] = useState<DialogState>(null);
   const [reason, setReason] = useState('');
+  const [bodyInvalid, setBodyInvalid] = useState(false);
+  const [reasonInvalid, setReasonInvalid] = useState(false);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   const threadRef = useRef(thread);
   useEffect(() => {
     threadRef.current = thread;
@@ -195,11 +211,17 @@ export function ConversationThread({
 
   const length = userTextLength(body);
   const tooLong = length > MESSAGE_MAX_LENGTH;
-  const canSubmit = !sendAction.busy && length > 0 && !tooLong;
 
   async function submit() {
-    if (!canSubmit) return;
-    const sent = await sendAction.run(() => actions.send({ conversationId: thread.id, body }), {
+    if (sendAction.busy) return;
+    const parsed = sendMessageSchema.safeParse({ conversationId: thread.id, body });
+    if (!parsed.success) {
+      setBodyInvalid(true);
+      bodyRef.current?.focus();
+      return;
+    }
+    setBodyInvalid(false);
+    const sent = await sendAction.run(() => actions.send(parsed.data), {
       onOk: ({ message }) => {
         setBody('');
         stick.current = true;
@@ -221,6 +243,7 @@ export function ConversationThread({
     if (dialogAction.busy) return;
     setDialog(null);
     setReason('');
+    setReasonInvalid(false);
   }
 
   const counterpart = thread.counterpart;
@@ -229,6 +252,7 @@ export function ConversationThread({
 
   return (
     <section
+      data-hydrated={hydrated ? 'true' : undefined}
       aria-label={t('thread.label', { name: counterpart.name })}
       className="flex min-h-0 flex-col"
     >
@@ -259,7 +283,13 @@ export function ConversationThread({
               onClick={() =>
                 void respondAction.run(
                   () => actions.respond({ conversationId: thread.id, decision: 'ACCEPT' }),
-                  { success: t('requests.acceptedToast'), onOk: () => router.refresh() },
+                  {
+                    success: t('requests.acceptedToast'),
+                    onOk: () => {
+                      void poll();
+                      router.refresh();
+                    },
+                  },
                 )
               }
             >
@@ -376,6 +406,7 @@ export function ConversationThread({
         thread.canSend && (
           <ActionBar className="py-3 lg:border-t lg:border-border lg:px-0">
             <form
+              data-hydrated={hydrated ? 'true' : undefined}
               className="flex items-end gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -384,13 +415,23 @@ export function ConversationThread({
             >
               <div className="min-w-0 flex-1">
                 <Textarea
+                  ref={bodyRef}
                   rows={2}
                   aria-label={t('thread.composerLabel')}
-                  aria-describedby={length > MESSAGE_MAX_LENGTH * 0.8 ? counterId : undefined}
-                  invalid={tooLong}
+                  aria-describedby={
+                    bodyInvalid
+                      ? `${counterId}-error`
+                      : length > MESSAGE_MAX_LENGTH * 0.8
+                        ? counterId
+                        : undefined
+                  }
+                  invalid={tooLong || bodyInvalid}
                   value={body}
                   placeholder={t('thread.composerPlaceholder')}
-                  onChange={(event) => setBody(event.target.value)}
+                  onChange={(event) => {
+                    setBody(event.target.value);
+                    setBodyInvalid(false);
+                  }}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
                       event.preventDefault();
@@ -398,6 +439,11 @@ export function ConversationThread({
                     }
                   }}
                 />
+                {bodyInvalid && (
+                  <p id={`${counterId}-error`} className="text-sm text-danger">
+                    {t('compose.invalidBody', { max: MESSAGE_MAX_LENGTH })}
+                  </p>
+                )}
                 {length > MESSAGE_MAX_LENGTH * 0.8 && (
                   <p
                     id={counterId}
@@ -479,7 +525,14 @@ export function ConversationThread({
               onClick={() => {
                 if (dialog?.kind !== 'report') return;
                 const target = dialog.message;
-                void dialogAction.run(() => actions.report({ messageId: target.id, reason }), {
+                const parsed = reportMessageSchema.safeParse({ messageId: target.id, reason });
+                if (!parsed.success) {
+                  setReasonInvalid(true);
+                  reasonRef.current?.focus();
+                  return;
+                }
+                setReasonInvalid(false);
+                void dialogAction.run(() => actions.report(parsed.data), {
                   success: t('thread.reportSentToast'),
                   onOk: () => {
                     setDialog(null);
@@ -493,13 +546,21 @@ export function ConversationThread({
           </>
         }
       >
-        <Field label={t('thread.reportReason')}>
+        <Field
+          label={t('thread.reportReason')}
+          required
+          error={reasonInvalid ? t('thread.reportInvalid') : undefined}
+        >
           {(props) => (
             <Textarea
               {...props}
+              ref={reasonRef}
               rows={4}
               value={reason}
-              onChange={(event) => setReason(event.target.value)}
+              onChange={(event) => {
+                setReason(event.target.value);
+                setReasonInvalid(false);
+              }}
             />
           )}
         </Field>

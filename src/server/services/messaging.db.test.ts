@@ -191,10 +191,10 @@ describe('mesaj isteği → kabul → sohbet', () => {
     // Alıcı: sohbet ondan gizlenir ve açılamaz.
     expect((await listConversations(db, b, NOW)).requests).toEqual([]);
     await expectCode(getConversation(db, b, { conversationId }, NOW), 'RESOURCE_NOT_FOUND');
-    await expectCode(ask(a, b, 'Tekrar'), 'MESSAGE_REQUEST_PENDING');
+    await expectCode(ask(a, b, 'Tekrar'), 'MESSAGE_RECIPIENT_UNAVAILABLE');
     await expectCode(
       ask(a, b, 'Tekrar', new Date(NOW.getTime() + 29 * DAY)),
-      'MESSAGE_REQUEST_PENDING',
+      'MESSAGE_RECIPIENT_UNAVAILABLE',
     );
     const again = await ask(a, b, 'Tekrar merhaba', new Date(NOW.getTime() + 30 * DAY));
     expect(again).toEqual({ conversationId, mode: 'REQUEST' });
@@ -683,6 +683,9 @@ describe('şikâyet ve moderasyon', () => {
     });
     expect(JSON.stringify(audit)).not.toContain(offending);
     expect(await db.messageReport.count({ where: { id: item.id, status: 'RESOLVED' } })).toBe(1);
+    expect((await db.messageReport.findUniqueOrThrow({ where: { id: item.id } })).snapshot).toBe(
+      ERASED_PERSONAL_TEXT,
+    );
     expect(id).toBeTruthy();
   });
 
@@ -709,6 +712,10 @@ describe('şikâyet ve moderasyon', () => {
     expect(
       (await db.message.findUniqueOrThrow({ where: { id: second.bad.message.id } })).body,
     ).toBe(second.offending);
+    for (const id of [firstReport.id, secondReport.id])
+      expect((await db.messageReport.findUniqueOrThrow({ where: { id } })).snapshot).toBe(
+        ERASED_PERSONAL_TEXT,
+      );
   });
 });
 

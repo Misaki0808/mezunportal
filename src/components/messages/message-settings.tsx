@@ -1,5 +1,7 @@
 'use client';
 
+import { useHydrated } from '@/hooks/use-hydrated';
+
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -24,12 +26,13 @@ export function MessageSettings({
   initial: Settings;
   actions: MessageSettingsActions;
 }) {
+  const hydrated = useHydrated();
   const t = useTranslations('messaging.settings');
   const [settings, setSettings] = useState(initial);
   const toggle = useAction();
   const unblock = useAction();
   return (
-    <div className="flex flex-col gap-4">
+    <div data-hydrated={hydrated ? 'true' : undefined} className="flex flex-col gap-4">
       <Card>
         <Switch
           label={t('requestsLabel')}
