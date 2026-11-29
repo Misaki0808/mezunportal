@@ -787,6 +787,7 @@ test('4. sınıf öğrencinin kişisel projesi onaydan sonra yalnız rolüyle g�
     [0, 1, 2].map(() => browser.newContext({ viewport: { width: 390, height: 844 } })),
   );
   const [student, admin, reader] = await Promise.all(contexts.map((context) => context.newPage()));
+  for (const context of contexts) context.setDefaultTimeout(10_000);
   let postingId: string | undefined;
   try {
     await login(student!, 'seniorMentor');
@@ -830,7 +831,9 @@ test('4. sınıf öğrencinin kişisel projesi onaydan sonra yalnız rolüyle g�
     await reader!.goto('/ilanlar?tur=kisisel');
     await reader!.getByLabel('Pozisyon veya kurum ara').fill(title);
     await reader!.getByRole('button', { name: 'Ara', exact: true }).click();
+    await expect(reader!).toHaveURL(/q=/);
     const card = reader!.locator('article').filter({ hasText: title });
+    await expect(card).toBeVisible();
     await expect(card).toContainText('Kişisel ilan · Öğrenci');
     await expect(card).not.toContainText(author.name);
     expect(await reader!.content()).not.toContain(author.id);
@@ -851,9 +854,11 @@ test('4. sınıf öğrencinin kişisel projesi onaydan sonra yalnız rolüyle g�
     await reader!.goto('/ilanlar?tur=disaridan');
     await reader!.getByLabel('Pozisyon veya kurum ara').fill(title);
     await reader!.getByRole('button', { name: 'Ara', exact: true }).click();
+    await expect(reader!).toHaveURL(/q=/);
+    await expect(reader!.getByLabel('Pozisyon veya kurum ara')).toHaveValue(title);
     await expect(reader!.getByRole('heading', { name: title })).toHaveCount(0);
   } finally {
-    await Promise.all(contexts.map((context) => context.close()));
+    await Promise.all(contexts.map((context) => context.close().catch(() => undefined)));
     postingId ??= (
       await db.jobPosting.findFirst({ where: { title, authorId: author.id }, select: { id: true } })
     )?.id;

@@ -37,7 +37,7 @@ export function SharedBy({
         ) : (
           <>
             {student && ' · '}
-            <span className="break-all">{source}</span>
+            <span className="break-words">{source}</span>
           </>
         ))}
     </p>

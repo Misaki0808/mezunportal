@@ -45,7 +45,7 @@ export function PostingCard({ posting }: { posting: JobPostingCard }) {
     <Card
       as="article"
       padding="none"
-      className="group flex min-w-0 flex-col gap-2 rounded-card border border-border bg-surface p-3 shadow-sm sm:gap-5 transition hover:-translate-y-0.5 hover:shadow-md motion-reduce:transform-none sm:p-6"
+      className="group flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface p-2 shadow-sm sm:gap-5 transition hover:-translate-y-0.5 hover:shadow-md motion-reduce:transform-none sm:p-6"
     >
       <div className="flex min-w-0 items-start gap-3 sm:gap-4">
         <IconChip
@@ -104,7 +104,6 @@ export function PostingCard({ posting }: { posting: JobPostingCard }) {
         </Badge>
         <Badge tone="category">{t(posting.kind)}</Badge>
       </div>
-      <SharedBy posting={posting} className="min-w-0 text-xs text-fg-muted sm:text-sm" />
       {!!posting.matchTags?.length && (
         <div className="flex min-w-0 items-center gap-1.5 text-xs sm:flex-col sm:items-start sm:gap-2">
           <p className="shrink-0 font-semibold">{t('whyMatch')}</p>
@@ -120,7 +119,7 @@ export function PostingCard({ posting }: { posting: JobPostingCard }) {
           </div>
         </div>
       )}
-      <div className="mt-auto flex min-w-0 items-end justify-between gap-3 border-t border-border pt-2 sm:pt-4">
+      <div className="mt-auto flex min-w-0 items-end justify-between gap-3 border-t border-border pt-2 sm:flex-wrap sm:pt-4">
         <p
           className="min-w-0 truncate text-xs text-fg-muted sm:break-words sm:whitespace-normal sm:text-sm"
           title={posting.targetDepartments.map((d) => d.name).join(', ')}
@@ -128,6 +127,10 @@ export function PostingCard({ posting }: { posting: JobPostingCard }) {
           <span className="sr-only font-semibold sm:not-sr-only">{t('target')}:</span>{' '}
           {posting.targetDepartments.map((d) => d.name).join(', ')}
         </p>
+        <SharedBy
+          posting={posting}
+          className="min-w-0 max-w-[55%] break-words text-right text-xs text-fg-muted sm:order-first sm:max-w-full sm:basis-full sm:text-left sm:text-sm"
+        />
         <Link
           href={`/ilanlar/${encodeURIComponent(posting.id)}`}
           aria-label={ui('namedAction', { action: t('open'), target: posting.title })}
@@ -163,7 +166,7 @@ function SectionTabs({ filters, page }: { filters: SearchJobPostingsInput; page:
               href={sectionHref(filters, tab.section)}
               aria-current={current ? 'page' : undefined}
               data-section-tab={tab.section}
-              className={`press-control flex min-h-11 flex-col items-center justify-center rounded-control px-2 py-1 text-center text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary sm:flex-row sm:gap-2 sm:text-base ${current ? 'bg-primary text-on-primary shadow-sm' : 'text-fg hover:bg-surface'}`}
+              className={`press-control flex min-h-11 flex-row items-center justify-center gap-1 rounded-control px-2 py-1 text-center text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary sm:gap-2 sm:text-base ${current ? 'bg-primary text-on-primary shadow-sm' : 'text-fg hover:bg-surface'}`}
             >
               <span>{tab.label}</span>
               <span
@@ -370,8 +373,8 @@ export function PostingList({
             <span className="hidden sm:inline">{t('title')}</span>
           </h1>
           {/* Telefonda kısa açıklama (ilk ekrana iki kart sığmalı); tam metin sm ve üstünde. İkisi de kabul garantisi ima etmez. */}
-          <p className="mt-1 text-sm text-fg-muted sm:mt-3 sm:text-base">
-            <span className="sm:hidden">{t('compactSubtitle')}</span>
+          <p className="hidden min-[390px]:block mt-1 text-sm text-fg-muted sm:mt-3 sm:text-base">
+            <span className="hidden min-[390px]:inline sm:hidden">{t('compactSubtitle')}</span>
             <span className="hidden sm:inline">{t(canPost ? 'subtitle' : 'subtitleReader')}</span>
           </p>
           {!canPost && (

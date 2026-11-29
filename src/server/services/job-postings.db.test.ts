@@ -1174,6 +1174,23 @@ describe('okuyucu: arama, detay, süzgeçler (K-07)', () => {
     );
   });
 
+  it('kurumsuz proje, kurum seçeneklerini bozmaz; diğer süzgeçlerde sayılır', async () => {
+    const w = await world();
+    await published(w, w.alumni, {
+      kind: 'PROJECT',
+      organizationName: undefined,
+      applyMethod: 'CONTACT_REQUEST',
+      applyUrl: null,
+      location: 'İstanbul',
+      isRemote: true,
+    });
+    const options = await getJobPostingFilterOptions(deps, w.student);
+    expect(options.organizations).toEqual([]);
+    expect(options.locations).toEqual([{ name: 'İstanbul', count: 1 }]);
+    expect(options.departments).toEqual([expect.objectContaining({ id: w.inst.deptA1, count: 1 })]);
+    expect(options.remoteCount).toBe(1);
+  });
+
   it('süzgeç seçenekleri: yalnız açık ilanlardan, katlamayla gruplu, kişi verisiz', async () => {
     const w = await world();
     await published(w, w.alumni, { location: 'İstanbul', organizationName: 'Örnek Teknoloji' });

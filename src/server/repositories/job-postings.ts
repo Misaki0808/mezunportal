@@ -284,7 +284,7 @@ export async function jobPostingFilterOptionRows(
     // Satır = sözlük şirketi (companyId) YA DA sözlüğe bağlı olmayan, ASCII katlanmış ada göre gruplu serbest kurum.
     db.$queryRaw<{ companyId: string | null; name: string; count: bigint }[]>(Prisma.sql`
       SELECT i."companyId" AS "companyId", min(i."organizationName") AS "name", count(*) AS "count"
-      ${FROM} WHERE ${where}
+      ${FROM} WHERE ${where} AND i."organizationName" IS NOT NULL
       GROUP BY COALESCE(i."companyId", 'n:' || tr_ascii(i."organizationName")), i."companyId"
       ORDER BY count(*) DESC, min(i."organizationName") ${collate} ASC
       LIMIT ${input.limit}`),
