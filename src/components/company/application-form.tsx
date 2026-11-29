@@ -21,6 +21,7 @@ export function CompanyApplicationForm({ departments }: { departments: Departmen
   const [contactTitle, setContactTitle] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [invalid, setInvalid] = useState<string[]>([]);
+  const selectedDepartment = departments.find((department) => department.id === departmentId);
   function submit(event: FormEvent) {
     event.preventDefault();
     const parsed = companyApplicationSchema.safeParse({ companyName, contactTitle, departmentId });
@@ -77,6 +78,11 @@ export function CompanyApplicationForm({ departments }: { departments: Departmen
       <Field
         label={t('department')}
         required
+        hint={
+          selectedDepartment
+            ? `${selectedDepartment.name} · ${selectedDepartment.faculty.name} · ${selectedDepartment.faculty.university.name}`
+            : undefined
+        }
         error={invalid.includes('departmentId') ? t('invalid') : undefined}
       >
         {(props) => (

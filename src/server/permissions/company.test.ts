@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isCodedError } from '@/lib/errors';
 
 const state = vi.hoisted(() => ({
-  actor: { userId: 'company-user', facts: { memberships: [] as { endedAt: Date | null }[] } },
+  actor: {
+    userId: 'company-user',
+    facts: {
+      accountStatus: 'ACTIVE' as 'ACTIVE' | 'SUSPENDED' | 'DELETED',
+      memberships: [] as { endedAt: Date | null }[],
+    },
+  },
   user: { email: 'yetkili@ornek-sirket.com', emailVerified: true },
   account: {
     id: 'company-account',
@@ -51,6 +57,7 @@ describe('firma izin listesi', () => {
       departmentId: 'department',
     };
     state.actor.facts.memberships = [];
+    state.actor.facts.accountStatus = 'ACTIVE';
     state.lockedStatus = 'ACTIVE';
     state.lock.mockClear();
   });
@@ -59,9 +66,13 @@ describe('firma izin listesi', () => {
       userId: 'company-user',
     });
   });
-  it.each(['PENDING', 'REJECTED'])('%s durumunda veri kapalıdır', async (status) => {
+  it.each(
+    COMPANY_CAPABILITIES.flatMap((capability) =>
+      ['PENDING', 'REJECTED'].map((status) => ({ capability, status })),
+    ),
+  )('$status durumunda $capability kapalıdır', async ({ capability, status }) => {
     state.account.status = status;
-    expect(await code(requireVerifiedCompany('HOME'))).toBe('AUTH_FORBIDDEN');
+    expect(await code(requireVerifiedCompany(capability))).toBe('AUTH_FORBIDDEN');
   });
   it('doğrulanmamış, kişisel adresli veya aynı anda üye olan hesap reddedilir', async () => {
     state.user.emailVerified = false;
@@ -74,6 +85,10 @@ describe('firma izin listesi', () => {
   });
   it('listede bulunmayan yetenek sunucuda reddedilir', async () => {
     expect(await code(requireVerifiedCompany('MENTOR_WRITE' as never))).toBe('AUTH_FORBIDDEN');
+  });
+  it.each(COMPANY_CAPABILITIES)('askıdaki firma %s yetkisini kullanamaz', async (capability) => {
+    state.actor.facts.accountStatus = 'SUSPENDED';
+    expect(await code(requireVerifiedCompany(capability))).toBe('AUTH_FORBIDDEN');
   });
   it('işlemde güncel askı yeniden denetlenir ve veri sorgusu çağrılmaz', async () => {
     const read = vi.fn(async () => 'data');
