@@ -219,6 +219,14 @@ export async function declareMembership(
 
   try {
     return await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${actor.userId} FOR UPDATE`;
+      if (
+        await tx.companyAccount.findUnique({
+          where: { userId: actor.userId },
+          select: { id: true },
+        })
+      )
+        throw codedForbidden('AUTH_FORBIDDEN');
       await tx.$queryRaw`
         SELECT "id" FROM "Membership"
         WHERE "userId" = ${actor.userId} AND "departmentId" = ${input.departmentId}

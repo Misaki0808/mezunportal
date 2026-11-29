@@ -3,6 +3,9 @@ import Link from 'next/link';
 
 import { requestEmailChange } from '@/server/actions/auth';
 import { parseEmailChangeStep } from '@/contracts/auth';
+import { requireUser } from '@/server/permissions';
+import { guardPage } from '@/server/permissions/page-guard';
+import { ErrorState } from '@/components/ui';
 
 import { EmailChangeForm } from './email-change-form';
 import { AccountFrame } from '@/components/account/account-frame';
@@ -12,6 +15,8 @@ export default async function EmailChangePage({
 }: {
   searchParams: Promise<{ adim?: string }>;
 }) {
+  const guarded = await guardPage('page.accountEmail', requireUser);
+  if (!guarded.ok) return <ErrorState errorCode={guarded.errorCode} />;
   const t = await getTranslations('authScreens.emailChange');
   const { adim } = await searchParams;
   const step = parseEmailChangeStep(adim);

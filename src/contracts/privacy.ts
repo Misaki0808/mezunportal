@@ -395,6 +395,7 @@ export const dataExportSchema = z.strictObject({
       pausedUntil: z.string().nullable(),
       cvReviewEnabled: z.boolean(),
       cvReviewMonthlyLimit: z.number().int(),
+      companyRankingVisible: z.boolean(),
       createdAt: z.string(),
       updatedAt: z.string(),
     })
@@ -474,6 +475,17 @@ export const dataExportSchema = z.strictObject({
       })
       .strict(),
   ),
+  companyAccount: z
+    .strictObject({
+      companyId: z.string(),
+      departmentId: z.string(),
+      contactTitle: z.string(),
+      status: z.string(),
+      rejectReason: z.string().nullable(),
+      createdAt: z.string(),
+      reviewedAt: z.string().nullable(),
+    })
+    .nullable(),
   memberships: z.array(z.record(z.string(), z.unknown())),
   consents: z.array(
     z.strictObject({

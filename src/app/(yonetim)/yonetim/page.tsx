@@ -53,6 +53,7 @@ export default async function AdminOverviewPage() {
     { key: 'alumniStory', href: '/yonetim/ayin-mezunu', visible: true },
     { key: 'courses', href: '/yonetim/dersler', visible: true },
     { key: 'sessionFeedback', href: '/yonetim/gorusme-geri-bildirimleri', visible: true },
+    { key: 'companyApplications', href: '/yonetim/firma-basvurulari', visible: true },
   ] as const;
   const queueCounts: Partial<Record<(typeof links)[number]['key'], number | null>> = {
     documents: counts.pendingGraduationDocuments,
@@ -86,6 +87,7 @@ export default async function AdminOverviewPage() {
     points: 'accent',
     googleCalendar: 'accent',
     sessionFeedback: 'primary',
+    companyApplications: 'primary',
   } as const;
   const ICON = {
     users: <UsersIcon width={22} height={22} />,
@@ -108,6 +110,7 @@ export default async function AdminOverviewPage() {
     points: <BadgeCheckIcon width={22} height={22} />,
     googleCalendar: <CalendarIcon width={22} height={22} />,
     sessionFeedback: <FileTextIcon width={22} height={22} />,
+    companyApplications: <UsersIcon width={22} height={22} />,
   } as const;
   const queueLinks = links.filter((link) => link.visible && link.key in queueCounts);
   const waiting = queueLinks.filter((link) => (queueCounts[link.key] ?? 0) > 0);

@@ -321,6 +321,7 @@ async function settingsView(
           meetingModes: profile.meetingModes,
           inPersonNote: profile.inPersonNote,
           isActive: profile.isActive,
+          companyRankingVisible: profile.companyRankingVisible,
           pausedUntil: profile.pausedUntil,
         }
       : null,
@@ -358,6 +359,9 @@ export async function saveMentorSettings(
     if (!standing.eligible) throw codedForbidden('MENTOR_NOT_ELIGIBLE');
     const data = {
       isActive: parsed.isActive,
+      ...(parsed.companyRankingVisible === undefined
+        ? {}
+        : { companyRankingVisible: parsed.companyRankingVisible }),
       monthlyCapacity: parsed.monthlyCapacity,
       sessionMinutes: parsed.sessionMinutes,
       meetingModes: parsed.meetingModes,

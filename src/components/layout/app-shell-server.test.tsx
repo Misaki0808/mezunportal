@@ -8,13 +8,15 @@ const mocks = vi.hoisted(() => ({
   consented: vi.fn(),
   count: vi.fn(),
   shellUser: vi.fn(),
+  company: vi.fn(),
 }));
 vi.mock('./admin-access', () => ({ hasAdminAccess: mocks.admin }));
 vi.mock('@/server/permissions', () => ({
   requireUserWithoutConsent: mocks.actor,
   requireUser: mocks.consented,
 }));
-vi.mock('@/server/db', () => ({ getDb: () => 'db' }));
+const db = { companyAccount: { findUnique: mocks.company } };
+vi.mock('@/server/db', () => ({ getDb: () => db }));
 vi.mock('@/server/services/inbox', () => ({ countMyUnread: mocks.count }));
 vi.mock('@/server/services/shell-user', () => ({ getShellUser: mocks.shellUser }));
 
@@ -34,9 +36,17 @@ beforeEach(() => {
   mocks.admin.mockResolvedValue(false);
   mocks.consented.mockResolvedValue({ userId: 'u1' });
   mocks.shellUser.mockResolvedValue(null);
+  mocks.company.mockResolvedValue(null);
 });
 
 describe('AppShell (sunucu): okunmamış bildirim sayısı', () => {
+  it('firma hesabına üye kabuğunu ve bildirim isteğini açmaz', async () => {
+    mocks.actor.mockResolvedValue({ userId: 'u1', facts: { memberships: [] } });
+    mocks.company.mockResolvedValue({ id: 'company-account' });
+    expect(await AppShell({ children: 'x' })).toBe('x');
+    expect(mocks.count).not.toHaveBeenCalled();
+    expect(mocks.consented).not.toHaveBeenCalled();
+  });
   it('oturumdaki Next kontrol sinyalini yutmaz', async () => {
     const signal = Object.assign(new Error('dynamic'), { digest: 'DYNAMIC_SERVER_USAGE' });
     mocks.actor.mockRejectedValue(signal);
@@ -60,7 +70,7 @@ describe('AppShell (sunucu): okunmamış bildirim sayısı', () => {
       canRefreshNotifications: true,
       unreadNotifications: 4,
     });
-    expect(mocks.count).toHaveBeenCalledWith({ db: 'db' }, 'u1');
+    expect(mocks.count).toHaveBeenCalledWith({ db }, 'u1');
   });
 
   it('girişsizde sayım yapılmaz, sayı 0', async () => {
@@ -99,7 +109,7 @@ describe('AppShell (sunucu): yan menü alt kartı', () => {
     mocks.shellUser.mockResolvedValue(user);
     const shell = await render();
     expect(shell.props.shellUser).toEqual(user);
-    expect(mocks.shellUser).toHaveBeenCalledWith({ db: 'db' }, 'u1');
+    expect(mocks.shellUser).toHaveBeenCalledWith({ db }, 'u1');
   });
 
   it('kart süstür: okunamazsa sayfa yine açılır, kart yok', async () => {

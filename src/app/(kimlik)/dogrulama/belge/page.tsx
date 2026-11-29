@@ -3,12 +3,16 @@ import { getTranslations } from 'next-intl/server';
 import { ErrorState, PageHeader } from '@/components/ui';
 import { getVerificationState, listSelectableDepartments } from '@/server/actions/auth';
 import { uploadGraduationDocument } from '@/server/actions/graduation-document';
+import { requireUser } from '@/server/permissions';
+import { guardPage } from '@/server/permissions/page-guard';
 
 import { VerificationPanel } from '../verification-panel';
 import { DocumentForm } from './document-form';
 
 export const dynamic = 'force-dynamic';
 export default async function GraduationDocumentPage() {
+  const guarded = await guardPage('page.graduationDocument', requireUser);
+  if (!guarded.ok) return <ErrorState errorCode={guarded.errorCode} />;
   const t = await getTranslations('authScreens.document');
   // Doğrulanmış ya da incelemede olan kullanıcıya form değil durum ekranı gösterilir (sunucu zaten yeni belgeyi reddeder).
   const state = await getVerificationState().catch(() => null);

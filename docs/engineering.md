@@ -199,6 +199,8 @@ deneyim arama (metin) 212/281, mülakat tüyoları (tüm şirketler) 431/494, ad
 tüyoları/başvuru takvimi sıralı taramadan çıktı). **Bilinen sınırlar (pilot ölçeğinin üstünde):** mülakat tüyoları güvenli gruplardan sonra arayüzde sayfalıdır; hesap hâlâ O(n),
 gerekirse önbellek/özet tablosu sonraki fazda değerlendirilir. Metin aramasında sıralama her eşleşen satırda `ts_rank_cd` + `word_similarity` hesaplar.
 
+Firma deneyim görünümünde kimlik denetimi sayfalamadan önce üniversitedeki yayınları tarar (O(n)); mentor sıralaması da kapsamlı adayları sorgu anında hesaplar. Pilot üstü hacimde güvenli önbellek ve sayfalama ayrıca ölçülmelidir.
+
 Kart 205 sonrası yerel tekrar ölçümünde mülakat tüyoları 10× hacimde 18/25 ms, stres hacminde 377/391 ms (p50/p95); güvenli sonuçların sayfalanması hesap karmaşıklığını değiştirmez.
 
 TD-022 ölçümü: 30 ısınmış tekrar ve `EXPLAIN (ANALYZE, BUFFERS)` ile 10× ve stres yeniden ölçülür; üç hedef (ilan/deneyim metin araması ve tüm şirketlerin mülakat tüyoları) için stres p95 < 300 ms beklenir. Şirket süzgeçli mülakat tüyolarında kapsam indeksi kullanılabilir; tüm şirketlerde planlayıcı farklı indeks seçebilir. Kimlik ve k-anonim denetimleri sayfalamadan önce çalışır.

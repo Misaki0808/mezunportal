@@ -84,6 +84,8 @@ Rıza belgeleri `ConsentDocument` değerleridir (`JOB_SEEKER_VISIBILITY` isteğe
 
 ## Temel değişmezler
 
+- Firma hesabı ve etkin üyelik aynı kullanıcıda bir arada bulunamaz; iki yazım yolu kullanıcı satırını
+  kilitleyerek bu sınırı veritabanında korur. Firma başvurusu ve karar alanlarının kanonik modeli Prisma şemasıdır.
 - Bir kullanıcının aynı bölüm ve rolde en fazla bir **aktif** üyeliği vardır (`endedAt` boş) — kısmi
   benzersiz indeks. Farklı bölüm/rolde birden çok etkin üyelik (çoklu rol) serbesttir.
 - **Rol ↔ doğrulama yolu** (CHECK): öğrenci yalnız okul e-postasıyla, akademisyen yalnız kurumsal

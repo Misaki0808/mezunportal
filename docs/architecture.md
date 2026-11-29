@@ -71,6 +71,9 @@ ekranı bir e-postanın kayıtlı olup olmadığını sızdırmaz: her durumda �
 Ayrıntı ve matris `docs/security.md` “Yetkilendirme”de. Özet: roller `STUDENT`, `ALUMNI`,
 `ACADEMIC`; mentorluk bir rol değil, etkin `MentorProfile`'dır; yönetici yetkisi ayrı tablodur
 ve kapsamlıdır (`SYSTEM`, `FACULTY`, `DEPARTMENT`).
+Firma hesapları üyelikten ayrı tutulur: kurumsal adresle başvuru, bölüm kapsamlı yönetici kararı ve
+açık firma yetenek listesiyle erişim uygulanır. Firma okuması ile hesap/rıza durumu aynı kullanıcı
+kilidi altında doğrulanır; üye kabuğu ve genel üye eylemleri firmaya açılmaz.
 
 ### CV ayrıştırma hattı
 
