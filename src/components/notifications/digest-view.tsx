@@ -48,7 +48,7 @@ export async function DigestView({
       tone: 'accent' as const,
       rows: digest.jobs.map((x) => ({
         id: x.id,
-        label: `${x.title} · ${x.organization}`,
+        label: x.organization ? `${x.title} · ${x.organization}` : x.title,
         href: `/ilanlar/${x.id}`,
       })),
     },

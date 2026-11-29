@@ -6,7 +6,10 @@ import {
   JOB_POSTING_ACTION_ACCESS,
   JOB_POSTING_ACTION_ERRORS,
   JOB_POSTING_AUTHOR_ROLES,
+  JOB_POSTING_KINDS,
   JOB_POSTING_MAX_DAYS,
+  JOB_POSTING_SECTIONS,
+  JOB_POSTING_SECTION_METHOD,
   closeJobPostingOutputSchema,
   getJobPostingSchema,
   jobPostingCardSchema,
@@ -16,6 +19,8 @@ import {
   jobPostingFilterOptionsSchema,
   getJobPostingFilterOptionsSchema,
   jobPostingFormContextSchema,
+  jobPostingKindAllowsMethod,
+  jobPostingSectionOf,
   jobPostingContactPreviewSchema,
   previewJobPostingContactSchema,
   requestJobPostingContactSchema,
@@ -478,7 +483,7 @@ describe('öğrenci paylaşımı (kart 563)', () => {
     expect(jobPostingCardSchema.safeParse({ ...card, sourceHost: undefined }).success).toBe(false);
   });
 
-  it('form bağlamında her yazar bölümü urlOnly bayrağı taşır', () => {
+  it('form bağlamında yazar bölümü yalnız kimlik ve ad taşır; eski urlOnly bayrağı kabul edilmez (kart 580)', () => {
     const base = {
       availableTags: [],
       targetDepartments: [],
@@ -487,15 +492,64 @@ describe('öğrenci paylaşımı (kart 563)', () => {
     expect(
       jobPostingFormContextSchema.safeParse({
         ...base,
-        authorDepartments: [{ id: 'd', name: 'YBS', urlOnly: true }],
+        authorDepartments: [{ id: 'd', name: 'YBS' }],
       }).success,
     ).toBe(true);
     expect(
       jobPostingFormContextSchema.safeParse({
         ...base,
-        authorDepartments: [{ id: 'd', name: 'YBS' }],
+        authorDepartments: [{ id: 'd', name: 'YBS', urlOnly: true }],
       }).success,
     ).toBe(false);
+  });
+
+  it('ilan bölümü başvuru yolundan türer: iletişim talebi kişisel, bağlantı dışarıdan (kart 580)', () => {
+    expect([...JOB_POSTING_SECTIONS]).toEqual(['PERSONAL', 'EXTERNAL']);
+    expect(jobPostingSectionOf('CONTACT_REQUEST')).toBe('PERSONAL');
+    expect(jobPostingSectionOf('URL')).toBe('EXTERNAL');
+    expect(jobPostingSectionOf(null)).toBeNull();
+    expect(JOB_POSTING_SECTION_METHOD).toEqual({ PERSONAL: 'CONTACT_REQUEST', EXTERNAL: 'URL' });
+    expect([...JOB_POSTING_KINDS]).toEqual(['INTERNSHIP', 'JOB', 'PROJECT']);
+  });
+
+  it('proje / ekip arkadaşı yalnız iletişim talebiyle ve kurumsuz olur; diğer türlerde kurum zorunlu kalır (kart 580)', () => {
+    const personal = {
+      ...complete,
+      applyMethod: 'CONTACT_REQUEST',
+      applyUrl: null,
+    } as const;
+    const project = { ...personal, kind: 'PROJECT', organizationName: null } as const;
+    expect(jobPostingContentSchema.safeParse(project).success).toBe(true);
+    expect(
+      jobPostingContentSchema.safeParse({ ...project, organizationName: 'Girişim Ekibi' }).success,
+    ).toBe(true);
+    // Bağlantılı proje ilanı olmaz.
+    const withUrl = jobPostingContentSchema.safeParse({
+      ...complete,
+      kind: 'PROJECT',
+      organizationName: null,
+    });
+    expect(withUrl.success).toBe(false);
+    expect(jobPostingKindAllowsMethod('PROJECT', 'URL')).toBe(false);
+    expect(jobPostingKindAllowsMethod('PROJECT', 'CONTACT_REQUEST')).toBe(true);
+    expect(jobPostingKindAllowsMethod('INTERNSHIP', 'URL')).toBe(true);
+    // Sözlük kurumuna bağlı proje ilanı olmaz.
+    expect(
+      jobPostingContentSchema.safeParse({
+        ...project,
+        companyId: '018f0000-0000-7000-8000-000000000001',
+      }).success,
+    ).toBe(false);
+    // Staj ve iş ilanında kurum adı şart; iki bölümde de.
+    for (const kind of ['INTERNSHIP', 'JOB'] as const) {
+      expect(
+        jobPostingContentSchema.safeParse({ ...personal, kind, organizationName: null }).success,
+      ).toBe(false);
+      expect(
+        jobPostingContentSchema.safeParse({ ...complete, kind, organizationName: null }).success,
+      ).toBe(false);
+      expect(jobPostingContentSchema.safeParse({ ...personal, kind }).success).toBe(true);
+    }
   });
 
   it('kaydet ve gönder eylem hata listelerinde öğrenci kuralı kodu vardır ve katalogda tanımlıdır', () => {

@@ -133,7 +133,7 @@ Rıza belgeleri `ConsentDocument` değerleridir (`JOB_SEEKER_VISIBILITY` isteğe
   başına tek `FaqItem`. Arama sütunları `Experience` ile aynı kuralla üretilir (migration bekçisi izin listesinde).
 - `JobPosting` (P2-04; ilan): `departmentIdAtWrite` moderasyon kapsamıdır, hedef bölümler `JobPostingDepartment`'tadır. Durum ↔ karar/yayın/bitiş
   alanları, DRAFT dışında tam içerik, https-yalnız başvuru bağlantısı ve "son başvuru yayın gününden (İstanbul) en çok 60 gün sonra" CHECK'lerle
-  zorlanır; aynı kullanıcı/ilan için tek AÇIK `JobPostingReport` vardır (kısmi benzersiz indeks). Arama sütunları `Experience` ile aynı kuralla
+  zorlanır; proje ilanı yalnız iletişim talebiyle açılır, şirket kaydı gerektirmez ve şirket sözlüğüne bağlanmaz. Aynı kullanıcı/ilan için tek AÇIK `JobPostingReport` vardır (kısmi benzersiz indeks). Arama sütunları `Experience` ile aynı kuralla
   üretilir (migration bekçisi izin listesinde). Puan: `JOB_POSTING_PUBLISHED` (5 puan, 7 gün gecikmeli, ayda 3 ilan).
 - `PointEntry` (userId, action, sourceType, sourceId) benzersizdir; aynı olay iki kez puan
   üretemez.

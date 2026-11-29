@@ -47,6 +47,30 @@ const published = (over: object = {}) =>
   });
 
 describe('ilan tablosu değişmezleri', () => {
+  it('PROJECT yalnız kişisel ilandır, şirket sözlüğüne bağlanmaz ve kurum adı olmadan hazır olabilir', async () => {
+    const project = await pending({
+      kind: 'PROJECT',
+      organizationName: null,
+      applyMethod: 'CONTACT_REQUEST',
+      applyUrl: null,
+    });
+    const company = await db.company.create({
+      data: { name: 'Proje şirketi 590', normalizedName: 'proje sirketi 590' },
+    });
+    await expect(
+      db.$executeRaw`UPDATE "JobPosting" SET "applyMethod" = 'URL', "applyUrl" = 'https://example.org/x' WHERE "id" = ${project.id}`,
+    ).rejects.toThrow();
+    await expect(
+      db.$executeRaw`UPDATE "JobPosting" SET "companyId" = ${company.id} WHERE "id" = ${project.id}`,
+    ).rejects.toThrow();
+    const internship = await pending();
+    await expect(
+      db.$executeRaw`UPDATE "JobPosting" SET "organizationName" = NULL WHERE "id" = ${internship.id}`,
+    ).rejects.toThrow();
+    expect(
+      (await db.jobPosting.findUniqueOrThrow({ where: { id: project.id } })).organizationName,
+    ).toBeNull();
+  });
   it('geçerli durumlar yazılır (taslak boş olabilir; uzaktan ilan konumsuz; iletişim talebi bağlantısız)', async () => {
     await expect(draft()).resolves.toBeTruthy();
     await expect(draft({ title: 'ab', applyMethod: 'URL' })).rejects.toThrow(); // başlık sınırı taslakta da

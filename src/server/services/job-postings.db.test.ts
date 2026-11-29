@@ -199,18 +199,14 @@ describe('yazar: form bağlamı ve yetki', () => {
   });
 });
 
-describe('öğrenci paylaşımı (kart 563: doğrulanmış öğrenci yalnız dış bağlantılı ilan paylaşır)', () => {
+describe('öğrenci paylaşımı (kart 563 + 571 + 580: 4. sınıf ve üstü öğrenci iki bölümde de ilan açar)', () => {
   const SOURCE = 'https://www.youthall.com/ilan/42?utm=paylas';
 
-  it('form bağlamı: öğrenci bölümü urlOnly, mezun ve akademisyen değil', async () => {
+  it('form bağlamı: yeterli sınıftaki öğrenci, mezun ve akademisyen aynı biçimde bölümünü görür (kısıt alanı yok)', async () => {
     const w = await world();
-    const student = await getJobPostingFormContext(deps, w.student);
-    expect(student.authorDepartments).toEqual([
-      { id: w.inst.deptA1, name: expect.any(String), urlOnly: true },
-    ]);
-    for (const author of [w.alumni, w.academic]) {
+    for (const author of [w.student, w.alumni, w.academic]) {
       const ctx = await getJobPostingFormContext(deps, author);
-      expect(ctx.authorDepartments.map((d) => d.urlOnly)).toEqual([false]);
+      expect(ctx.authorDepartments).toEqual([{ id: w.inst.deptA1, name: expect.any(String) }]);
     }
   });
 
@@ -229,12 +225,20 @@ describe('öğrenci paylaşımı (kart 563: doğrulanmış öğrenci yalnız dı
     expect(row?.applyUrl).toContain('youthall.com');
   });
 
-  it('öğrenci iletişim talebiyle ilan yazamaz: kayıtta JOB_POSTING_APPLY_METHOD_FORBIDDEN, hiçbir şey kaydedilmez', async () => {
+  it('4. sınıf öğrenci kişisel ilan (iletişim talebi) açar ve gönderir; kuyrukta rolü ÖĞRENCİ, kısıt kalktı (kart 580)', async () => {
     const w = await world();
-    expect(
-      await code(draft(w, w.student, { applyMethod: 'CONTACT_REQUEST', applyUrl: null })),
-    ).toBe('JOB_POSTING_APPLY_METHOD_FORBIDDEN');
-    expect(await db.jobPosting.count({ where: { authorId: w.student } })).toBe(0);
+    const saved = await draft(w, w.student, { applyMethod: 'CONTACT_REQUEST', applyUrl: null });
+    expect(saved).toMatchObject({
+      status: 'DRAFT',
+      applyMethod: 'CONTACT_REQUEST',
+      applyUrl: null,
+    });
+    await submitJobPosting(deps, w.student, { postingId: saved.id });
+    const queue = await listJobPostingModerationQueue(deps, w.moderator, {});
+    expect(queue.items.find((item) => item.id === saved.id)).toMatchObject({
+      applyMethod: 'CONTACT_REQUEST',
+      author: { role: 'STUDENT' },
+    });
   });
 
   it('öğrenci dış bağlantısız ilan gönderemez: bağlantı yok ya da yöntem yok INCOMPLETE; geçersiz bağlantı kayıtta URL_INVALID', async () => {
@@ -262,9 +266,10 @@ describe('öğrenci paylaşımı (kart 563: doğrulanmış öğrenci yalnız dı
     );
   });
 
-  it('gönderimde rol yeniden yüklenir: mezunken yazılan iletişim talepli taslak, bölümde yalnız öğrenci kalınca gönderilemez', async () => {
+  it('gönderimde rol yeniden yüklenir: mezunken yazılan iletişim talepli taslak, bölümde yalnız 4. sınıf öğrenci kalınca gönderilir; 1-2-3. sınıf kalırsa reddedilir', async () => {
     const w = await world();
     const saved = await draft(w, w.alumni, { applyMethod: 'CONTACT_REQUEST', applyUrl: null });
+    const second = await draft(w, w.alumni, { applyMethod: 'CONTACT_REQUEST', applyUrl: null });
     await db.membership.updateMany({ where: { userId: w.alumni }, data: { endedAt: NOW } });
     await addMembership(db, {
       userId: w.alumni,
@@ -273,10 +278,19 @@ describe('öğrenci paylaşımı (kart 563: doğrulanmış öğrenci yalnız dı
       status: 'VERIFIED',
       entryYear: 2024,
     });
-    expect(await code(submitJobPosting(deps, w.alumni, { postingId: saved.id }))).toBe(
-      'JOB_POSTING_APPLY_METHOD_FORBIDDEN',
-    );
+    await submitJobPosting(deps, w.alumni, { postingId: saved.id });
     expect(await db.jobPosting.findUniqueOrThrow({ where: { id: saved.id } })).toMatchObject({
+      status: 'PENDING',
+    });
+    // Aynı kişi 1. sınıfa düşerse (üyelik düzeltmesi) taslak silinmez ama gönderilemez.
+    await db.membership.updateMany({
+      where: { userId: w.alumni, role: 'STUDENT' },
+      data: { entryYear: 2029 },
+    });
+    expect(await code(submitJobPosting(deps, w.alumni, { postingId: second.id }))).toBe(
+      'JOB_POSTING_STUDENT_GRADE_REQUIRED',
+    );
+    expect(await db.jobPosting.findUniqueOrThrow({ where: { id: second.id } })).toMatchObject({
       status: 'DRAFT',
     });
   });
@@ -348,12 +362,13 @@ describe('öğrenci paylaşımı (kart 563: doğrulanmış öğrenci yalnız dı
       applyMethod: 'CONTACT_REQUEST',
       applyUrl: null,
     });
-    const page = await searchJobPostings(deps, w.otherStudent, {});
-    expect(page.items.find((item) => item.id === url)).toMatchObject({
+    const external = await searchJobPostings(deps, w.otherStudent, { section: 'EXTERNAL' });
+    const personal = await searchJobPostings(deps, w.otherStudent, { section: 'PERSONAL' });
+    expect(external.items.find((item) => item.id === url)).toMatchObject({
       authorKind: 'ALUMNI',
       sourceHost: 'kariyer.example.com',
     });
-    expect(page.items.find((item) => item.id === contact)).toMatchObject({
+    expect(personal.items.find((item) => item.id === contact)).toMatchObject({
       authorKind: 'ALUMNI',
       sourceHost: null,
     });
@@ -433,14 +448,12 @@ describe('öğrenci sınıf şartı (kart 571: ilanı yalnız 4. sınıf ve üst
   );
 
   it.each(ENOUGH)(
-    '%s: form bağlamı açılır (yalnız dış bağlantı), taslak kaydedilir ve gönderilir',
+    '%s: form bağlamı açılır, taslak kaydedilir ve gönderilir',
     async (_name, entryYear, offset) => {
       const w = await world();
       const user = await studentOf(w, entryYear, offset);
       const ctx = await getJobPostingFormContext(deps, user);
-      expect(ctx.authorDepartments).toEqual([
-        { id: w.inst.deptA1, name: expect.any(String), urlOnly: true },
-      ]);
+      expect(ctx.authorDepartments).toEqual([{ id: w.inst.deptA1, name: expect.any(String) }]);
       const saved = await draft(w, user, { applyUrl: SOURCE });
       await submitJobPosting(deps, user, { postingId: saved.id });
       expect(await db.jobPosting.findUniqueOrThrow({ where: { id: saved.id } })).toMatchObject({
@@ -522,9 +535,7 @@ describe('öğrenci sınıf şartı (kart 571: ilanı yalnız 4. sınıf ve üst
       graduationYear: 2020,
     });
     const ctx = await getJobPostingFormContext(deps, user);
-    expect(ctx.authorDepartments).toEqual([
-      { id: w.inst.deptA1, name: expect.any(String), urlOnly: false },
-    ]);
+    expect(ctx.authorDepartments).toEqual([{ id: w.inst.deptA1, name: expect.any(String) }]);
     const saved = await draft(w, user, { applyMethod: 'CONTACT_REQUEST', applyUrl: null });
     await submitJobPosting(deps, user, { postingId: saved.id });
     expect(await db.jobPosting.findUniqueOrThrow({ where: { id: saved.id } })).toMatchObject({
@@ -1088,31 +1099,43 @@ describe('okuyucu: arama, detay, süzgeçler (K-07)', () => {
       deadlineOn: '2030-06-25',
       targetDepartmentIds: [w.inst.deptA2],
     });
-    const ids = async (query: object) =>
-      (await searchJobPostings(deps, w.student, query)).items.map((i) => i.id);
+    const ids = async (query: object, section: 'PERSONAL' | 'EXTERNAL' = 'PERSONAL') =>
+      (await searchJobPostings(deps, w.student, { ...query, section })).items.map((i) => i.id);
     expect(await ids({ departmentId: w.inst.deptA2 })).toEqual([b]);
-    expect(await ids({ departmentId: w.inst.deptA1 })).toEqual([a]);
+    expect(await ids({ departmentId: w.inst.deptA1 }, 'EXTERNAL')).toEqual([a]);
     expect(await ids({ kind: 'JOB' })).toEqual([b]);
     expect(await ids({ remote: true })).toEqual([b]);
-    expect(await ids({ remote: false })).toEqual([a]);
+    expect(await ids({ remote: false }, 'EXTERNAL')).toEqual([a]);
     expect(await ids({ withinDays: 7 })).toEqual([b]);
-    expect(await ids({ withinDays: 30 })).toHaveLength(2);
+    expect(await ids({ withinDays: 30 })).toEqual([b]);
+    expect(await ids({ withinDays: 30 }, 'EXTERNAL')).toEqual([a]);
     for (const variant of ['istanbul', 'ISTANBUL', 'İstanbul', 'stanbul'])
-      expect(await ids({ location: variant }), variant).toEqual([a]);
+      expect(await ids({ location: variant }, 'EXTERNAL'), variant).toEqual([a]);
     expect(await ids({ location: 'Ankara' })).toEqual([]);
     // serbest adlı kurum: tam eşleşme + katlama (kısmi ad eşleşmez)
     for (const variant of ['Çağdaş Yazılım', 'cagdas yazilim', 'ÇAĞDAŞ YAZILIM'])
       expect(await ids({ organizationName: variant }), variant).toEqual([b]);
     expect(await ids({ organizationName: 'Çağdaş' })).toEqual([]);
-    expect(await ids({ organizationName: 'Örnek Teknoloji' })).toEqual([a]);
-    expect(await ids({ q: 'yazilim' })).toContain(a); // ASCII katlama
+    expect(await ids({ organizationName: 'Örnek Teknoloji' }, 'EXTERNAL')).toEqual([a]);
+    expect(await ids({ q: 'yazilim' }, 'EXTERNAL')).toContain(a); // ASCII katlama
     expect(await ids({ q: 'cagdas' })).toEqual([b]); // kurum adı
     expect(await ids({ q: 'mühendisi veri' })).toEqual([b]);
     expect(await ids({ q: '!!!' })).toEqual([]);
-    const page = await searchJobPostings(deps, w.student, { pageSize: 1, page: 2 });
+    await published(w, w.alumni, {
+      applyMethod: 'CONTACT_REQUEST',
+      applyUrl: null,
+      title: 'İkinci kişisel ilan',
+    });
+    const page = await searchJobPostings(deps, w.student, {
+      section: 'PERSONAL',
+      pageSize: 1,
+      page: 2,
+    });
     expect(page).toMatchObject({ total: 2, page: 2, pageSize: 1 });
     expect(page.items).toHaveLength(1);
-    expect(await searchJobPostings(deps, w.student, { page: 9 })).toMatchObject({
+    expect(
+      await searchJobPostings(deps, w.student, { section: 'PERSONAL', page: 9 }),
+    ).toMatchObject({
       items: [],
       total: 2,
     });
@@ -1149,6 +1172,23 @@ describe('okuyucu: arama, detay, süzgeçler (K-07)', () => {
     expect(await code(getJobPosting(at('2030-07-20T09:00:00Z'), w.student, { id: url }))).toBe(
       'RESOURCE_NOT_FOUND',
     );
+  });
+
+  it('kurumsuz proje, kurum seçeneklerini bozmaz; diğer süzgeçlerde sayılır', async () => {
+    const w = await world();
+    await published(w, w.alumni, {
+      kind: 'PROJECT',
+      organizationName: undefined,
+      applyMethod: 'CONTACT_REQUEST',
+      applyUrl: null,
+      location: 'İstanbul',
+      isRemote: true,
+    });
+    const options = await getJobPostingFilterOptions(deps, w.student);
+    expect(options.organizations).toEqual([]);
+    expect(options.locations).toEqual([{ name: 'İstanbul', count: 1 }]);
+    expect(options.departments).toEqual([expect.objectContaining({ id: w.inst.deptA1, count: 1 })]);
+    expect(options.remoteCount).toBe(1);
   });
 
   it('süzgeç seçenekleri: yalnız açık ilanlardan, katlamayla gruplu, kişi verisiz', async () => {
@@ -2496,4 +2536,207 @@ it('üyelik görünürlüğünün önceki ve yeni sorgusu aynı sıralı sonuçl
     }
   }
   expect(rewrites).toBeGreaterThan(0);
+});
+
+describe('ilan bölümleri ve proje / ekip arkadaşı türü (kart 580)', () => {
+  const CONTACT = { applyMethod: 'CONTACT_REQUEST' as const, applyUrl: null };
+
+  async function lowGrade(w: World) {
+    // NOW = 20 Haziran 2030 (akademik yıl 2029): giriş yılı 2027 → 3. sınıf.
+    const userId = await createUser(db, { name: 'Üçüncü Sınıf' });
+    await addMembership(db, {
+      userId,
+      departmentId: w.inst.deptA1,
+      role: 'STUDENT',
+      status: 'VERIFIED',
+      entryYear: 2027,
+    });
+    await grantRequiredConsents(db, userId);
+    return userId;
+  }
+
+  it('4. sınıf öğrenci iki bölümde de (kişisel, dışarıdan, proje) açar; 1-2-3. sınıf hiçbirini açamaz', async () => {
+    const w = await world();
+    // Sınır değeri: 2026 girişi bu tarihte tam 4. sınıftır (uzatma değil).
+    await db.membership.updateMany({
+      where: { userId: w.student, role: 'STUDENT' },
+      data: { entryYear: 2026 },
+    });
+    for (const over of [
+      { ...CONTACT, kind: 'PROJECT' as const, organizationName: undefined },
+      CONTACT,
+      {},
+    ])
+      expect(await draft(w, w.student, over)).toMatchObject({ status: 'DRAFT' });
+    const low = await lowGrade(w);
+    for (const over of [
+      { ...CONTACT, kind: 'PROJECT' as const, organizationName: undefined },
+      CONTACT,
+      {},
+    ])
+      expect(await code(draft(w, low, over))).toBe('JOB_POSTING_STUDENT_GRADE_REQUIRED');
+    expect(await db.jobPosting.count({ where: { authorId: low } })).toBe(0);
+  });
+
+  it('proje / ekip arkadaşı dış bağlantılı olamaz: kayıtta APPLY_METHOD_FORBIDDEN, gönderimde de, DB CHECK ham yazımı da reddeder', async () => {
+    const w = await world();
+    expect(await code(draft(w, w.alumni, { kind: 'PROJECT' }))).toBe(
+      'JOB_POSTING_APPLY_METHOD_FORBIDDEN',
+    );
+    // Yöntemsiz proje taslağı kaydedilebilir; yönteme URL yazmak DB'de reddedilir.
+    const saved = await draft(w, w.alumni, {
+      kind: 'PROJECT',
+      applyMethod: null,
+      applyUrl: null,
+      organizationName: undefined,
+    });
+    await expect(
+      db.jobPosting.update({
+        where: { id: saved.id },
+        data: { applyMethod: 'URL', applyUrl: 'https://kariyer.example.com/1' },
+      }),
+    ).rejects.toThrow();
+    // Başka türe çevrilmiş taslak dış bağlantıyla gönderilebilir, ama proje kalarak URL'e geçirilemez.
+    const external = await draft(w, w.alumni, {});
+    await expect(
+      db.jobPosting.update({ where: { id: external.id }, data: { kind: 'PROJECT' } }),
+    ).rejects.toThrow();
+  });
+
+  it('proje ilanı kurum adı olmadan gönderilir ve yayımlanır, sözlük şirketine bağlanmaz; diğer türde ad yoksa INCOMPLETE ve DB reddi', async () => {
+    const w = await world();
+    const unique = Date.now();
+    const company = await db.company.create({
+      data: { name: `Şirket ${unique}`, normalizedName: `sirket ${unique}` },
+    });
+    const id = await published(w, w.alumni, {
+      ...CONTACT,
+      kind: 'PROJECT',
+      title: 'Girişimime ekip arkadaşı arıyorum',
+      organizationName: undefined,
+      companyId: company.id,
+    });
+    expect(await db.jobPosting.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      kind: 'PROJECT',
+      organizationName: null,
+      companyId: null,
+      status: 'PUBLISHED',
+    });
+    const page = await searchJobPostings(deps, w.student, { section: 'PERSONAL' });
+    expect(page.items.find((item) => item.id === id)).toMatchObject({
+      kind: 'PROJECT',
+      organizationName: null,
+      applyMethod: 'CONTACT_REQUEST',
+    });
+    // Proje dışında kurum adı zorunludur.
+    const noName = await draft(w, w.alumni, { ...CONTACT, organizationName: undefined });
+    expect(await code(submitJobPosting(deps, w.alumni, { postingId: noName.id }))).toBe(
+      'JOB_POSTING_INCOMPLETE',
+    );
+    await expect(
+      db.jobPosting.update({
+        where: { id: noName.id },
+        data: { status: 'PENDING', submittedAt: NOW },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('sekme süzgeci: kişisel sekmede URL ilanı, dışarıdan sekmede iletişim talepli ilan yok; sayılar süzgeçle birlikte ve bölümden bağımsız', async () => {
+    const w = await world();
+    const personal = [
+      await published(w, w.alumni, { ...CONTACT, title: 'Kişisel staj ilanı' }),
+      await published(w, w.academic, { ...CONTACT, kind: 'JOB', title: 'Kişisel iş ilanı' }),
+      await published(w, w.student, {
+        ...CONTACT,
+        kind: 'PROJECT',
+        title: 'Kişisel proje ilanı',
+        organizationName: undefined,
+      }),
+    ];
+    const external = [
+      await published(w, w.alumni, { title: 'Dışarıdan staj ilanı' }),
+      await published(w, w.student, { kind: 'JOB', title: 'Dışarıdan iş ilanı' }),
+    ];
+    const ids = async (query: object) =>
+      (await searchJobPostings(deps, w.otherStudent, query)).items.map((i) => i.id).sort();
+    expect(await ids({ section: 'PERSONAL' })).toEqual([...personal].sort());
+    expect(await ids({ section: 'EXTERNAL' })).toEqual([...external].sort());
+    // Bölüm verilmezse kişisel gelir (ikisinde de ilan varken).
+    const unspecified = await searchJobPostings(deps, w.otherStudent, {});
+    expect(unspecified.section).toBe('PERSONAL');
+    expect(unspecified.items.map((i) => i.id).sort()).toEqual([...personal].sort());
+    expect(unspecified.counts).toEqual({ personal: 3, external: 2 });
+    // Sayılar seçilen bölümden bağımsızdır ve arama/süzgeçle birlikte değişir.
+    expect((await searchJobPostings(deps, w.otherStudent, { section: 'EXTERNAL' })).counts).toEqual(
+      {
+        personal: 3,
+        external: 2,
+      },
+    );
+    const filtered = await searchJobPostings(deps, w.otherStudent, {
+      section: 'EXTERNAL',
+      kind: 'JOB',
+    });
+    expect(filtered).toMatchObject({ total: 1, counts: { personal: 1, external: 1 } });
+    // Arama bölümle birlikte çalışır.
+    const search = await searchJobPostings(deps, w.otherStudent, {
+      q: 'staj',
+      section: 'EXTERNAL',
+    });
+    expect(search.items.map((i) => i.id)).toEqual([external[0]]);
+    expect(search.counts).toEqual({ personal: 1, external: 1 });
+    // Proje yalnız kişisel bölümde var: dışarıdan bölümünde proje süzgeci boş döner.
+    expect(
+      await searchJobPostings(deps, w.otherStudent, { section: 'EXTERNAL', kind: 'PROJECT' }),
+    ).toMatchObject({ total: 0, items: [] });
+    expect(
+      (
+        await searchJobPostings(deps, w.otherStudent, { section: 'PERSONAL', kind: 'PROJECT' })
+      ).items.map((i) => i.id),
+    ).toEqual([personal[2]]);
+    // Eski ilanlar (bölüm alanı yok) başvuru yolundan doğru sekmeye düşer: iletişim talepli = kişisel, bağlantılı = dışarıdan.
+    for (const item of (await searchJobPostings(deps, w.otherStudent, { section: 'PERSONAL' }))
+      .items)
+      expect(item.applyMethod).toBe('CONTACT_REQUEST');
+    for (const item of (await searchJobPostings(deps, w.otherStudent, { section: 'EXTERNAL' }))
+      .items)
+      expect(item.applyMethod).toBe('URL');
+  });
+
+  it('boş sekme açılmaz: yalnız dışarıdan ilan varsa bölüm verilmeyince dışarıdan seçilir; hiç ilan yoksa kişisel', async () => {
+    const w = await world();
+    expect(await searchJobPostings(deps, w.otherStudent, {})).toMatchObject({
+      section: 'PERSONAL',
+      total: 0,
+      counts: { personal: 0, external: 0 },
+    });
+    const only = await published(w, w.alumni, { title: 'Tek dışarıdan ilan' });
+    const page = await searchJobPostings(deps, w.otherStudent, {});
+    expect(page).toMatchObject({
+      section: 'EXTERNAL',
+      total: 1,
+      counts: { personal: 0, external: 1 },
+    });
+    expect(page.items.map((i) => i.id)).toEqual([only]);
+    // Açıkça istenen boş sekme boş döner (sayı öteki sekmeyi gösterir).
+    expect(await searchJobPostings(deps, w.otherStudent, { section: 'PERSONAL' })).toMatchObject({
+      section: 'PERSONAL',
+      total: 0,
+      counts: { personal: 0, external: 1 },
+    });
+  });
+
+  it('proje ilanında iletişim talebi çalışır: ekip adı yokken özet türün adıyla tamamlanır, yazar adı sızmaz', async () => {
+    const w = await world();
+    const id = await published(w, w.alumni, {
+      ...CONTACT,
+      kind: 'PROJECT',
+      title: 'Ekip arkadaşı aranıyor',
+      organizationName: undefined,
+    });
+    // Yazar iletişim bilgisi paylaşmaya açık değilse talep edilemez; bu test yalnız çözümlemenin null ad ile kırılmadığını görür.
+    const preview = await previewJobPostingContact(deps, w.student, { jobPostingId: id });
+    expect(JSON.stringify(preview)).not.toContain('Mert Yıldız');
+    if (preview.canRequest) expect(preview.organizationName).toBeNull();
+  });
 });
