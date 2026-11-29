@@ -2050,6 +2050,8 @@
       }
     },
     "erasedPersonalText": "Hesap silindiği için temizlendi.",
+    "deletedCandidate": "Silinmiş aday",
+    "deletedUser": "Silinmiş kullanıcı",
     "suspendedRights": {
       "title": "KVKK başvurun",
       "description": "Hesabın askıdayken bu işlem buradan yapılamaz; KVKK başvurusu için aydınlatma metnindeki iletişim yolunu kullanabilirsin.",

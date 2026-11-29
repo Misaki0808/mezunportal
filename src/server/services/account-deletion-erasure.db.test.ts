@@ -87,7 +87,12 @@ it.each(['STUDENT', 'ALUMNI', 'ACADEMIC', 'SYSTEM'] as const)(
           source,
           fields: ['EMAIL'],
           message: tag,
-          ...(source === 'PROFILE' ? {} : { sourceTitle: tag, sourceOrganization: tag }),
+          ...(source === 'PROFILE'
+            ? {}
+            : {
+                sourceTitle: 'Hedefin kaynak başlığı',
+                sourceOrganization: 'Hedefin kaynak kurumu',
+              }),
         },
       });
     }
@@ -160,9 +165,11 @@ it.each(['STUDENT', 'ALUMNI', 'ACADEMIC', 'SYSTEM'] as const)(
     const outgoing = await db.contactRequest.findMany({ where: { requesterId: owner } });
     expect(outgoing).toHaveLength(3);
     for (const row of outgoing) {
-      expect(row.message).toBeNull();
-      expect(row.sourceTitle).toBe(row.source === 'PROFILE' ? null : ERASED_PERSONAL_TEXT);
-      expect(row.sourceOrganization).toBe(row.source === 'PROFILE' ? null : ERASED_PERSONAL_TEXT);
+      expect(row.message).toBe(ERASED_PERSONAL_TEXT);
+      expect(row.sourceTitle).toBe(row.source === 'PROFILE' ? null : 'Hedefin kaynak başlığı');
+      expect(row.sourceOrganization).toBe(
+        row.source === 'PROFILE' ? null : 'Hedefin kaynak kurumu',
+      );
     }
     expect(
       (await db.contactRequest.findUniqueOrThrow({ where: { id: incoming.id } })).message,
