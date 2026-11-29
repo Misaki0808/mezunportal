@@ -34,14 +34,12 @@ it('firma hesabı genel üye eylemi kapısından geçmez; başvuru/durum kapıs�
   state.session.mockResolvedValue({ user: { id: 'company-user' }, session: {} });
   state.db.mockReturnValue({
     user: {
-      findUnique: vi
-        .fn()
-        .mockResolvedValue({
-          id: 'company-user',
-          banned: false,
-          banExpires: null,
-          deletedAt: null,
-        }),
+      findUnique: vi.fn().mockResolvedValue({
+        id: 'company-user',
+        banned: false,
+        banExpires: null,
+        deletedAt: null,
+      }),
     },
     membership: { findMany: vi.fn().mockResolvedValue([]) },
     adminGrant: { findMany: vi.fn().mockResolvedValue([]) },
