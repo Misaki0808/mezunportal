@@ -19,8 +19,8 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 
 const STUDENT = [
-  '/ilanlar',
-  '/ilanlar?page=2',
+  '/ilanlar?tur=disaridan',
+  '/ilanlar?tur=disaridan&page=2',
   '/mezunlar',
   '/mezunlar?page=2',
   '/sirketler',
@@ -188,7 +188,7 @@ async function auditLongPostings(page: Page, where: string) {
 
 async function audit(page: Page, path: string, where: string) {
   await page.goto(path, { waitUntil: 'networkidle' });
-  if (path === '/ilanlar') await auditLongPostings(page, where);
+  if (path === '/ilanlar?tur=disaridan') await auditLongPostings(page, where);
   if (path === '/yonetim/ayin-mezunu') {
     await page.locator('main select').first().selectOption({ index: 0 });
     await page.getByRole('button', { name: 'Hikâyeleri göster' }).click();

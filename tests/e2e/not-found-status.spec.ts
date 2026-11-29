@@ -347,6 +347,31 @@ test('SSS, şirket ve yönetim etkinliğinde bulunamayan kayıt gerçek 404', as
         answer: 'Örnek yanıt',
       },
     });
+    // #273 sonrası eski SSS adresi Havuz arşivine gider; fixture da migration sonucunu kurar.
+    const publishedAt = new Date();
+    await db.havuzQuestion.create({
+      data: {
+        id: item.id,
+        departmentIdAtWrite: departmentId,
+        text,
+        status: 'PUBLISHED',
+        isArchive: true,
+        visibleAt: publishedAt,
+        publishedAt,
+        answers: {
+          create: {
+            id: item.id,
+            departmentIdAtWrite: departmentId,
+            text: item.answer,
+            status: 'PUBLISHED',
+            isArchive: true,
+            isSelected: true,
+            visibleAt: publishedAt,
+            publishedAt,
+          },
+        },
+      },
+    });
     return { request, item };
   };
   const ownFaq = await makeFaq(ownDepartment, 'Kendi üniversitemde örnek soru');
@@ -393,6 +418,9 @@ test('SSS, şirket ve yönetim etkinliğinde bulunamayan kayıt gerçek 404', as
     expect((await page.goto(`/yonetim/etkinlikler/${ownEvent.id}`))?.status()).toBe(404);
   } finally {
     await db.campusEvent.deleteMany({ where: { id: { in: [ownEvent.id, foreignEvent.id] } } });
+    await db.havuzQuestion.deleteMany({
+      where: { id: { in: [ownFaq.item.id, foreignFaq.item.id] } },
+    });
     await db.faqItem.deleteMany({ where: { id: { in: [ownFaq.item.id, foreignFaq.item.id] } } });
     await db.faqRequest.deleteMany({
       where: { id: { in: [ownFaq.request.id, foreignFaq.request.id] } },

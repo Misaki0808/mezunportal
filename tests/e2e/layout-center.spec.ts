@@ -1,3 +1,7 @@
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../../src/generated/prisma/client';
+import { CURRENT_CONSENT_VERSIONS } from '../../src/contracts/privacy';
+import { TEST_PERSONAS } from '../../prisma/seed-data';
 import { expect, test, type Page } from './fixture';
 import { waitForHydratedForm } from './hydration';
 import { loginAs } from './login';
@@ -6,6 +10,36 @@ import { loginAs } from './login';
 // Ölçüm tarayıcıdadır: `.app-content`'in her doğrudan çocuğunda ana alana göre sol ve sağ boşluk yaklaşık eşit olmalı (dar sayfa kökleri ortada,
 // geniş liste sayfaları dolu). Başlangıç adımları ve onay ekranında sabit alt çubuk yok, Geri/ana düğme orantılı.
 const SIDE_TOLERANCE = 2;
+
+const db = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+});
+test.afterAll(() => db.$disconnect());
+
+async function openConsent(page: Page) {
+  const user = await db.user.findUniqueOrThrow({ where: { email: TEST_PERSONAS.academic.email } });
+  const last = await db.consent.findFirst({
+    where: { userId: user.id },
+    orderBy: { createdAt: 'desc' },
+    select: { createdAt: true },
+  });
+  // Önceki test bu personayı onaylamış olabilir; silmeden, yeni geri alma kaydı eklenir.
+  const createdAt = new Date(Math.max(Date.now(), (last?.createdAt.getTime() ?? 0) + 1));
+  await db.consent.createMany({
+    data: (['PRIVACY_NOTICE', 'TERMS_OF_USE'] as const).map((documentType) => ({
+      userId: user.id,
+      documentType,
+      version: CURRENT_CONSENT_VERSIONS[documentType],
+      granted: false,
+      createdAt,
+    })),
+  });
+  await page.goto('/giris/test?persona=academic');
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Test hesabıyla giriş yap' }).click();
+  await page.waitForURL(/\/onay/);
+  await page.waitForLoadState('networkidle');
+}
 
 async function measure(page: Page) {
   return page.evaluate(() => {
@@ -59,11 +93,7 @@ test.describe('masaüstü 1440: içerik ortalanır', () => {
 
   test('onay ekranı (rıza öncesi) ortalanır', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto('/giris/test?persona=academic');
-    await page.waitForLoadState('networkidle');
-    await page.getByRole('button', { name: 'Test hesabıyla giriş yap' }).click();
-    await page.waitForURL(/\/onay/);
-    await page.waitForLoadState('networkidle');
+    await openConsent(page);
     for (const child of await measure(page))
       expect(Math.abs(child.left - child.right), `/onay: ${child.name}`).toBeLessThanOrEqual(
         SIDE_TOLERANCE,
@@ -113,11 +143,7 @@ test.describe('sabit alt çubuk yok, düğme oranı', () => {
 
   test('onay ekranı: kaydet listenin sonunda, sabit çubuk yok', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto('/giris/test?persona=academic');
-    await page.waitForLoadState('networkidle');
-    await page.getByRole('button', { name: 'Test hesabıyla giriş yap' }).click();
-    await page.waitForURL(/\/onay/);
-    await page.waitForLoadState('networkidle');
+    await openConsent(page);
     await expect(page.locator('[data-action-bar-frame]')).toHaveCount(0);
     const save = page.getByRole('button', { name: 'Seçimlerimi kaydet' });
     expect(await save.evaluate((node) => getComputedStyle(node.parentElement!).position)).not.toBe(
@@ -171,11 +197,7 @@ test.describe('odaklanan alan sabit başlığın altında kalmaz (390)', () => {
     page,
   }) => {
     test.setTimeout(90_000);
-    await page.goto('/giris/test?persona=academic');
-    await page.waitForLoadState('networkidle');
-    await page.getByRole('button', { name: 'Test hesabıyla giriş yap' }).click();
-    await page.waitForURL(/\/onay/);
-    await page.waitForLoadState('networkidle');
+    await openConsent(page);
     await waitForHydratedForm(page, 'Seçimlerimi kaydet');
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const scrolledBefore = await page.evaluate(() => window.scrollY);
