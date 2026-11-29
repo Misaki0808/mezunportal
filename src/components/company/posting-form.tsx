@@ -5,9 +5,11 @@ import { useTranslations } from 'next-intl';
 import { Button, Checkbox, Field, Input, Select, Textarea, useAction } from '@/components/ui';
 import { companyPostingSchema } from '@/contracts/company-postings';
 import { submitCompanyPosting } from '@/server/actions/company-postings';
+import { useHydrated } from '@/hooks/use-hydrated';
 
 export function CompanyPostingForm() {
   const t = useTranslations('companyAccount');
+  const hydrated = useHydrated();
   const jobs = useTranslations('jobs');
   const router = useRouter();
   const action = useAction();
@@ -22,6 +24,7 @@ export function CompanyPostingForm() {
   const refs = useRef<Record<string, HTMLElement | null>>({});
   return (
     <form
+      data-hydrated={hydrated || undefined}
       className="space-y-4 rounded-card border border-border bg-surface p-5"
       noValidate
       onSubmit={(event) => {

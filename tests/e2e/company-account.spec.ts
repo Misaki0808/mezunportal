@@ -196,6 +196,29 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
         true,
       );
     }
+    await page.goto(`/firma/adaylar/${seekerRef}/iletisim`);
+    await waitForHydratedForm(page, 'İstek gönder');
+    await page.getByLabel('E-posta', { exact: true }).check();
+    await page.getByRole('button', { name: 'İstek gönder' }).click();
+    await expect(page.getByText('İsteğin gönderildi.').first()).toBeVisible();
+    const request = await db.contactRequest.findFirstOrThrow({
+      where: { targetId: author.id, requesterCompanyId: { not: null } },
+    });
+    expect(request.source).toBe('SEEKER_PROFILE');
+    await page.goto('/firma/ilanlarim/yeni');
+    await waitForHydratedForm(page, 'İlan ver');
+    await page.getByLabel('Pozisyon adı').fill('Sentetik staj pozisyonu');
+    await page.getByLabel('Konum').fill('İstanbul');
+    await page
+      .getByLabel('Açıklama')
+      .fill('Bu ilan uygulama sınaması için yeterince uzun bir açıklamadır.');
+    await page.getByLabel('HTTPS başvuru bağlantısı').fill('https://example.com/basvuru');
+    await page
+      .getByLabel('Son başvuru tarihi')
+      .fill(new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10));
+    await page.getByRole('button', { name: 'İlan ver' }).click();
+    await expect(page).toHaveURL(/\/firma\/ilanlarim$/);
+    await expect(page.getByText('Sentetik staj pozisyonu')).toBeVisible();
     await page.goto('/profil');
     await expect(page.getByText(/yetkin|yetki/i).first()).toBeVisible();
   } finally {

@@ -7,6 +7,7 @@ import { companyContactSchema, type CompanyContactTarget } from '@/contracts/com
 import { sendContactRequestSchema } from '@/contracts/contact-request';
 import { type ContactField } from '@/contracts/privacy';
 import { requestCompanyContact } from '@/server/actions/company-contact';
+import { useHydrated } from '@/hooks/use-hydrated';
 
 export function CompanyContactForm({
   target,
@@ -16,6 +17,7 @@ export function CompanyContactForm({
   fields: ContactField[];
 }) {
   const t = useTranslations('companyAccount');
+  const hydrated = useHydrated();
   const labels = useTranslations('privacyScreens.fields');
   const [selected, setSelected] = useState<ContactField[]>([]);
   const [message, setMessage] = useState('');
@@ -38,6 +40,7 @@ export function CompanyContactForm({
     </div>
   ) : (
     <form
+      data-hydrated={hydrated || undefined}
       className="space-y-4 rounded-card border border-border bg-surface p-5"
       noValidate
       onSubmit={(event) => {
