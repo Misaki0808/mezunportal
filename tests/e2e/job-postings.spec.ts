@@ -857,6 +857,19 @@ test('4. sınıf öğrencinin kişisel projesi onaydan sonra yalnız rolüyle g�
     await expect(reader!).toHaveURL(/q=/);
     await expect(reader!.getByLabel('Pozisyon veya kurum ara')).toHaveValue(title);
     await expect(reader!.getByRole('heading', { name: title })).toHaveCount(0);
+    await expect(reader!.getByRole('heading', { name: 'Henüz ilan bulunamadı' })).toBeVisible();
+    if (process.env.R1_SHOT_DIR) {
+      for (const [width, height] of [
+        [390, 844],
+        [1440, 900],
+      ] as const) {
+        await reader!.setViewportSize({ width, height });
+        await reader!.screenshot({
+          path: `${process.env.R1_SHOT_DIR}/bos-sekme-${width}.png`,
+          fullPage: true,
+        });
+      }
+    }
   } finally {
     await Promise.all(contexts.map((context) => context.close().catch(() => undefined)));
     postingId ??= (
