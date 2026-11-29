@@ -208,11 +208,21 @@ describe('seed gerçekten GÖRÜNÜR içerik üretir (servisler k-anonimlik eşi
   });
 
   it('öğrenci üç yayında ilanı görür; incelemede ve taslak ilan görünmez', async () => {
-    const result = await searchJobPostings({ db }, viewer, {});
-    const seeded = result.items.filter((item) => POSTINGS.includes(item.id));
-    expect(seeded.map((i) => i.id).sort()).toEqual(
-      [POSTINGS[0]!, POSTINGS[1]!, POSTINGS[2]!].sort(),
-    );
+    const personal = await searchJobPostings({ db }, viewer, { section: 'PERSONAL' });
+    const external = await searchJobPostings({ db }, viewer, { section: 'EXTERNAL' });
+    const idsIn = (items: typeof personal.items) =>
+      items
+        .filter((item) => POSTINGS.includes(item.id))
+        .map((item) => item.id)
+        .sort();
+    const personalIds = idsIn(personal.items);
+    const externalIds = idsIn(external.items);
+    expect(personalIds).toEqual([POSTINGS[1]!]);
+    expect(externalIds).toEqual([POSTINGS[0]!, POSTINGS[2]!].sort());
+    const visible = [...personalIds, ...externalIds].sort();
+    expect(visible).toEqual([POSTINGS[0]!, POSTINGS[1]!, POSTINGS[2]!].sort());
+    expect(visible).not.toContain(POSTINGS[3]);
+    expect(visible).not.toContain(POSTINGS[4]);
   });
 
   it('mülakat tüyoları: her örnek şirket en az üç farklı yazardan ortak soru gösterir', async () => {
