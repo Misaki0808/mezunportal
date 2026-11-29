@@ -66,6 +66,41 @@ it('firma ilanı yalnız dış bağlantılıdır, aynı üniversitede görünür
     select: { id: true, companyId: true, departmentId: true },
   });
   const company = { userId, account };
+  // Ham yazımda bile firma bağlamı başka bir kişiye veya iletişimli ilana bağlanamaz.
+  await expect(
+    db.jobPosting.create({
+      data: {
+        authorId: admin,
+        companyAccountId: account.id,
+        companyId: account.companyId,
+        departmentIdAtWrite: account.departmentId,
+        kind: 'JOB',
+        applyMethod: 'URL',
+      },
+    }),
+  ).rejects.toThrow();
+  await expect(
+    db.jobPosting.create({
+      data: {
+        authorId: userId,
+        companyAccountId: account.id,
+        companyId: account.companyId,
+        departmentIdAtWrite: account.departmentId,
+        kind: 'JOB',
+        applyMethod: 'CONTACT_REQUEST',
+      },
+    }),
+  ).rejects.toThrow();
+  await expect(
+    db.contactRequest.create({
+      data: {
+        requesterId: admin,
+        requesterCompanyId: account.id,
+        targetId: reader,
+        fields: ['EMAIL'],
+      },
+    }),
+  ).rejects.toThrow();
   const now = new Date('2030-06-20T09:00:00Z');
   const input = {
     kind: 'INTERNSHIP' as const,
