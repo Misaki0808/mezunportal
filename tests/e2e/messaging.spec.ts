@@ -158,22 +158,36 @@ test('istek → kabul → mesaj → hafif yenileme → okundu ve silme;390/1440'
       ).body,
     ).toBeNull();
     // Uzun içerikle masaüstü sohbet paneli ve telefonun sabit yazma alanı ölçülür.
-    await db.message.createMany({data: Array.from({length: 40}, (_, i) => ({conversationId: conversation.id, senderId: bId, position: i + 3, body: `Uzun satır ${i} ` + 'İ'.repeat(1500)}))});
-    await db.conversation.update({where: {id: conversation.id}, data: {messageCount: 42}});
+    await db.message.createMany({
+      data: Array.from({ length: 40 }, (_, i) => ({
+        conversationId: conversation.id,
+        senderId: bId,
+        position: i + 3,
+        body: `Uzun satır ${i} ` + 'İ'.repeat(1500),
+      })),
+    });
+    await db.conversation.update({ where: { id: conversation.id }, data: { messageCount: 42 } });
     await page.reload();
     await expect(thread(page).getByText(/^Uzun satır 39 /)).toBeVisible();
-    for (const width of [390,1440]) {
-      await page.setViewportSize({width,height:900});
-      const composer = thread(page).getByRole('textbox', {name: 'Mesajın'});
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      await expect(composer).toBeInViewport({ratio:1});
-      if(width === 1440){
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const composer = thread(page).getByRole('textbox', { name: 'Mesajın' });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+      await expect(composer, `Yazma alanı ${width}px görünür kalmalı`).toBeInViewport({ ratio: 1 });
+      if (width === 1440) {
         const log = thread(page).getByRole('log');
-        expect(await log.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
-        const side = page.locator('aside').filter({has:page.locator('#message-chats')});
+        expect(await log.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+        const side = page.locator('aside').filter({ has: page.locator('#message-chats') });
         await expect(side).toBeVisible();
-        const left=await side.boundingBox(), right=await thread(page).boundingBox();
-        expect(left!.x+left!.width).toBeLessThanOrEqual(right!.x);
+        const left = await side.boundingBox(),
+          right = await thread(page).boundingBox();
+        expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x);
+      }
+      if (process.env.MESSAGING_EVIDENCE_DIR) {
+        mkdirSync(process.env.MESSAGING_EVIDENCE_DIR, { recursive: true });
+        await page.screenshot({path: join(process.env.MESSAGING_EVIDENCE_DIR, `messaging-long-${width}.png`), fullPage: false});
       }
     }
   } finally {
@@ -230,7 +244,8 @@ test('ret ve engel açıklanmaz; engel kaldırılır ve istek alma ayarı kapat�
     await expect
       .poll(() => db.messageBlock.count({ where: { blockerId: bId, blockedId: aId } }))
       .toBe(0);
-    await peer.getByRole('switch').uncheck();
+    await peer.getByRole('switch').click();
+    await expect(peer.getByRole('switch')).not.toBeChecked();
     await expect
       .poll(
         async () => (await db.user.findUniqueOrThrow({ where: { id: bId } })).messageRequestsOpen,
@@ -285,7 +300,11 @@ test('şikâyet yalnız tek mesajı yöneticiye açar; karar kopyayı siler ve s
       .getByRole('dialog')
       .getByRole('button', { name: 'Şikâyeti gönder', exact: true })
       .click();
-    await expect.poll(() => db.messageReport.count({ where: { senderId: bId, reporterId: aId, status: 'OPEN' } })).toBe(1);
+    await expect
+      .poll(() =>
+        db.messageReport.count({ where: { senderId: bId, reporterId: aId, status: 'OPEN' } }),
+      )
+      .toBe(1);
     const report = await db.messageReport.findFirstOrThrow({
       where: { senderId: bId, reporterId: aId, status: 'OPEN' },
     });

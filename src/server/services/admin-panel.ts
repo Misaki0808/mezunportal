@@ -195,7 +195,8 @@ export async function getAdminOverview(
           pendingReferrals,
           pendingCampusEvents,
           pendingAlumniStories: Number(pendingAlumniStoriesRows[0]!.count),
-          openReports: openExperienceReports + openJobReports + openMessageReports + openHavuzReports,
+          openReports:
+            openExperienceReports + openJobReports + openMessageReports + openHavuzReports,
           suspendedUsers,
           openUnmatchedValues: unmatched,
         },

@@ -20,8 +20,14 @@ export const dynamic = 'force-dynamic';
 export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [thread, list] = await Promise.all([
-    requestConversation(id).catch((error: unknown) => { unstable_rethrow(error); return null; }),
-    listConversations().catch((error: unknown) => { unstable_rethrow(error); return null; }),
+    requestConversation(id).catch((error: unknown) => {
+      unstable_rethrow(error);
+      return null;
+    }),
+    listConversations().catch((error: unknown) => {
+      unstable_rethrow(error);
+      return null;
+    }),
   ]);
   if (!thread) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (!thread.ok) {
@@ -30,16 +36,18 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   }
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
-      {list?.ok && (
-        <aside className="hidden lg:block">
-          <ListRefresher intervalMs={30_000} />
+      <aside className="hidden lg:block">
+        <ListRefresher intervalMs={30_000} />
+        {list?.ok ? (
           <ConversationList
             list={list.data}
             activeId={id}
             actions={{ respond: respondMessageRequest }}
           />
-        </aside>
-      )}
+        ) : (
+          <ErrorState errorCode={list && !list.ok ? list.errorCode : 'SERVER_UNEXPECTED'} />
+        )}
+      </aside>
       <div className="lg:h-[calc(100dvh-9rem)]">
         <ConversationThread
           key={id}

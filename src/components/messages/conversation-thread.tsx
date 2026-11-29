@@ -254,7 +254,7 @@ export function ConversationThread({
     <section
       data-hydrated={hydrated ? 'true' : undefined}
       aria-label={t('thread.label', { name: counterpart.name })}
-      className="flex min-h-0 flex-col"
+      className="flex min-h-0 min-w-0 flex-col lg:h-full"
     >
       <BackLink href="/mesajlar" className="lg:hidden">
         {t('back')}
@@ -361,7 +361,7 @@ export function ConversationThread({
                   {!message.deleted && message.mine && (
                     <button
                       type="button"
-                      className="min-h-9 underline underline-offset-2"
+                      className="min-h-11 underline underline-offset-2"
                       onClick={() => setDialog({ kind: 'delete', message })}
                     >
                       {t('thread.delete')}
@@ -370,7 +370,7 @@ export function ConversationThread({
                   {!message.deleted && !message.mine && (
                     <button
                       type="button"
-                      className="min-h-9 underline underline-offset-2"
+                      className="min-h-11 underline underline-offset-2"
                       onClick={() => setDialog({ kind: 'report', message })}
                     >
                       {t('thread.report')}

@@ -24,7 +24,10 @@ export default async function ReportsPage() {
   });
   if (!havuz) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (!havuz.ok) return <ErrorState errorCode={havuz.errorCode} />;
-  const messages = await listMessageReports({}).catch((error: unknown) => { unstable_rethrow(error); return null; });
+  const messages = await listMessageReports({}).catch((error: unknown) => {
+    unstable_rethrow(error);
+    return null;
+  });
   if (!messages) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (!messages.ok) return <ErrorState errorCode={messages.errorCode} />;
   return (

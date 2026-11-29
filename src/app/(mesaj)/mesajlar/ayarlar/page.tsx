@@ -12,7 +12,10 @@ import {
 export const dynamic = 'force-dynamic';
 
 export default async function MessageSettingsPage() {
-  const result = await getMessageSettings().catch((error: unknown) => { unstable_rethrow(error); return null; });
+  const result = await getMessageSettings().catch((error: unknown) => {
+    unstable_rethrow(error);
+    return null;
+  });
   if (!result) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   if (!result.ok) return <ErrorState errorCode={result.errorCode} />;
   const t = await getTranslations('messaging');

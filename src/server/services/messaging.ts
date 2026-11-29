@@ -753,9 +753,13 @@ export async function blockUser(
     await lockSender(tx, userId, now);
     const key = pairKeyOf(userId, parsed.userId);
     await lockPair(tx, key);
-    const known = await tx.conversation.findUnique({ where: { pairKey: key }, select: { id: true } });
+    const known = await tx.conversation.findUnique({
+      where: { pairKey: key },
+      select: { id: true },
+    });
     // Yalnız ulaşılabilir doğrulanmış kişi ya da zaten yazışılan eski kişi; ayarlardan gizli hesap adı çözülmesin.
-    if (!known && !(await loadReachable(tx, parsed.userId, now))) throw codedNotFound('RESOURCE_NOT_FOUND');
+    if (!known && !(await loadReachable(tx, parsed.userId, now)))
+      throw codedNotFound('RESOURCE_NOT_FOUND');
     await tx.messageBlock.createMany({
       data: [{ blockerId: userId, blockedId: parsed.userId }],
       skipDuplicates: true,

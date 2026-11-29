@@ -86,7 +86,7 @@ function RequestRow({
         </Button>
         <Link
           href={`/mesajlar/${encodeURIComponent(item.id)}`}
-          className="inline-flex min-h-9 items-center px-2 text-base font-medium text-primary underline-offset-2 hover:underline"
+          className="inline-flex min-h-11 items-center px-2 text-base font-medium text-primary underline-offset-2 hover:underline"
         >
           {t('chats.incoming')}
         </Link>

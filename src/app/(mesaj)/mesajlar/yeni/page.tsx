@@ -14,7 +14,10 @@ export default async function NewMessagePage({
 }) {
   const { kime } = await searchParams;
   const targetUserId = typeof kime === 'string' ? kime : '';
-  const result = await getMessageTarget({ targetUserId }).catch((error: unknown) => { unstable_rethrow(error); return null; });
+  const result = await getMessageTarget({ targetUserId }).catch((error: unknown) => {
+    unstable_rethrow(error);
+    return null;
+  });
   if (!result) return <ErrorState errorCode="SERVER_UNEXPECTED" />;
   // Geçersiz ya da eksik hedef de aynı genel "gönderemezsin" ekranına düşer (kimlik taraması bilgi vermez).
   const target = result.ok

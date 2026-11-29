@@ -272,32 +272,56 @@ it('hesap silme ile şikâyet yarışında eski mesaj kopyası yeniden saklanama
 });
 
 it('mesaj dökümü yalnız kendi gönderdiği içerik ve tercihi taşır; karşı taraf kimliği ve mesajı yok', async () => {
-  const { a, b } = await setup(), id = await chat(a, b);
+  const { a, b } = await setup(),
+    id = await chat(a, b);
   await m.sendMessage(db, b, { conversationId: id, body: 'Karşı tarafa ait özel içerik' }, before);
-  const own = await m.sendMessage(db, a, { conversationId: id, body: 'Silinecek kendi içerik' }, before);
+  const own = await m.sendMessage(
+    db,
+    a,
+    { conversationId: id, body: 'Silinecek kendi içerik' },
+    before,
+  );
   await m.deleteMessage(db, a, { messageId: own.message.id }, before);
   await db.user.update({ where: { id: a }, data: { messageRequestsOpen: false } });
   const result = await buildDataExport(db, a, before);
   expect(dataExportSchema.safeParse(result).success).toBe(true);
   expect(result.messaging.requestsOpen).toBe(false);
   expect(result.messaging.sentMessages).toHaveLength(2);
-  expect(result.messaging.sentMessages).toEqual(expect.arrayContaining([
-    expect.objectContaining({body: 'İlk mesaj', deletedAt: null}),
-    expect.objectContaining({id: own.message.id, body: null, deletedAt: before.toISOString()}),
-  ]));
+  expect(result.messaging.sentMessages).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ body: 'İlk mesaj', deletedAt: null }),
+      expect.objectContaining({ id: own.message.id, body: null, deletedAt: before.toISOString() }),
+    ]),
+  );
   const text = JSON.stringify(result.messaging);
-  for (const forbidden of [b, id, 'Karşı tarafa ait özel içerik', 'Silinecek kendi içerik', 'senderId', 'conversationId']) expect(text).not.toContain(forbidden);
-  expect(dataExportSchema.shape.messaging.safeParse({...result.messaging, recipientId: b}).success).toBe(false);
+  for (const forbidden of [
+    b,
+    id,
+    'Karşı tarafa ait özel içerik',
+    'Silinecek kendi içerik',
+    'senderId',
+    'conversationId',
+  ])
+    expect(text).not.toContain(forbidden);
+  expect(
+    dataExportSchema.shape.messaging.safeParse({ ...result.messaging, recipientId: b }).success,
+  ).toBe(false);
 });
 
 it('engel yolu doğrulanmamış yabancının adını ayarlardan açmaz; önceki sohbet kişisi engellenebilir', async () => {
-  const {a, b, inst} = await setup();
-  const hidden = await createUser(db, {name: 'Gizli doğrulanmamış hesap'});
-  await addMembership(db, {userId: hidden, departmentId: inst.deptA1, role: 'STUDENT', status: 'PENDING', entryYear: 2024});
-  expect(await code(m.blockUser(db, a, {userId: hidden}))).toBe('RESOURCE_NOT_FOUND');
+  const { a, b, inst } = await setup();
+  const hidden = await createUser(db, { name: 'Gizli doğrulanmamış hesap' });
+  await addMembership(db, {
+    userId: hidden,
+    departmentId: inst.deptA1,
+    role: 'STUDENT',
+    status: 'PENDING',
+    entryYear: 2024,
+  });
+  expect(await code(m.blockUser(db, a, { userId: hidden }))).toBe('RESOURCE_NOT_FOUND');
   expect(JSON.stringify(await m.getMessageSettings(db, a))).not.toContain(hidden);
-  await chat(a,b);
-  await db.membership.updateMany({where: {userId: b}, data: {endedAt: before}});
-  await m.blockUser(db, a, {userId: b});
-  expect((await m.getMessageSettings(db,a)).blocks.map(block => block.userId)).toEqual([b]);
+  await chat(a, b);
+  await db.membership.updateMany({ where: { userId: b }, data: { endedAt: before } });
+  await m.blockUser(db, a, { userId: b });
+  expect((await m.getMessageSettings(db, a)).blocks.map((block) => block.userId)).toEqual([b]);
 });
