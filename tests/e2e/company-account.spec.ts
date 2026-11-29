@@ -74,6 +74,7 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
       await expect(page).toHaveURL(/\/firma\/basvuru$/);
     }
     await waitForHydratedForm(page, 'Başvuruyu gönder');
+    await expect(page.getByLabel('Firmadaki görevin')).toBeVisible();
     await page.getByLabel('Firma adı').fill(company);
     await page.getByLabel('Firmadaki görevin').fill('İnsan kaynakları');
     await page.getByLabel('Başvurulan bölüm').selectOption({ index: 1 });

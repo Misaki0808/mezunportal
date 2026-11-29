@@ -56,7 +56,7 @@ export default async function CompanyCandidatesPage({
                   number: (page - 1) * result.data.pageSize + index + 1,
                 })}
               >
-                {t('contactTitle')}
+                {t('contactRequestTitle')}
               </Link>
             </li>
           ))}

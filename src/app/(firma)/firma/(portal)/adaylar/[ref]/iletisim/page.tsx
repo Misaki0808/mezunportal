@@ -20,7 +20,7 @@ export default async function CompanyCandidateContact({
       <Link href="/firma/adaylar" className="text-primary underline">
         {t('candidatesTitle')}
       </Link>
-      <h1 className="text-2xl font-bold">{t('contactTitle')}</h1>
+      <h1 className="text-2xl font-bold">{t('contactRequestTitle')}</h1>
       {result.data.canRequest ? (
         <>
           <p>{result.data.title}</p>

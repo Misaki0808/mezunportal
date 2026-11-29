@@ -42,7 +42,7 @@ export default async function CompanyMentorsPage() {
                 href={`/firma/mentorlar/${mentor.id}/iletisim`}
                 aria-label={t('contactMentor', { name: mentor.name })}
               >
-                {t('contactTitle')}
+                {t('contactRequestTitle')}
               </Link>
             </li>
           ))}
