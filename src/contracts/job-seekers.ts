@@ -123,6 +123,9 @@ export const seekerSettingsSchema = z
     consent: z
       .object({ granted: z.boolean(), currentVersion: z.string(), needsAction: z.boolean() })
       .strict(),
+    companyConsent: z
+      .object({ granted: z.boolean(), currentVersion: z.string(), needsAction: z.boolean() })
+      .strict(),
     visible: z.boolean(),
     viewCount: z.number().int().min(0),
     preview: seekerCardSchema.omit({ ref: true }).nullable(),

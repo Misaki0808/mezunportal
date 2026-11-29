@@ -79,6 +79,7 @@ export function jobPostingKindAllowsMethod(
  * kararı 25 ve 28 Kas). İki bölümde de (kişisel ve dışarıdan ilan) aynı yetki geçerlidir (kart 580).
  */
 export const JOB_POSTING_AUTHOR_ROLES = ['ALUMNI', 'ACADEMIC', 'STUDENT'] as const;
+export const JOB_POSTING_PUBLIC_AUTHOR_KINDS = [...JOB_POSTING_AUTHOR_ROLES, 'COMPANY'] as const;
 export type JobPostingAuthorRole = (typeof JOB_POSTING_AUTHOR_ROLES)[number];
 
 export const JOB_POSTING_TITLE_MIN = 3;
@@ -422,7 +423,7 @@ export const jobPostingCardSchema = z
     daysLeft: z.number().int().min(0),
     applyMethod: z.enum(JOB_APPLY_METHODS),
     publishedAt: z.date(),
-    authorKind: z.enum(JOB_POSTING_AUTHOR_ROLES),
+    authorKind: z.enum(JOB_POSTING_PUBLIC_AUTHOR_KINDS),
     /** Dış bağlantılı (`URL`) ilanda bağlantının alan adı (`www.` olmadan); aksi halde `null`. Tam bağlantı yalnız ayrıntıdadır. */
     sourceHost: z.string().nullable(),
     matchTags: z.array(z.object({ slug: z.string(), label: z.string().nullable() })).optional(),

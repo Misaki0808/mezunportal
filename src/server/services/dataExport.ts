@@ -22,6 +22,7 @@ import { sealDataExport } from './dataExportSeal';
 type RequestRow = {
   id: string;
   requesterId: string;
+  requesterCompany: { company: { name: string } } | null;
   targetId: string;
   source: 'PROFILE' | 'JOB_POSTING' | 'SEEKER_PROFILE';
   sourceTitle: string | null;
@@ -40,10 +41,12 @@ function exportRequest(
   row: RequestRow,
   userId: string,
 ): DataExport['contactRequests']['sent'][number] {
-  const { source, sourceTitle, sourceOrganization, ...rest } = row;
+  const { source, sourceTitle, sourceOrganization, requesterCompany, ...rest } = row;
   const hidden = source !== 'PROFILE' && row.requesterId === userId && row.status !== 'APPROVED';
   return {
     ...rest,
+    requesterId: requesterCompany && row.targetId === userId ? null : row.requesterId,
+    requesterCompanyName: requesterCompany?.company.name ?? null,
     targetId: hidden ? null : row.targetId,
     origin:
       source !== 'PROFILE' && sourceTitle !== null && sourceOrganization !== null
@@ -146,6 +149,7 @@ export async function buildDataExport(
         select: {
           id: true,
           requesterId: true,
+          requesterCompany: { select: { company: { select: { name: true } } } },
           targetId: true,
           source: true,
           sourceTitle: true,
@@ -164,6 +168,7 @@ export async function buildDataExport(
         select: {
           id: true,
           requesterId: true,
+          requesterCompany: { select: { company: { select: { name: true } } } },
           targetId: true,
           source: true,
           sourceTitle: true,

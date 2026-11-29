@@ -33,6 +33,7 @@ export const CONSENT_DOCUMENTS = [
   'CROSS_BORDER_TRANSFER',
   /** P2-06 (D20): "staj arıyorum" görünürlüğü; İSTEĞE BAĞLI, her an geri alınır (görünürlük hemen kalkar). */
   'JOB_SEEKER_VISIBILITY',
+  'JOB_SEEKER_COMPANY_VISIBILITY',
   'PROFILE_PHOTO_VISIBILITY',
 ] as const;
 export type ConsentDocument = (typeof CONSENT_DOCUMENTS)[number];
@@ -53,6 +54,7 @@ export const CURRENT_CONSENT_VERSIONS = {
   TERMS_OF_USE: 'taslak-1',
   CROSS_BORDER_TRANSFER: 'taslak-1',
   JOB_SEEKER_VISIBILITY: 'taslak-1',
+  JOB_SEEKER_COMPANY_VISIBILITY: 'taslak-1',
   PROFILE_PHOTO_VISIBILITY: 'taslak-1',
 } as const satisfies Record<ConsentDocument, string>;
 
@@ -205,7 +207,8 @@ export const DATA_EXPORT_UNREADABLE = 'UNREADABLE';
 export const exportedContactRequestSchema = z
   .object({
     id: z.string(),
-    requesterId: z.string(),
+    requesterId: z.string().nullable(),
+    requesterCompanyName: z.string().nullable(),
     /** İlan kaynaklı ve `APPROVED` olmayan GİDEN talepte `null` (D7: hedef kimliği onaydan önce açılmaz). */
     targetId: z.string().nullable(),
     /** İlan kaynaklı talepte talep anındaki ilan başlığı ve kurum; doğrudan talepte `null`. */

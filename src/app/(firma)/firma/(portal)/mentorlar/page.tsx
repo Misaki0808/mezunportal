@@ -37,6 +37,13 @@ export default async function CompanyMentorsPage() {
                       value: mentor.rating.toLocaleString('tr-TR', { maximumFractionDigits: 1 }),
                     })}
               </p>
+              <Link
+                className="press-control inline-flex min-h-11 items-center font-semibold text-primary underline"
+                href={`/firma/mentorlar/${mentor.id}/iletisim`}
+                aria-label={t('contactMentor', { name: mentor.name })}
+              >
+                {t('contactRequestTitle')}
+              </Link>
             </li>
           ))}
         </ol>

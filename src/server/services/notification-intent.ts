@@ -32,6 +32,7 @@ const generic = z
       '/hesap/sss',
       '/sss',
       '/ilanlarim',
+      '/firma/ilanlarim',
       '/hesap/referanslar',
     ]),
   })

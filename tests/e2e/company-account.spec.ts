@@ -5,6 +5,7 @@ import { waitForHydratedForm } from './hydration';
 import { startEmailWorker, stopEmailWorker } from './email-worker';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../src/generated/prisma/client';
+import { CURRENT_CONSENT_VERSIONS } from '../../src/contracts/privacy';
 
 const expect = baseExpect.configure({ timeout: 20_000 });
 
@@ -71,6 +72,7 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
       await expect(page).toHaveURL(/\/firma\/basvuru$/);
     }
     await waitForHydratedForm(page, 'Başvuruyu gönder');
+    await expect(page.getByLabel('Firmadaki görevin')).toBeVisible();
     await page.getByLabel('Firma adı').fill(company);
     await page.getByLabel('Firmadaki görevin').fill('İnsan kaynakları');
     await page.getByLabel('Başvurulan bölüm').selectOption({ index: 1 });
@@ -152,6 +154,20 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
         entryYear: 2023,
       },
     });
+    const seekerRef = randomUUID();
+    await db.profile.create({
+      data: { userId: author.id, seekingInternship: true, seekerRef, headline: 'Staj adayı' },
+    });
+    await db.consent.createMany({
+      data: (['JOB_SEEKER_VISIBILITY', 'JOB_SEEKER_COMPANY_VISIBILITY'] as const).map(
+        (documentType) => ({
+          userId: author.id,
+          documentType,
+          version: CURRENT_CONSENT_VERSIONS[documentType],
+          granted: true,
+        }),
+      ),
+    });
     const experienceIds: string[] = [];
     for (const isAnonymous of [false, true]) {
       const experience = await db.experience.create({
@@ -195,6 +211,43 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
     expect(experienceBody).not.toContain(author.name);
     expect(experienceBody).not.toContain(author.email);
     await expect(page.getByText('Sentetik deneyim kurumu')).toHaveCount(2);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const response = await page.goto('/firma/adaylar');
+      const body = await response!.text();
+      expect(body).not.toContain(author.id);
+      expect(body).not.toContain(author.name);
+      expect(body).not.toContain(author.email);
+      await expect(page.getByRole('heading', { name: 'Adaylar' })).toBeVisible();
+      await expect(page.getByText('Staj adayı')).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath(`adaylar-${width}.png`), fullPage: true });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+    }
+    await page.goto(`/firma/adaylar/${seekerRef}/iletisim`);
+    await waitForHydratedForm(page, 'İstek gönder');
+    await page.getByLabel('E-posta', { exact: true }).check();
+    await page.getByRole('button', { name: 'İstek gönder' }).click();
+    await expect(page.getByText('İsteğin gönderildi.').first()).toBeVisible();
+    const request = await db.contactRequest.findFirstOrThrow({
+      where: { targetId: author.id, requesterCompanyId: { not: null } },
+    });
+    expect(request.source).toBe('SEEKER_PROFILE');
+    await page.goto('/firma/ilanlarim/yeni');
+    await waitForHydratedForm(page, 'İlan ver');
+    await page.getByLabel('Pozisyon adı').fill('Sentetik staj pozisyonu');
+    await page.getByLabel('Konum').fill('İstanbul');
+    await page
+      .getByLabel('Açıklama')
+      .fill('Bu ilan uygulama sınaması için yeterince uzun bir açıklamadır.');
+    await page.getByLabel('HTTPS başvuru bağlantısı').fill('https://example.com/basvuru');
+    await page
+      .getByLabel('Son başvuru tarihi')
+      .fill(new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10));
+    await page.getByRole('button', { name: 'İlan ver' }).click();
+    await expect(page).toHaveURL(/\/firma\/ilanlarim$/);
+    await expect(page.getByText('Sentetik staj pozisyonu')).toBeVisible();
     const posting = await db.jobPosting.findFirstOrThrow({
       where: { status: 'PUBLISHED' },
       select: { id: true },

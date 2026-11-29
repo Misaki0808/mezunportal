@@ -145,12 +145,14 @@ export function ContactList({
                     />
                   )}
                 <h2 className="break-words text-lg font-semibold">
-                  {item.counterpart &&
-                  !(box === 'OUTGOING' && item.origin && item.status !== 'APPROVED')
-                    ? item.counterpart.name
-                    : item.origin
-                      ? item.origin.title
-                      : null}
+                  {item.companyRequester
+                    ? item.companyRequester.name
+                    : item.counterpart &&
+                        !(box === 'OUTGOING' && item.origin && item.status !== 'APPROVED')
+                      ? item.counterpart.name
+                      : item.origin
+                        ? item.origin.title
+                        : null}
                 </h2>
                 {item.origin && (
                   <p className="mt-1 break-words text-base text-fg-muted">
@@ -165,10 +167,11 @@ export function ContactList({
                     )}
                   </p>
                 )}
-                {(!item.counterpart ||
-                  (box === 'OUTGOING' && item.origin && item.status !== 'APPROVED')) && (
-                  <p className="mt-1 text-base text-fg-muted">{t('originHidden')}</p>
-                )}
+                {!item.companyRequester &&
+                  (!item.counterpart ||
+                    (box === 'OUTGOING' && item.origin && item.status !== 'APPROVED')) && (
+                    <p className="mt-1 text-base text-fg-muted">{t('originHidden')}</p>
+                  )}
                 <p className="mt-1 text-base text-fg-muted">
                   {format.dateTime(item.createdAt, {
                     dateStyle: 'medium',

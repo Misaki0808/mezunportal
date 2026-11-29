@@ -164,6 +164,7 @@ describe('ayarlar ve beyan', () => {
       termYear: 2031,
       termSeason: 'SUMMER',
       consent: { granted: true, currentVersion: 'taslak-1', needsAction: false },
+      companyConsent: { granted: false, currentVersion: 'taslak-1', needsAction: false },
       visible: true,
       viewCount: 3,
       preview: { ...card, ref: undefined },

@@ -160,6 +160,7 @@ it('veri dökümüne karşı tarafın iletişim/kullanıcı nesnesi eklenemez', 
   const request = {
     id: 'r1',
     requesterId: 'u1',
+    requesterCompanyName: null,
     targetId: 'u2',
     origin: null,
     fields: ['EMAIL'],
@@ -171,6 +172,13 @@ it('veri dökümüne karşı tarafın iletişim/kullanıcı nesnesi eklenemez', 
     closedAt: null,
   };
   expect(exportedContactRequestSchema.safeParse(request).success).toBe(true);
+  expect(
+    exportedContactRequestSchema.safeParse({
+      ...request,
+      requesterId: null,
+      requesterCompanyName: 'Firma',
+    }).success,
+  ).toBe(true);
   // D7: ilan kaynaklı onaysız giden talepte hedef kimliği null; origin yalnız başlık + kurum (kimlik/ad eklenemez)
   const hidden = {
     ...request,
