@@ -40,8 +40,9 @@ test('mezun: iletişim kararı sonrası odak, bağlama uygun ret, açık mentor 
   try {
     await loginAs(page, 'alumniMentor');
     await page.goto('/hesap/iletisim');
-    await page.locator('[data-hydrated="true"]').waitFor();
-    await page.getByRole('button', { name: 'Onayla', exact: true }).first().click();
+    const firstApprove = page.getByRole('button', { name: 'Onayla', exact: true }).first();
+    await waitForFormReady(firstApprove);
+    await firstApprove.click();
     const remaining = page.getByRole('button', { name: 'Onayla', exact: true });
     await expect(remaining).toHaveCount(1);
     await expect(remaining).toBeFocused();

@@ -19,6 +19,7 @@ import { codedConflict, codedNotFound, codedValidation } from '@/lib/errors';
 import { effectiveLevel, fieldAccess } from '../rules/visibility';
 import { accountStatusOf } from '../rules/authorization';
 import { loadVisibilityLevels } from './privacy';
+import { contactRequestOrigin } from './contact-request-history';
 import { emitEvent } from './event';
 import { stageNotification } from './notification-intent';
 import { RATE_LIMITS, consumeRateLimit } from './rateLimit';
@@ -292,19 +293,6 @@ export async function listContactRequests(
     sourceTitle: true,
     sourceOrganization: true,
   } as const;
-  const originOf = (row: {
-    source: 'PROFILE' | 'JOB_POSTING' | 'SEEKER_PROFILE';
-    sourceTitle: string | null;
-    sourceOrganization: string | null;
-  }) =>
-    row.source !== 'PROFILE' && row.sourceTitle !== null && row.sourceOrganization !== null
-      ? {
-          kind: row.source,
-          title: row.sourceTitle,
-          organization: row.sourceOrganization,
-        }
-      : null;
-
   let items: ContactRequestItem[];
   if (input.box === 'INCOMING') {
     // Gelen kutusunda talep edenin YALNIZ kimliği ve adı seçilir; iletişim alanı sorguya bile girmez.
@@ -321,14 +309,17 @@ export async function listContactRequests(
         ...row,
         counterpart: requesterCompany ? null : { userId: requester.id, name: requester.name },
         companyRequester: requesterCompany ? { name: requesterCompany.company.name } : null,
-        origin: originOf({ source, sourceTitle, sourceOrganization }),
+        origin: contactRequestOrigin({ source, sourceTitle, sourceOrganization }),
         revealed: null,
       }),
     );
   } else {
     const rows = await db.contactRequest.findMany({
       ...base,
-      select: { ...common, target: { select: { id: true, name: true, email: true, phone: true } } },
+      select: {
+        ...common,
+        target: { select: { id: true, name: true, email: true, phone: true, deletedAt: true } },
+      },
     });
     const approvedTargets = rows
       .filter((row) => row.status === 'APPROVED')
@@ -341,7 +332,10 @@ export async function listContactRequests(
         source !== 'PROFILE' && row.status !== 'APPROVED'
           ? null
           : { userId: target.id, name: target.name },
-      origin: originOf({ source, sourceTitle, sourceOrganization }),
+      origin: contactRequestOrigin(
+        { source, sourceTitle, sourceOrganization },
+        target.deletedAt !== null,
+      ),
       revealed:
         row.status === 'APPROVED'
           ? revealFor(row.fields, levels.get(target.id) ?? new Map(), target)

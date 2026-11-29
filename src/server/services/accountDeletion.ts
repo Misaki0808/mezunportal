@@ -13,6 +13,7 @@ import { RATE_LIMITS, consumeRateLimit } from './rateLimit';
 import { eraseExperienceContent } from './experiencePrivacy';
 import { eraseMessagingData } from './messaging-erasure';
 import { eraseHavuzContent } from './havuz-privacy';
+import { DELETED_CANDIDATE_TITLE, ERASED_PERSONAL_TEXT } from './contact-request-history';
 
 /**
  * Hesap silme (P1-03, K-09). Kullanıcı satırı SİLİNMEZ, anonimleştirilir: rıza ve işlem kaydı hukuki
@@ -24,9 +25,8 @@ import { eraseHavuzContent } from './havuz-privacy';
  * profil kalemleri (eğitim, pozisyon, dil, sertifika, beceri, staj davetleri) de aynı işlemde silinir (P1-05).
  */
 
-export const DELETED_USER_NAME = 'Silinmiş kullanıcı';
-/** SQL'de boş geçilemeyen tarihsel alanlarda kişisel veri taşımayan sabit yer tutucu. */
-export const ERASED_PERSONAL_TEXT = messages.privacyScreens.erasedPersonalText;
+export const DELETED_USER_NAME = messages.privacyScreens.deletedUser;
+export { ERASED_PERSONAL_TEXT };
 // SQL şifreli biçim kısıtını korur; geçerli şifreli jeton değildir ve ACTIVE yapılmaz.
 export const ERASED_GOOGLE_TOKEN = 'v1.erased.erased.erased';
 // Teslimin 25 sn bütçesi içindeki User kilidini beklemeye ve temizliğe pay bırak.
@@ -239,13 +239,17 @@ export async function deleteAccount(
       data: { reporterId: null, reason: ERASED_PERSONAL_TEXT },
     });
 
-    // Karşı tarafın tarihçesi kalır; gönderenin serbest metni tüm kaynak/durumlarda temizlenir.
+    // Talep notu gönderenin, kart veya ilan özeti hedefin metnidir.
     await tx.contactRequest.updateMany({
-      where: { requesterId: userId },
-      data: { message: null },
+      where: { requesterId: userId, message: { not: null } },
+      data: { message: ERASED_PERSONAL_TEXT },
     });
     await tx.contactRequest.updateMany({
-      where: { requesterId: userId, source: { not: 'PROFILE' } },
+      where: { targetId: userId, source: 'SEEKER_PROFILE' },
+      data: { sourceTitle: DELETED_CANDIDATE_TITLE },
+    });
+    await tx.contactRequest.updateMany({
+      where: { targetId: userId, source: 'JOB_POSTING' },
       data: { sourceTitle: ERASED_PERSONAL_TEXT, sourceOrganization: ERASED_PERSONAL_TEXT },
     });
 

@@ -272,7 +272,7 @@ kuralları değişmez. Aydınlatma metni değiştiğinde sürüm artırılır ve
   Deneyim taslak/bekleyen/ret kayıtları her iki seçimde silinir; anonimleştirme yalnız yayınlanmış
   deneyimi yazar bağı kopuk bırakır. Kişinin şikâyet metinleri silinir. Deneyim yazımı aynı User kilidini alır.
   Hesap silmede yasak gerekçesi, karar verilmiş belge ret gerekçesi, ilan şikâyeti gerekçesi ve
-  gönderilmiş iletişim taleplerinin mesaj/kaynak metinleri temizlenir; karşı tarafın tarihçesi kalır.
+  iletişim talebinde silinen tarafın metni yer tutucuya döner. Aday başlığı temizlenir ve tarihçe bölüm adıyla kalır.
   SQL'nin boş geçirmediği tarihsel metinlerde yalnız sabit, kişisel veri içermeyen temizlendi ifadesi saklanır.
   Bağlayan yönetici silinirse Google bağlantısı NEEDS_RECONNECT olur; etiket ve eski şifreli jeton kaldırılır,
   adaptör önbelleği sıfırlanır; ayrı süreçlerdeki adaptör de her çağrıda kalıcı bağlantı durumunu denetler.

@@ -14,6 +14,7 @@ import { experienceFields, experienceSelect } from './experienceProjection';
 import { logFields } from '../unexpected-log';
 import { getStorage, type StorageAdapter } from '../external/storage';
 import { sealDataExport } from './dataExportSeal';
+import { contactRequestOrigin } from './contact-request-history';
 
 /**
  * Veri dökümü (KVKK m. 11): YALNIZ kullanıcının kendi verisi. İletişim taleplerinde karşı taraf yalnız
@@ -24,6 +25,7 @@ type RequestRow = {
   requesterId: string;
   requesterCompany: { company: { name: string } } | null;
   targetId: string;
+  target: { deletedAt: Date | null };
   source: 'PROFILE' | 'JOB_POSTING' | 'SEEKER_PROFILE';
   sourceTitle: string | null;
   sourceOrganization: string | null;
@@ -41,17 +43,18 @@ function exportRequest(
   row: RequestRow,
   userId: string,
 ): DataExport['contactRequests']['sent'][number] {
-  const { source, sourceTitle, sourceOrganization, requesterCompany, ...rest } = row;
+  const { source, requesterCompany, target, sourceTitle, sourceOrganization, ...rest } = row;
+  const origin = contactRequestOrigin(
+    { source, sourceTitle, sourceOrganization },
+    target.deletedAt !== null,
+  );
   const hidden = source !== 'PROFILE' && row.requesterId === userId && row.status !== 'APPROVED';
   return {
     ...rest,
     requesterId: requesterCompany && row.targetId === userId ? null : row.requesterId,
     requesterCompanyName: requesterCompany?.company.name ?? null,
     targetId: hidden ? null : row.targetId,
-    origin:
-      source !== 'PROFILE' && sourceTitle !== null && sourceOrganization !== null
-        ? { title: sourceTitle, organization: sourceOrganization }
-        : null,
+    origin: origin ? { title: origin.title, organization: origin.organization } : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
@@ -156,6 +159,7 @@ export async function buildDataExport(
           requesterId: true,
           requesterCompany: { select: { company: { select: { name: true } } } },
           targetId: true,
+          target: { select: { deletedAt: true } },
           source: true,
           sourceTitle: true,
           sourceOrganization: true,
@@ -175,6 +179,7 @@ export async function buildDataExport(
           requesterId: true,
           requesterCompany: { select: { company: { select: { name: true } } } },
           targetId: true,
+          target: { select: { deletedAt: true } },
           source: true,
           sourceTitle: true,
           sourceOrganization: true,

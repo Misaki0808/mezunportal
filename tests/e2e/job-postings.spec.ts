@@ -493,7 +493,7 @@ test('1-2-3. sınıf öğrenci ilan paylaşamaz: düğme ve "İlanlarım" yok, n
     await page.screenshot({ path: `${shots}/ucuncu-sinif-ilanlar-1440.png`, fullPage: true });
 });
 
-test('1-2-3. sınıf öğrenci eski taslakla doğrudan /ilanlarim açınca da oluşturma bağlantısı görmez (dolu ve boş); eski kayıt ve düzenleme bağlantısı kalır (kart 577)', async ({
+test('1-2-3. sınıf öğrenci eski taslağı görür; yalnız uygun sınıf düzenleyebilir', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -509,32 +509,27 @@ test('1-2-3. sınıf öğrenci eski taslakla doğrudan /ilanlarim açınca da ol
   const reason =
     'İlanları 4. sınıflar ve mezunlar paylaşabilir. Gördüğün bir ilanı 4. sınıftan bir arkadaşına iletebilirsin.';
   const ids: string[] = [];
-  const create = async (title: string, status: 'DRAFT') =>
-    ids.push(
-      (
-        await db.jobPosting.create({
-          data: {
-            authorId: member.userId,
-            departmentIdAtWrite: member.departmentId,
-            title,
-            status,
-          },
-          select: { id: true },
-        })
-      ).id,
-    );
+  const createDraft = async (authorId: string, departmentIdAtWrite: string, title: string) => {
+    const draft = await db.jobPosting.create({
+      data: { authorId, departmentIdAtWrite, title },
+      select: { id: true },
+    });
+    ids.push(draft.id);
+    return draft.id;
+  };
   try {
     await login(page, 'student');
-    await create('Önceden kalmış taslak 577', 'DRAFT');
+    const oldTitle = 'Önceden kalmış taslak 577';
+    await createDraft(member.userId, member.departmentId, oldTitle);
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.goto('/ilanlarim');
       await expect(page.getByRole('heading', { name: 'İlanlarım', exact: true })).toBeVisible();
-      await expect(page.getByText('Önceden kalmış taslak 577')).toBeVisible();
+      const oldDraft = page.getByRole('listitem').filter({ hasText: oldTitle });
+      await expect(oldDraft).toBeVisible();
       await expect(page.getByRole('link', { name: 'İlan paylaş' })).toHaveCount(0);
       await expect(page.getByText(reason)).toBeVisible();
-      // Eski kayıt okunur, düzenleme yolu kapanmaz (kapatma eylemi birim bekçisinde: manage.test.tsx).
-      await expect(page.getByRole('link', { name: 'Düzenle' })).toHaveCount(1);
+      await expect(oldDraft.getByRole('link', { name: 'Düzenle', exact: true })).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );
@@ -551,12 +546,25 @@ test('1-2-3. sınıf öğrenci eski taslakla doğrudan /ilanlarim açınca da ol
         width,
       );
     }
-    // Karşı deney: 4. sınıf öğrenci aynı sayfada oluşturma bağlantısını görür, sebep satırı yoktur.
+    const senior = await db.membership.findFirstOrThrow({
+      where: { user: { email: TEST_PERSONAS.seniorMentor.email }, role: 'STUDENT', endedAt: null },
+      select: { userId: true, departmentId: true },
+    });
+    const seniorTitle = 'Dördüncü sınıf öğrencisinin taslağı';
+    const seniorDraftId = await createDraft(senior.userId, senior.departmentId, seniorTitle);
     await login(page, 'seniorMentor');
-    await page.goto('/ilanlarim');
-    await expect(page.getByRole('heading', { name: 'İlanlarım', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'İlan paylaş' }).first()).toBeVisible();
-    await expect(page.getByText(reason)).toHaveCount(0);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/ilanlarim');
+      await expect(page.getByRole('heading', { name: 'İlanlarım', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'İlan paylaş' }).first()).toBeVisible();
+      await expect(page.getByText(reason)).toHaveCount(0);
+      const seniorDraft = page.getByRole('listitem').filter({ hasText: seniorTitle });
+      await expect(seniorDraft.getByRole('link', { name: 'Düzenle', exact: true })).toHaveAttribute(
+        'href',
+        `/ilanlar/${seniorDraftId}/duzenle`,
+      );
+    }
   } finally {
     await db.jobPosting.deleteMany({ where: { id: { in: ids } } });
   }
