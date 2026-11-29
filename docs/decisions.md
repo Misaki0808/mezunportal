@@ -1394,7 +1394,7 @@ incremental imleçtir; iki taraf/hesap silme yarışları aynı kullanıcı ve i
 Silme kabulünün açık istisnası (PM592, Seçenek B): silmede `Message.body` NULL olur; önceden şikâyet edilmiş mesajın kopyası yalnız
 şikâyet açıkken delil olarak kalır. Her iki yönetici kararında snapshot yer tutucuya çevrilir. REMOVE mesajı da siler ve aynı mesajın diğer
 açık şikâyetlerini kapatıp kopyalarını temizler. Önceden silinmiş mesaj şikâyet edilemez. Hesap silmede kopya her durumda temizlenir.
-Veri dökümü yalnız kendi gönderdiği mesajlar ve kendi istek alma tercihidir; karşı taraf kimliği ve alınan içerik yoktur.
+Veri dökümü yalnız kendi gönderdiği mesajlar ve kendi istek alma tercihidir; karşı taraf kimliği ve alınan içerik yoktur. Kişisel ilan mesaj girişi aynı ilan kaynaklı D7 onayını bekler; başka ilan veya profil onayı bu kimliği açmaz.
 Aydınlatma taslağı mevcut taslak-1 içinde onay öncesi güncellenir; hoca/hukuk onayı gereği korunur. Tek PR teslim edilir, bağımsız inceleme
 arka taraf ve ekran olarak iki geçiştir (PM592).
 ## 2026-11-29 · Seed ve Prisma geçişli güvenlik düzeltmesi

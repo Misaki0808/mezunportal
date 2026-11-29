@@ -187,7 +187,10 @@ test('istek → kabul → mesaj → hafif yenileme → okundu ve silme;390/1440'
       }
       if (process.env.MESSAGING_EVIDENCE_DIR) {
         mkdirSync(process.env.MESSAGING_EVIDENCE_DIR, { recursive: true });
-        await page.screenshot({path: join(process.env.MESSAGING_EVIDENCE_DIR, `messaging-long-${width}.png`), fullPage: false});
+        await page.screenshot({
+          path: join(process.env.MESSAGING_EVIDENCE_DIR, `messaging-long-${width}.png`),
+          fullPage: false,
+        });
       }
     }
   } finally {

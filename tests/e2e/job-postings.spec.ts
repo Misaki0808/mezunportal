@@ -205,6 +205,7 @@ test('mezun ilan verir, yönetici yayımlar ve öğrenci bulur', async ({ browse
     const html = await student!.content();
     expect(html).not.toContain(writer.id);
     expect(html).not.toContain(writer.name);
+    await expect(student!.getByRole('link', { name: /mesaj gönder/i })).toHaveCount(0);
     await student!.getByRole('link', { name: 'İletişim iste' }).click();
     await expect(student!.getByText(title)).toBeVisible();
     expect(await student!.content()).not.toContain(writer.id);
@@ -236,12 +237,32 @@ test('mezun ilan verir, yönetici yayımlar ve öğrenci bulur', async ({ browse
     await expect(requestCard.getByRole('button', { name: 'Onayı geri al' })).toBeVisible();
     await student!.reload();
     await expect(outgoingCard.getByRole('heading', { name: writer.name })).toBeVisible();
+    await student!.goto(`/ilanlar/${postingId}`);
+    const messageEntry = student!.getByRole('link', { name: /mesaj gönder/i });
+    await expect(messageEntry).toHaveAttribute('href', `/mesajlar/yeni?kime=${writer.id}`);
+    for (const width of [390, 1440]) {
+      await student!.setViewportSize({ width, height: 900 });
+      await expect(messageEntry).toBeVisible();
+      expect(
+        await student!.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      if (process.env.MESSAGING_EVIDENCE_DIR)
+        await student!.screenshot({
+          path: `${process.env.MESSAGING_EVIDENCE_DIR}/posting-entry-${width}.png`,
+        });
+    }
+    await messageEntry.click();
+    await expect(student!.getByRole('textbox', { name: /Mesajın/ })).toBeVisible();
+    await student!.goto('/hesap/iletisim?box=OUTGOING');
     await requestCard.getByRole('button', { name: 'Onayı geri al' }).click();
     await alumni!.getByRole('dialog').getByRole('button', { name: 'Onayı geri al' }).click();
     await expect(requestCard.getByText('Onay geri alındı')).toBeVisible();
     await student!.reload();
     await expect(outgoingCard.getByText('Onay geri alındı', { exact: true })).toBeVisible();
     await expect(outgoingCard).not.toContainText(writer.name);
+    await student!.goto(`/ilanlar/${postingId}`);
+    await expect(student!.getByRole('link', { name: /mesaj gönder/i })).toHaveCount(0);
+    expect(await student!.content()).not.toContain(writer.id);
   } finally {
     await Promise.all(contexts.map((c) => c.close()));
     await db.notificationIntent.deleteMany({

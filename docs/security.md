@@ -212,6 +212,8 @@ Gerekçeler `docs/decisions.md`'dedir (P2-01…P2-13 kayıtları); burada yalnı
 
 ## Mesajlaşma
 
+Kişisel ilandaki mesaj girişi yalnız aynı ilan kaynaklı D7 iletişim talebi onaylandığında yazar kimliğini kullanır. Onay öncesinde ve geri almada bu giriş yazar kimliğini HTML/RSC'ye taşımaz. Mesajlaşmanın istek, engel ve randevu uygunluğu ayrıca denetlenir.
+
 İstek, mesaj, ayar ve şikâyet eylemleri önce doğrulanmış etkin üyeyi ve güncel zorunlu onayı denetler; kimlik oturumdan gelir.
 Konuşma, mesaj ve incremental imleç erişimi yalnız iki katılımcıya açıktır; yabancı kimlikte aynı 404 döner. İstek kabul edilmeden
 ilk gönderen ikinci mesaj yazamaz; alıcı yanıtı kabul sayılır. Onaylı/gerçekleşmiş randevu istisnası sunucuda hesaplanır. Ret ve

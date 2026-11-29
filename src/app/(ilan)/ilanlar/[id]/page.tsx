@@ -1,4 +1,5 @@
 import { PostingDetail } from '@/components/job-postings/detail';
+import { PostingMessageEntry } from '@/components/job-postings/message-entry';
 import { ErrorState } from '@/components/ui';
 import { requestPostingDetail } from '@/app/detail-route';
 import { previewJobPostingContact } from '@/server/actions/job-postings';
@@ -33,6 +34,11 @@ export default async function DetailPage({ params }: { params: Promise<{ id: str
       : null;
   return (
     <PostingDetail
+      messageEntry={
+        applyMethod === 'CONTACT_REQUEST' ? (
+          <PostingMessageEntry postingId={postingId} />
+        ) : undefined
+      }
       canRequestContact={contact?.ok === true && contact.data.canRequest}
       posting={{
         id: postingId,
