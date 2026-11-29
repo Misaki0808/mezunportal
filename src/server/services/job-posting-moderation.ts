@@ -58,6 +58,7 @@ async function lockedPosting(tx: Tx, postingId: string) {
       id: true,
       status: true,
       authorId: true,
+      companyAccountId: true,
       kind: true,
       deadlineOn: true,
       departmentIdAtWrite: true,
@@ -100,6 +101,7 @@ export async function listJobPostingModerationQueue(
         ...MY_POSTING_SELECT,
         authorId: true,
         author: { select: { name: true } },
+        companyAccount: { select: { company: { select: { name: true } } } },
       },
     });
     const page = toPage(rows, parsed.limit);
@@ -122,7 +124,7 @@ export async function listJobPostingModerationQueue(
       items: page.items.map((row) => ({
         ...projectMyPosting(row),
         author: {
-          displayName: row.author.name,
+          displayName: row.companyAccount?.company.name ?? row.author.name,
           role: (JOB_POSTING_AUTHOR_ROLES as readonly string[]).includes(roleOf(row) ?? '')
             ? roleOf(row)
             : null,
@@ -170,7 +172,7 @@ export async function reviewJobPosting(
         type: 'generic',
         event: 'jobPostingPublished',
         eventId: row.id,
-        path: '/ilanlarim',
+        path: row.companyAccountId ? '/firma/ilanlarim' : '/ilanlarim',
       });
       await stageJobMatches(tx, row.id, now);
       // Puan yayınla AYNI işlemde (idempotent; ay tavanı kilit altında). Uzlaştırma güvenlik ağıdır.
@@ -199,7 +201,7 @@ export async function reviewJobPosting(
       type: 'generic',
       event: 'jobPostingRejected',
       eventId: `${row.id}:${now.toISOString()}`,
-      path: '/ilanlarim',
+      path: row.companyAccountId ? '/firma/ilanlarim' : '/ilanlarim',
     });
     return reviewJobPostingOutputSchema.parse({ postingId: row.id, status: 'REJECTED' });
   }, TX_OPTIONS);

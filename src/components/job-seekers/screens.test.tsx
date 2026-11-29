@@ -89,16 +89,40 @@ it('firma görünürlüğü ayrı ve varsayılan kapalı rızadır', async () =>
   fireEvent.click(screen.getByRole('checkbox', { name: /Metni okudum/ }));
   fireEvent.click(company);
   fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
-  await waitFor(() => expect(mocks.consent).toHaveBeenCalledWith({ decisions: [{ documentType: 'JOB_SEEKER_COMPANY_VISIBILITY', version: 'taslak-1', granted: true }] }));
-  expect(mocks.save.mock.invocationCallOrder[0]).toBeLessThan(mocks.consent.mock.invocationCallOrder[1]!);
+  await waitFor(() =>
+    expect(mocks.consent).toHaveBeenCalledWith({
+      decisions: [
+        { documentType: 'JOB_SEEKER_COMPANY_VISIBILITY', version: 'taslak-1', granted: true },
+      ],
+    }),
+  );
+  expect(mocks.save.mock.invocationCallOrder[0]).toBeLessThan(
+    mocks.consent.mock.invocationCallOrder[1]!,
+  );
 });
 it('firma rızası geri alınırken önce erişim kapanır', async () => {
-  renderUi(<SeekerSettingsScreen initial={{ ...initial, seekingInternship: true, visible: true, consent: { ...initial.consent, granted: true }, companyConsent: { ...initial.companyConsent, granted: true } }} />);
+  renderUi(
+    <SeekerSettingsScreen
+      initial={{
+        ...initial,
+        seekingInternship: true,
+        visible: true,
+        consent: { ...initial.consent, granted: true },
+        companyConsent: { ...initial.companyConsent, granted: true },
+      }}
+    />,
+  );
   fireEvent.click(screen.getByRole('checkbox', { name: /Firmalar da aday kartımı görebilsin/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
   await waitFor(() => expect(mocks.save).toHaveBeenCalled());
-  expect(mocks.consent).toHaveBeenCalledWith({ decisions: [{ documentType: 'JOB_SEEKER_COMPANY_VISIBILITY', version: 'taslak-1', granted: false }] });
-  expect(mocks.consent.mock.invocationCallOrder[0]).toBeLessThan(mocks.save.mock.invocationCallOrder[0]!);
+  expect(mocks.consent).toHaveBeenCalledWith({
+    decisions: [
+      { documentType: 'JOB_SEEKER_COMPANY_VISIBILITY', version: 'taslak-1', granted: false },
+    ],
+  });
+  expect(mocks.consent.mock.invocationCallOrder[0]).toBeLessThan(
+    mocks.save.mock.invocationCallOrder[0]!,
+  );
 });
 it('rıza onay kutusu kit onay kutusudur (24 px, tüm satır tıklanır, 44 px hedef)', () => {
   renderUi(<SeekerSettingsScreen initial={initial} />);

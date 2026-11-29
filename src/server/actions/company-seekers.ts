@@ -10,6 +10,12 @@ export async function searchCompanyCandidates(input: SearchSeekersInput = {}) {
     await requireVerifiedCompany('CANDIDATES');
     const parsed = parseInput(searchSeekersSchema, input);
     if (!parsed.ok) return parsed.failure;
-    return actionOk(await withLockedCompany('CANDIDATES', (tx, actor) => searchCompanySeekers(tx, actor.userId, actor.account.departmentId, parsed.data)));
-  } catch (error) { return failAction(error, 'searchCompanyCandidates'); }
+    return actionOk(
+      await withLockedCompany('CANDIDATES', (tx, actor) =>
+        searchCompanySeekers(tx, actor.userId, actor.account.departmentId, parsed.data),
+      ),
+    );
+  } catch (error) {
+    return failAction(error, 'searchCompanyCandidates');
+  }
 }

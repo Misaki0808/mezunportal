@@ -47,7 +47,7 @@ raporlar; bildirim gönderimi. Mezun rehberini açmayı seçenlerin adı ve mesl
 üniversitenin doğrulanmış üyelerinin erişimine sunulur; bu tercih istenildiğinde kapatılabilir.
 Görünürlük tercihini açık tutan mentorların adı, unvanı, şirketi ve eşik uygulanmış destek özeti aynı
 üniversitenin onaylı firma hesaplarına gösterilir; tercih kapatılabilir. Firmalara deneyimlerde yazar
-adı gösterilmez.
+adı gösterilmez. Staj arayan öğrenci ayrıca açık rıza verirse anonim aday kartı ve eşik uygulanmış mentorluk özeti onaylı firmalara gösterilir; bu rıza her an geri alınabilir.
 
 ### 4. Hukuki sebepler
 [Her amaç için KVKK m. 5/2 ve m. 6 kapsamındaki sebepler — hukuk görüşüyle doldurulacak.]
@@ -196,3 +196,12 @@ fotoğrafı ekranından her an geri alabilirim; fotoğrafım hemen gizlenir ve i
 Hesabımı silince fotoğrafım da silinir; veri dökümüm iki türevi içerir. Uygunsuz fotoğraf
 kapsamlı yönetici tarafından gerekçeyle kaldırılabilir. Sürümün kanonik kaynağı
 `CURRENT_CONSENT_VERSIONS.PROFILE_PHOTO_VISIBILITY`; ekrandaki metin katalogdadır.
+
+## Firma hesaplarına aday kartı görünürlüğü — TASLAK, onay bekliyor ⏸
+
+Bu rıza isteğe bağlıdır ve mezunlara görünürlük rızasından ayrıdır. Onay verirseniz staj arayan
+olarak görünürlük ayarınız açıkken, onaylı firma hesapları üniversiteniz kapsamındaki anonim aday
+kartınızı ve eşik uygulanmış mentorluk destek özetinizi görebilir. Onaylı iletişim talebinden önce
+adınız, fotoğrafınız ve iletişim bilgileriniz firmaya açılmaz. Ayarlardan istediğiniz zaman geri
+alabilirsiniz; kartınız firma sonuçlarından hemen çıkar ve firmadan gelen bekleyen aday talepleri
+kapanır.

@@ -1404,3 +1404,11 @@ Silinmiş deneme hesabı veya kapanmış deterministik üyeliği yeniden seed s�
 ## 2026-11-29 · İlanlarda kişisel ve dışarıdan bölüm
 
 Kullanıcı kararı: ilanlar kişisel ve dışarıdan diye ayrılır; kişisel ilana iletişim talebi, dışarıdan ilana asıl HTTPS bağlantısı üzerinden başvurulur. Dördüncü sınıf ve üstü doğrulanmış öğrenci de mezun ve akademisyen gibi kişisel ilan açabilir. Proje / ekip arkadaşı ilanı yalnız kişisel bölümdedir ve kurum zorunlu değildir. D7 korunur: kişisel ilanda yalnız yazarın rolü görünür; adı ve kimliği iletişim talebi onaylanana dek gizlidir. Bölüm seçilmezse kişisel ilanlar açılır; yalnız dışarıdan ilan varsa o bölüm açılır. Bu karar önceki öğrenciye yalnız dış bağlantı kararının yerini alır.
+
+## 2026-11-29 · Firma aday rızası ve iletişim
+
+Öğrencinin firmalara görünürlüğü mezunlara görünürlükten ayrı, varsayılan kapalı bir rızadır; her iki
+rıza da güncelse opak aday kartı ve en az iki farklı mentora dayanan destek özeti açılır. Geri alma
+kartı ve bekleyen firma taleplerini kapatır. Firmadan gelen talepte alıcı yetkilinin kişi adı ve
+kimliği yerine firma adını görür. Firma iletişim talepleri İstanbul takvim gününde 20 ile sınırlıdır.
+Firma ilanları yalnız URL başvurulu dışarıdan ilandır ve puan üretmez.

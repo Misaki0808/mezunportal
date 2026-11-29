@@ -342,9 +342,9 @@ export async function awardJobPostingInTx(
 ): Promise<AwardResult | null> {
   const row = await tx.jobPosting.findUnique({
     where: { id: postingId },
-    select: { authorId: true, status: true, publishedAt: true },
+    select: { authorId: true, status: true, publishedAt: true, companyAccountId: true },
   });
-  if (!row || !row.publishedAt || !['PUBLISHED', 'EXPIRED'].includes(row.status)) return null;
+  if (!row || row.companyAccountId || !row.publishedAt || !['PUBLISHED', 'EXPIRED'].includes(row.status)) return null;
   const publishedAt = row.publishedAt;
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`points:job:${row.authorId}`}, 0))::text`;
   return awardPoint(

@@ -22,6 +22,7 @@ export default async function CompanyLayout({ children }: { children: ReactNode 
     { href: '/firma/adaylar', label: t('candidatesTitle') },
     { href: '/firma/havuz', label: t('havuzTitle') },
     { href: '/firma/deneyimler', label: t('experiencesTitle') },
+    { href: '/firma/ilanlarim', label: t('postingsTitle') },
     { href: '/firma/talepler', label: t('requestsTitle') },
     { href: '/firma/hesap', label: t('accountTitle') },
   ];

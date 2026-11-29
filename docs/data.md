@@ -222,3 +222,7 @@ ve depolama anahtarı içermez. Kanonik alanlar Prisma şemasında, boyut/biçim
 Yeni tablolar ve ilişkiler için kanonik kaynak `prisma/schema.prisma`dır. Ekleyici migration yalnız
 yayımlanmış `FaqItem` içeriğini soru ve seçili cevap olarak taşır; soru kimliği eski bağlantıyı korur,
 yazar ve cevaplayan kimliği kopyalanmaz. Açık eski talepler taşınmaz ve eski SSS tabloları korunur.
+
+Firma aday görünürlüğü ayrı bir isteğe bağlı rıza kaydıyla tutulur; şirket kaynaklı iletişim ve
+ilan ilişkileri ekleyicidir. Kişisel alanlar hesap silmede temizlenir; kaynak ilişkilerinin kanonik
+biçimi için Prisma şemasına bakın.
