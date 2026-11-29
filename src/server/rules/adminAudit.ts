@@ -11,6 +11,8 @@ export { looksLikePersonalData } from '@/lib/personal-data';
  */
 
 export const ADMIN_ACTIONS = {
+  COMPANY_APPROVE: { reasonRequired: true },
+  COMPANY_REJECT: { reasonRequired: true },
   PROFILE_PHOTO_REMOVE: { reasonRequired: true },
   /** Mezun belgesi onayı. */
   DOCUMENT_APPROVE: { reasonRequired: false },
@@ -63,6 +65,7 @@ export type AdminActionName = keyof typeof ADMIN_ACTIONS;
 
 export const AUDIT_TARGET_TYPES = [
   'USER',
+  'COMPANY_ACCOUNT',
   'MEMBERSHIP',
   'GRADUATION_DOCUMENT',
   'EXPERIENCE',
