@@ -1,4 +1,25 @@
 {
+  "companyAccount": {
+    "signInLink": "Firma olarak başvur",
+    "title": "Firma olarak başvur",
+    "intro": "Doğrulanmış kurumsal e-posta adresinle başvur. Bölüm yöneticisi başvurunu inceler.",
+    "companyName": "Firma adı",
+    "contactTitle": "Firmadaki görevin",
+    "department": "Başvurulan bölüm",
+    "chooseDepartment": "Bölüm seç",
+    "submit": "Başvuruyu gönder",
+    "sending": "Gönderiliyor…",
+    "success": "Başvurun incelemeye gönderildi.",
+    "pendingTitle": "Başvurun inceleniyor",
+    "pendingDescription": "Bölüm yöneticisi incelemesini tamamladığında buradan görebilirsin.",
+    "rejectedTitle": "Başvurun onaylanmadı",
+    "reason": "Karar gerekçesi",
+    "reapply": "Bilgilerini düzenleyerek yeniden başvurabilirsin.",
+    "verifiedTitle": "Firma hesabın onaylandı",
+    "goHome": "Firma paneline git",
+    "invalid": "İşaretli alanları kontrol et.",
+    "emailHint": "Gmail, Hotmail ve üniversite adresleri firma başvurusu için kullanılamaz."
+  },
   "landing": {
     "metaTitle": "mezunportal. | Staj ararken yalnız değilsin",
     "metaDescription": "İstanbul Üniversitesi İktisat Fakültesi YBS öğrencileri için: mezunlardan staj deneyimi, CV desteği ve kısa görüşmeler.",
