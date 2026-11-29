@@ -77,7 +77,7 @@ kural sunucuda zorlanır.
 ## Yetkilendirme
 
 Roller: `STUDENT`, `ALUMNI`, `ACADEMIC` (üyelik). Mentorluk etkin `MentorProfile` demektir: mezun
-ve akademisyen açabilir; öğrenci eşiği K-08. Yönetici yetkisi ayrı tablodur (`AdminGrant`):
+ve akademisyen açabilir; 3. sınıf ve üstü öğrenci kendiliğinden öğrenci mentordur (K-08), `MentorProfile.isActive` ile bırakır. Yönetici yetkisi ayrı tablodur (`AdminGrant`):
 `SYSTEM`, `FACULTY(id)`, `DEPARTMENT(id)`; kapsam aşağıyı kapsar.
 
 | Eylem | Öğrenci | Mentor | Bölüm yön. | Fakülte yön. | Sistem yön. |
@@ -145,7 +145,7 @@ Talep hız sınırı 24 saatte 10. Hesap silmede açık randevular sistem taraf�
 notu temizlenir; veri dökümü randevuları kapsar (öğrenci notu yalnız yazanın dökümünde).
 
 ### Görüşme değerlendirmeleri
-Görüşme yanıtları ve puanları yalnız yazarı ve bölüm kapsamındaki yetkili yöneticiye tekil olarak sunulur; karşı tarafa yalnız eşiği geçen özet verilir. Öğrenci özeti bekleyen talebin mentoruna, onun kendi yanıtı çıkarıldıktan sonra en az iki farklı diğer mentor kaldığında açılır. Mentor puanı yalnız tamamlanmış görüşmelerden, en az üç farklı öğrencinin değerlendirmesi olduğunda gösterilir; öğrenci özetine de yalnız tamamlanmış görüşmeler girer. Hesap silme, silinen kişiye ilişkin karşı tarafın değerlendirme alanlarını ve serbest notunu temizler.
+Görüşme yanıtları ve puanları yalnız yazarı ve bölüm kapsamındaki yetkili yöneticiye tekil olarak sunulur; karşı tarafa yalnız eşiği geçen özet verilir. Öğrenci özeti bekleyen talebin mentoruna, onun kendi yanıtı çıkarıldıktan sonra en az iki farklı diğer mentor kaldığında açılır. Mentor puanı yalnız tamamlanmış görüşmelerden, en az üç farklı görüşme alan kişinin değerlendirmesi olduğunda gösterilir; rol fark etmez. Öğrenci özetine de yalnız tamamlanmış görüşmeler girer. Hesap silme, silinen kişiye ilişkin karşı tarafın değerlendirme alanlarını ve serbest notunu temizler.
 
 ### Mentor dizini (P1-09)
 

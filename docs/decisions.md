@@ -1337,9 +1337,42 @@ taşınır, açık eski talepler eski tablolarda kalır. Eski yazarı dolaylı t
 5 soru/20 cevap ve Türkçe katlanmış toplu çağrı sözcüklerinde bölüm yöneticisi onayı kötüye kullanımı
 yavaşlatır. Merak ve beğeni kişiye birer kez, kendi içeriği hariçtir; beğeni puan getirmez. Soranın
 en iyi cevabı değiştirmesi veya kaldırması puanı aynı işlemde düzeltir.
+## 2026-11-28 · Öğrenci mentor, yarım görüşme puanı, “Günlük hayat” deneyimi ve günlük gönderim sınırı (kart 572, hoca önerisi)
+
+**K-08 değişti.** Önceki kural (etkin sınıf ≥ 3 + ≥ 1 yayınlanmış deneyim + öğrencinin başvurusu) yerine doğrulanmış öğrenci üyeliği + etkin
+sınıf ≥ 3 (uzatma dahil) kişiyi kendiliğinden **öğrenci mentor** yapar; yayınlanmış deneyim ve başvuru şartı kalktı. Kural hesaplanır
+(Eylül'de 3. sınıfa geçen kendiliğinden mentor olur), tek seferlik veri doldurma yoktur. 1-2. sınıf, hazırlık ve sınıfı bilinmeyen öğrenci
+mentor olamaz (`MENTOR_NOT_ELIGIBLE`). Arayüz adı “Öğrenci mentor” oldu; kod tanımlayıcıları (`seniorMentor` personası gibi) kalır.
+- **Bırakma:** ayarlarda “Mentorluğu bırak” / “Mentorluğa dön”; durum yeni sütun yerine `MentorProfile.isActive`'tir (satırı olmayan öğrenci
+  bırakırsa form varsayılanlarıyla kapalı bir satır açılır). Bırakan kişi dizinden çıkar ve ondan randevu alınamaz; ileri tarihli bekleyen/onaylı
+  randevular sessizce iptal edilmez (mezun mentorun kapatma kuralıyla aynı), ekran açık randevu sayısını hatırlatır. Önceden mentorluğu
+  kapatmış öğrenci “bırakmış” sayılır; başvurup açmış olan aynen devam eder. İlk giriş adımı başvuru yerine bilgilendirmedir.
+- **Listede görünme:** öğrenci mentor en az bir müsaitlik kuralı eklemeden dizinde, şirket mentor sayımında ve açılış sayacında görünmez
+  (otomatik açılan boş profiller listeyi doldurmasın); tek ortak koşul `services/mentor-listing.ts`'tedir. Mezun/akademisyen kuralı değişmedi.
+- **Kime mentorluk:** öğrenci mentor kendisi hariç her öğrenciye (1-4. sınıf) randevu verebilir, başka mentordan randevu alabilir; kısıt yoktur,
+  bekçi testi eklendi. Kart 586: güncel sınıf uygunluğu ortak `mentor-listing` koşulunda her istekte denetlenir; sınıfı sonradan
+  3'ün altına düzeltilen öğrenci dizinden çıkar, slot/talep RESOURCE_NOT_FOUND alır. Profil tercihi ve ileri randevular korunur;
+  sınıfı yeniden uygun olunca aktif profil ve müsaitlikle tekrar görünür. Saat çağırandan gelir (`rules/classYear`).
+- **Yarım puan:** öğrenci mentorun görüşme puanı (`SESSION_ONLINE`, `SESSION_IN_PERSON`) mezun/akademisyenin yarısıdır; diğer eylemler aynı.
+  `PointEntry` kısıtı (puan = taban × çarpan / 100, çarpan 0–100 tam sayı) yüzünden yarım çarpana yazılır: görüşme çarpanı bir kez daha
+  yarıya inip **aşağı yuvarlanır** (100→50, 50→25, 25→12), puan tek aşağı yuvarlamayla çıkar (online 5/2/1, yüz yüze 7/3/1). Aşağı
+  yuvarlama seçildi, çünkü ek sütun gerektirmeden kısıtla uyumlu kalır ve öğrenci mentor puanı hiçbir halde mezununkini aşamaz.
+  Mentor türü puanın yazıldığı andaki doğrulanmış etkin üyelikten belirlenir (mezun/akademisyen üyeliği de olan kişi tam puan alır); geçmiş
+  kayıtlar değişmez.
+
+**Deneyim.** Yeni tür **“Günlük hayat”** (`DAILY_LIFE`, ekleyici migration): şirket, dönem, süre, ücret gibi staja özgü alanlar zorunlu
+değildir, yalnız ne öğrenildiği zorunludur; form türe göre sadeleşir, filtrede ve kartta görünür. `/deneyimler` ve `/deneyim/yeni` her
+deneyimin değerli olduğunu söyleyen kısa bir teşvik metni gösterir (1. sınıf da yazabilir). Deneyimi zaten her doğrulanmış üye yazabiliyordu.
+- **Günlük sınır:** kişi başı en çok 3 deneyim gönderimi; sayım onaya gönderme anındadır ve mevcut `RateLimit` altyapısını kullanır
+  (`experience-submit`, İstanbul takvim günü: 00:00 İstanbul'da sıfırlanır; kart 586 PM kararı). Ortak başlangıç yardımcısı
+  `rules/istanbul-day.ts` `istanbulDayStart`'tır; diğer hız sınırlarının sabit pencereleri değişmez. Aşınca kararlı kod
+  `EXPERIENCE_DAILY_LIMIT` döner ve işlem geri alınır. Neden yalnız gönderim sınırı: deneyim zaten yönetici onayından geçtiği için ayrıca
+  bekleme süresi konmadı (kullanıcının onayladığı PM önerisi).
+- **Puan:** “Günlük hayat” deneyimi de diğer deneyimler gibi yayınlanınca 5 puan (`EXPERIENCE_PUBLISHED`) verir (PM kararı); günde 3 sınırı ve yönetici
+  onayı puan istismarını zaten sınırlar.
 
 ## 2026-11-28 · Görüşme sonrası değerlendirme
 
 Yalnız iki tarafın da gerçekleşti dediği (COMPLETED) görüşmeler mentor ortalaması ve öğrenci özetinde sayılır. Mentor ortalaması geçerli bütün puanlardan hesaplanır; ardışık iki görünümün farkı son puanı yaklaşık ele verebilir, eşikle çözülemeyen bu risk kabul edildi.
 
-İki taraf birbirinden bağımsız üç sabit soruyu ve 0,5–5 arası yarım adımlı puanı yanıtlar; gerçekleşmeyen görüşmede bu alanlar boş kalır. Eski kayıtlar korunur. Puan küçük tam sayı olarak yarım birimlerde saklanır. Mentor için yalnız öğrenci puanlarının ortalaması ve adedi en az üç farklı öğrencinin puanı varsa gösterilir; tekil yanıt ve not karşı tarafa verilmez. Talep alan mentora öğrencinin özeti en az iki farklı başka mentorun yanıtıyla açılır; kendi yanıtını toplamdan çıkarma yoluyla diğer mentoru çözmesini önlemek için mevcut mentorun yanıtı özetten çıkarılır. Ham yanıtlar yalnız öğrencinin güncel bölüm kapsamındaki yöneticidedir. Hesap silinince diğer tarafın silinen kişiyi tarif edebilen cevapları, puanı ve notu temizlenir; gerçekleşme kanıtı korunur.
+İki taraf birbirinden bağımsız üç sabit soruyu ve 0,5–5 arası yarım adımlı puanı yanıtlar; gerçekleşmeyen görüşmede bu alanlar boş kalır. Eski kayıtlar korunur. Puan küçük tam sayı olarak yarım birimlerde saklanır. Mentor için görüşme alan kişilerin puan ortalaması ve adedi en az üç farklı görüşme alan kişinin değerlendirmesi varsa gösterilir; rol fark etmez. Tekil yanıt ve not karşı tarafa verilmez. Talep alan mentora öğrencinin özeti en az iki farklı başka mentorun yanıtıyla açılır; kendi yanıtını toplamdan çıkarma yoluyla diğer mentoru çözmesini önlemek için mevcut mentorun yanıtı özetten çıkarılır. Ham yanıtlar yalnız öğrencinin güncel bölüm kapsamındaki yöneticidedir. Hesap silinince diğer tarafın silinen kişiyi tarif edebilen cevapları, puanı ve notu temizlenir; gerçekleşme kanıtı korunur.

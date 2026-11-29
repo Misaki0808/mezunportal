@@ -66,3 +66,18 @@ export function computeClassStanding(
 export function isUpperClass(standing: ClassStanding): boolean {
   return standing.kind === 'GRADE' && standing.grade >= UPPER_CLASS_MIN_GRADE;
 }
+
+/**
+ * K-08'in sorgu sınırları: her geçerli düzeltme için en geç uygun giriş yılı. Hesap aynı sınıf
+ * formülünün tersidir; gelecekteki giriş yılı, pozitif düzeltmesi olsa da NOT_STARTED kalır.
+ */
+export function upperClassEntryYearLimits(now: Date) {
+  const academicYear = academicYearStartOf(now);
+  return Array.from({ length: CLASS_OFFSET_MAX - CLASS_OFFSET_MIN + 1 }, (_, index) => {
+    const classOffset = CLASS_OFFSET_MIN + index;
+    return {
+      classOffset,
+      maxEntryYear: Math.min(academicYear, academicYear + 1 + classOffset - UPPER_CLASS_MIN_GRADE),
+    };
+  });
+}

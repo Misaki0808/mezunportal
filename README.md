@@ -30,16 +30,20 @@ vermek için bir karşılığı (tanınma, kapasiteyi kendi belirlemesi) olur.
 
 ## 2. Kullanıcılar
 
-- **Öğrenci:** okul e-postasıyla doğrulanır; deneyim okur ve yazar, mentor bulur, randevu, CV
-  incelemesi ister; Havuz’da soru sorar ve cevap verir. 4. sınıf ve üstü doğrulanmış öğrenci (uzatmadakiler dahil), başka bir platformda
+- **Öğrenci:** okul e-postasıyla doğrulanır; deneyim okur ve yazar (1. sınıf da yazabilir; staj,
+  kulüp, ders ya da günlük hayat), mentor bulur, randevu ve CV incelemesi ister; Havuz’da soru sorar ve cevap verir.
+  4. sınıf ve üstü doğrulanmış öğrenci (uzatmadakiler dahil), başka bir platformda
   gördüğü ve bölümüne uygun staj/iş ilanını dış bağlantıyla paylaşabilir; 1-2-3. sınıf ilan açmaz, 4. sınıftan bir arkadaşına iletir; ilan bölüm yöneticisi onayından geçer ve kabul
   garantisi taşımaz.
 - **Mezun:** e-Devlet mezun belgesiyle doğrulanır; deneyim paylaşır, ilan paylaşır (dış bağlantı ya da
   iletişim talebiyle), isterse mentor olur.
 - **Akademisyen:** kurumsal e-postayla doğrulanır; özellikle akademik kariyer ve yüksek lisans
   için mentor olabilir.
-- **Üst sınıf öğrenci:** eşiği geçerse (K-08) mentor olabilir; yeni bölümde en deneyimli
-  kişiler onlardır.
+- **Öğrenci mentor:** 3. ve 4. sınıf (uzatmadakiler dahil) doğrulanmış öğrenci kendiliğinden öğrenci
+  mentordur (K-08); başvuru ya da yayınlanmış deneyim şartı yoktur. En az bir müsait saat eklemeden
+  mentor listesinde görünmez, istediği an “Mentorluğu bırak” der, sonra dönebilir. Kendisi hariç her
+  öğrenciye (1-4. sınıf) görüşme verebilir, başka mentordan randevu da alabilir. Görüşme puanı
+  mezun/akademisyen mentorun yarısıdır. 1-2. sınıf, hazırlık ve sınıfı bilinmeyen öğrenci mentor olamaz.
 - **Yöneticiler:** bölüm, fakülte ve sistem kapsamında moderasyon, doğrulama ve rapor yürütür.
   Kişisel veriye yalnız görev ekranında ve maskeli erişir.
 
