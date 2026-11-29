@@ -12,6 +12,7 @@ import {
   getJobPostingSchema,
   jobPostingCardSchema,
   jobPostingContentSchema,
+  jobPostingKindAllowsMethod,
   jobPostingDetailSchema,
   jobPostingFilterOptionsSchema,
   jobPostingFormContextSchema,
@@ -61,7 +62,6 @@ import {
   deadlineProblem,
   isOpen,
   isStudentBelowPostingGrade,
-  isUrlOnlyAuthor,
   istanbulDay,
   postingAuthorRole,
 } from '../rules/jobPosting';
@@ -239,11 +239,7 @@ export async function getJobPostingFormContext(
       orderBy: [{ faculty: { name: 'asc' } }, { name: 'asc' }],
     });
     return jobPostingFormContextSchema.parse({
-      authorDepartments: departments.map(({ id, name }) => ({
-        id,
-        name,
-        urlOnly: isUrlOnlyAuthor(actor.facts.memberships, id, now),
-      })),
+      authorDepartments: departments.map(({ id, name }) => ({ id, name })),
       availableTags: await tx.tag.findMany({
         where: { curated: true },
         select: { id: true, slug: true, label: true },
@@ -302,16 +298,14 @@ export async function saveJobPostingDraft(
         selectedTagIds.length
     )
       throw codedValidation('VALIDATION_INVALID');
-    // Bu bölümde yalnız öğrenci olan yazar iletişim talebiyle ilan yazamaz (yalnız dış bağlantı); kural kayıtta da zorlanır.
-    if (
-      draft.applyMethod === 'CONTACT_REQUEST' &&
-      isUrlOnlyAuthor(actor.facts.memberships, parsed.departmentId, now)
-    )
+    // Proje / ekip arkadaşı yalnız kişisel ilan (iletişim talebi) olur; dış bağlantılı ilan bu tür olamaz (DB CHECK ayrıca uygular).
+    if (!jobPostingKindAllowsMethod(draft.kind ?? 'INTERNSHIP', draft.applyMethod))
       throw codedValidation('JOB_POSTING_APPLY_METHOD_FORBIDDEN');
     if (draft.applyMethod === 'CONTACT_REQUEST' && draft.applyUrl)
       throw codedValidation('JOB_POSTING_URL_INVALID');
     if (!draft.applyMethod && draft.applyUrl) throw codedValidation('JOB_POSTING_URL_INVALID');
-    let companyId: string | null = draft.companyId ?? null;
+    // Proje / ekip arkadaşı sözlük şirketine bağlanmaz (girişim/ekip adı serbest metindir).
+    let companyId: string | null = draft.kind === 'PROJECT' ? null : (draft.companyId ?? null);
     if (
       companyId &&
       !(await tx.company.findUnique({ where: { id: companyId }, select: { id: true } }))
@@ -391,14 +385,9 @@ export async function submitJobPosting(
     if (row.status !== 'DRAFT') throw codedConflict('JOB_POSTING_NOT_DRAFT');
     // Önceden açılmış taslak da bu şarta tabidir: sınıfı yetmeyen öğrencinin taslağı silinmez, yalnız gönderimi reddedilir.
     requirePostingRole(actor, row.departmentIdAtWrite, now);
-    // Gönderimde üyelik yeniden yüklenir: taslak mezunken yazılıp bölümde yalnız öğrenci kalındıysa (ya da tersi) kural güncel role göre.
-    if (
-      row.applyMethod !== 'URL' &&
-      isUrlOnlyAuthor(actor.facts.memberships, row.departmentIdAtWrite, now)
-    )
-      throw codedValidation(
-        row.applyMethod === null ? 'JOB_POSTING_INCOMPLETE' : 'JOB_POSTING_APPLY_METHOD_FORBIDDEN',
-      );
+    // Proje / ekip arkadaşı yalnız iletişim talebiyle (kişisel ilan) gönderilir.
+    if (!jobPostingKindAllowsMethod(row.kind, row.applyMethod))
+      throw codedValidation('JOB_POSTING_APPLY_METHOD_FORBIDDEN');
     const company = row.companyId
       ? await tx.company.findUnique({ where: { id: row.companyId }, select: { name: true } })
       : null;
@@ -406,7 +395,7 @@ export async function submitJobPosting(
     const content = jobPostingContentSchema.safeParse({
       kind: row.kind,
       title: row.title ?? undefined,
-      organizationName: organizationName ?? undefined,
+      organizationName: organizationName ?? null,
       companyId: row.companyId,
       location: row.location,
       isRemote: row.isRemote,
@@ -521,13 +510,14 @@ export async function searchJobPostings(
   const now = nowOf(deps);
   const universityIds = await asMember(deps, userId, (tx, actor) => viewerUniversityIds(tx, actor));
   const today = istanbulDay(now);
-  const { rows, total } = await searchJobPostingRows(deps.db, {
+  const { rows, total, section, counts } = await searchJobPostingRows(deps.db, {
     universityIds,
     today,
     now,
     q: parsed.q,
     departmentId: parsed.departmentId,
     kind: parsed.kind,
+    section: parsed.section,
     sectorId: parsed.sectorId,
     companyId: parsed.companyId,
     organizationName: parsed.organizationName,
@@ -558,6 +548,8 @@ export async function searchJobPostings(
     total,
     page: parsed.page,
     pageSize: parsed.pageSize,
+    section,
+    counts,
   });
 }
 
@@ -680,7 +672,7 @@ export async function resolveContactAuthor(
   deps: JobPostingDeps,
   userId: string,
   jobPostingId: string,
-): Promise<{ authorId: string; title: string; organizationName: string } | null> {
+): Promise<{ authorId: string; title: string; organizationName: string | null } | null> {
   const now = nowOf(deps);
   const today = istanbulDay(now);
   const row = await asMember(deps, userId, async (tx, actor) =>

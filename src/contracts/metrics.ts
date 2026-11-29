@@ -116,7 +116,7 @@ export const EVENT_PROPS_SCHEMAS = {
   FAQ_PUBLISHED: z.object({}).strict(),
   CV_REVIEW_REQUESTED: z.object({}).strict(),
   CONTACT_REQUESTED: z.object({ fieldCount: z.number().int().min(1).max(4) }).strict(),
-  JOB_POSTING_PUBLISHED: z.object({ kind: z.enum(['INTERNSHIP', 'JOB']) }).strict(),
+  JOB_POSTING_PUBLISHED: z.object({ kind: z.enum(['INTERNSHIP', 'JOB', 'PROJECT']) }).strict(),
   JOB_POSTING_VIEWED: z.object({}).strict(),
   JOB_POSTING_SEARCH: z.object({ results: z.enum(RESULT_BUCKETS) }).strict(),
   /** Aday araması (P2-06): yalnız sonuç kovası; süzgeç değerleri ve aday kimliği yazılmaz. */

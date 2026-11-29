@@ -13,7 +13,11 @@ import {
   JOB_POSTING_DESCRIPTION_MAX,
   JOB_POSTING_LOCATION_MAX,
   JOB_POSTING_URL_MAX,
+  JOB_POSTING_SECTION_METHOD,
+  jobPostingSectionOf,
   type JobPostingFormContext,
+  type JobPostingKind,
+  type JobPostingSection,
   type JobPostingIdInput,
   type MyJobPostingView,
   type SaveJobPostingDraftInput,
@@ -27,6 +31,7 @@ import {
   Field,
   Input,
   PageHeader,
+  Radio,
   Select,
   Textarea,
   useAction,
@@ -90,19 +95,26 @@ export function PostingEditor({ context, initial, save, submit }: Props) {
   const [departmentId, setDepartment] = useState(
     initial?.departmentId ?? context.authorDepartments[0]?.id ?? '',
   );
-  const [kind, setKind] = useState<'INTERNSHIP' | 'JOB'>(initial?.kind ?? 'INTERNSHIP');
+  const [kind, setKind] = useState<JobPostingKind>(initial?.kind ?? 'INTERNSHIP');
+  // Ne paylaşılıyor: kişisel ilan (iletişim talebi) ya da dışarıdan ilan (bağlantı). Başvuru yolu bundan türer; yeni ilanda seçilmesi şart.
+  const [section, setSection] = useState<JobPostingSection | null>(
+    jobPostingSectionOf(initial?.applyMethod ?? null),
+  );
   const [title, setTitle] = useState(initial?.title ?? '');
   const [organization, setOrganization] = useState(initial?.organizationName ?? '');
   const [location, setLocation] = useState(initial?.location ?? '');
   const [remote, setRemote] = useState(initial?.isRemote ?? false);
   const [description, setDescription] = useState(initial?.description ?? '');
   const [deadline, setDeadline] = useState(initial?.deadlineOn ?? '');
-  const [chosenMethod, setMethod] = useState<'URL' | 'CONTACT_REQUEST'>(
-    initial?.applyMethod ?? 'URL',
-  );
-  // Seçili bölümde yalnız öğrenci olan yazar yalnız dış bağlantıyla ilan paylaşır (sunucu aynı kuralı ayrıca zorlar).
-  const urlOnly = context.authorDepartments.find((d) => d.id === departmentId)?.urlOnly ?? false;
-  const method = urlOnly ? 'URL' : chosenMethod;
+  const method = section ? JOB_POSTING_SECTION_METHOD[section] : null;
+  // Proje / ekip arkadaşı yalnız kişisel ilanda olur; kurum adı yalnız onda isteğe bağlıdır ("Girişim / ekip adı").
+  const isProject = kind === 'PROJECT';
+  const kindOptions: readonly JobPostingKind[] =
+    section === 'EXTERNAL' ? ['INTERNSHIP', 'JOB'] : ['INTERNSHIP', 'JOB', 'PROJECT'];
+  function chooseSection(next: JobPostingSection) {
+    setSection(next);
+    if (next === 'EXTERNAL' && kind === 'PROJECT') setKind('INTERNSHIP');
+  }
   const [url, setUrl] = useState(initial?.applyUrl ?? '');
   const [targets, setTargets] = useState<string[]>(
     initial?.targetDepartments.map((d) => d.id) ?? [],
@@ -122,9 +134,11 @@ export function PostingEditor({ context, initial, save, submit }: Props) {
   const content = {
     kind,
     title,
-    organizationName: organization,
+    organizationName: organization.trim() === '' ? null : organization,
     companyId:
-      initial?.companyId && organization === initial.organizationName ? initial.companyId : null,
+      !isProject && initial?.companyId && organization === initial.organizationName
+        ? initial.companyId
+        : null,
     location: location || null,
     isRemote: remote,
     description,
@@ -218,7 +232,9 @@ export function PostingEditor({ context, initial, save, submit }: Props) {
       const fields = parsed.error.issues
         .map((issue) => (issue.path[0] === 'content' ? issue.path[1] : issue.path[0]))
         .filter((field): field is string => typeof field === 'string')
-        .map((field) => (field === 'companyId' ? 'organizationName' : field));
+        .map((field) =>
+          field === 'companyId' ? 'organizationName' : field === 'applyMethod' ? 'section' : field,
+        );
       const ordered = postingStepFields.flat().filter((field) => fields.includes(field));
       const invalidUrl = parsed.error.issues.some(
         (issue) => issue.message === 'JOB_POSTING_URL_INVALID',
@@ -248,13 +264,19 @@ export function PostingEditor({ context, initial, save, submit }: Props) {
         onFailure: (failure) => {
           const serverFields = Object.keys(failure.fieldErrors ?? {}).map((key) => {
             const field = key.replace(/^content\./, '').split('.')[0]!;
-            return field === 'companyId' ? 'organizationName' : field;
+            // Başvuru yolu ayrı bir alan değil, "Ne paylaşıyorsun?" seçiminden türer.
+            return field === 'companyId'
+              ? 'organizationName'
+              : field === 'applyMethod'
+                ? 'section'
+                : field;
           });
           const ordered = postingStepFields.flat().filter((field) => serverFields.includes(field));
           const mapped = {
             JOB_POSTING_DEADLINE_INVALID: 'deadlineOn',
             JOB_POSTING_TARGET_INVALID: 'targetDepartmentIds',
-            JOB_POSTING_URL_INVALID: method === 'URL' ? 'applyUrl' : 'applyMethod',
+            JOB_POSTING_URL_INVALID: method === 'URL' ? 'applyUrl' : 'section',
+            JOB_POSTING_APPLY_METHOD_FORBIDDEN: 'kind',
           } as const;
           const fallback = mapped[failure.errorCode as keyof typeof mapped];
           showError(
@@ -279,9 +301,10 @@ export function PostingEditor({ context, initial, save, submit }: Props) {
     return invalid.size === 1 && error !== t('formSummary') ? error : t('requiredError');
   };
   const fieldNames: Record<string, string> = {
+    section: t('sectionQuestion'),
     kind: t('kind'),
     title: t('titleLabel'),
-    organizationName: t('organization'),
+    organizationName: isProject ? t('teamName') : t('organization'),
     departmentId: t('authorDepartment'),
     description: t('descriptionLabel'),
     location: t('locationLabel'),
@@ -351,6 +374,47 @@ export function PostingEditor({ context, initial, save, submit }: Props) {
         </h2>
         {step === 0 && (
           <>
+            <fieldset
+              data-error-field="section"
+              aria-invalid={invalid.has('section') || undefined}
+              aria-describedby={invalid.has('section') ? 'posting-section-error' : undefined}
+            >
+              <legend className="font-semibold">{t('sectionQuestion')}</legend>
+              <div className="mt-3 grid gap-2">
+                {(['PERSONAL', 'EXTERNAL'] as const).map((value) => (
+                  <label
+                    key={value}
+                    className="flex min-h-12 items-start gap-3 rounded-control border border-border px-4 py-3"
+                  >
+                    <Radio
+                      name="posting-section"
+                      className="mt-0.5"
+                      checked={section === value}
+                      onChange={() => chooseSection(value)}
+                    />
+                    <span>
+                      <span className="block font-medium">
+                        {t(
+                          value === 'PERSONAL' ? 'sectionChoicePersonal' : 'sectionChoiceExternal',
+                        )}
+                      </span>
+                      <span className="mt-0.5 block text-sm text-fg-muted">
+                        {t(
+                          value === 'PERSONAL'
+                            ? 'sectionChoicePersonalHint'
+                            : 'sectionChoiceExternalHint',
+                        )}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {invalid.has('section') && (
+                <p id="posting-section-error" className="mt-2 text-danger">
+                  {t('sectionRequired')}
+                </p>
+              )}
+            </fieldset>
             <PostingField label={t('kind')} required error={bad('kind')}>
               {(p) => (
                 <Select
@@ -359,8 +423,11 @@ export function PostingEditor({ context, initial, save, submit }: Props) {
                   value={kind}
                   onChange={(e) => setKind(e.target.value as typeof kind)}
                 >
-                  <option value="INTERNSHIP">{t('INTERNSHIP')}</option>
-                  <option value="JOB">{t('JOB')}</option>
+                  {kindOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {t(option)}
+                    </option>
+                  ))}
                 </Select>
               )}
             </PostingField>
@@ -374,7 +441,11 @@ export function PostingEditor({ context, initial, save, submit }: Props) {
                 />
               )}
             </PostingField>
-            <PostingField label={t('organization')} required error={bad('organizationName')}>
+            <PostingField
+              label={isProject ? t('teamName') : t('organization')}
+              required={!isProject}
+              error={bad('organizationName')}
+            >
               {(p) => (
                 <Input
                   {...p}
@@ -556,31 +627,18 @@ export function PostingEditor({ context, initial, save, submit }: Props) {
                 ))}
               </div>
             </fieldset>
-            {urlOnly ? (
+            {section === 'PERSONAL' && (
               <p className="rounded-card bg-primary-soft p-4 text-base text-on-primary-soft">
-                {t('urlOnlyHint')}
+                {t('personalApplyHint')}
               </p>
-            ) : (
-              <PostingField label={t('applyMethod')} required error={bad('applyMethod')}>
-                {(p) => (
-                  <Select
-                    {...p}
-                    data-error-field="applyMethod"
-                    value={method}
-                    onChange={(e) => setMethod(e.target.value as typeof method)}
-                  >
-                    <option value="URL">{t('urlMethod')}</option>
-                    <option value="CONTACT_REQUEST">{t('contactMethod')}</option>
-                  </Select>
-                )}
-              </PostingField>
+            )}
+            {section === 'EXTERNAL' && (
+              <p className="rounded-card bg-primary-soft p-4 text-base text-on-primary-soft">
+                {t('externalHint')}
+              </p>
             )}
             {method === 'URL' && (
-              <PostingField
-                label={t(urlOnly ? 'sourceUrl' : 'applyUrl')}
-                required
-                error={bad('applyUrl')}
-              >
+              <PostingField label={t('sourceUrl')} required error={bad('applyUrl')}>
                 {(p) => (
                   <Input
                     {...p}

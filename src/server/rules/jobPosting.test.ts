@@ -11,7 +11,6 @@ import {
   deadlineProblem,
   isOpen,
   isStudentBelowPostingGrade,
-  isUrlOnlyAuthor,
   istanbulDay,
   jobPostingMultiplierPercent,
   meetsStudentPostingGrade,
@@ -194,7 +193,6 @@ describe('ilan yazarı rolü (kart 563: öğrenci yalnız dış bağlantı; kart
   it('hem 1-2-3. sınıf öğrenci hem mezun: mezun kuralı geçerli, "sınıf yetmiyor" sayılmaz', () => {
     const memberships = [member('STUDENT', 'A', { entryYear: 2026 }), member('ALUMNI', 'A')];
     expect(postingAuthorRole(memberships, 'A', NOW)).toBe('ALUMNI');
-    expect(isUrlOnlyAuthor(memberships, 'A', NOW)).toBe(false);
     expect(isStudentBelowPostingGrade(memberships, 'A', NOW)).toBe(false);
   });
 
@@ -232,15 +230,5 @@ describe('ilan yazarı rolü (kart 563: öğrenci yalnız dış bağlantı; kart
     expect(
       isStudentBelowPostingGrade([member('STUDENT', 'B', { entryYear: 2026 })], 'A', NOW),
     ).toBe(false);
-  });
-
-  it('urlOnly: yalnız o bölümde (yeterli sınıfta) öğrenciyse; başka bölümdeki mezunluk öğrenciliği kaldırmaz', () => {
-    expect(isUrlOnlyAuthor([member('STUDENT')], 'A', NOW)).toBe(true);
-    expect(isUrlOnlyAuthor([member('ALUMNI')], 'A', NOW)).toBe(false);
-    expect(isUrlOnlyAuthor([member('ACADEMIC')], 'A', NOW)).toBe(false);
-    expect(isUrlOnlyAuthor([member('STUDENT', 'A'), member('ALUMNI', 'B')], 'A', NOW)).toBe(true);
-    expect(isUrlOnlyAuthor([member('STUDENT', 'A'), member('ALUMNI', 'A')], 'A', NOW)).toBe(false);
-    expect(isUrlOnlyAuthor([], 'A', NOW)).toBe(false); // üyelik yoksa urlOnly değil, yetkisiz (servis ayrıca reddeder)
-    expect(isUrlOnlyAuthor([member('STUDENT', 'A', { entryYear: 2026 })], 'A', NOW)).toBe(false); // sınıfı yetmeyen: yazar bile değil
   });
 });

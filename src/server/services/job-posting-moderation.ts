@@ -145,7 +145,7 @@ export async function reviewJobPosting(
 ): Promise<ReviewJobPostingOutput> {
   const parsed = reviewJobPostingSchema.parse(input);
   const now = nowOf(deps);
-  let published: { authorId: string; kind: 'INTERNSHIP' | 'JOB' } | null = null;
+  let published: { authorId: string; kind: 'INTERNSHIP' | 'JOB' | 'PROJECT' } | null = null;
   const output = await deps.db.$transaction(async (tx) => {
     const admin = await loadAnyAdmin(tx, adminId, now);
     await requireConsent(tx, adminId);

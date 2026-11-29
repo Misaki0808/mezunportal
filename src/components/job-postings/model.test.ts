@@ -136,7 +136,10 @@ it('sözleşmedeki görünür alanların her biri tam bir adımda listelidir', a
   const visibleFields = Object.keys(jobPostingContentSchema.shape).filter(
     (key) => !hiddenContentFields.includes(key),
   );
-  const mappedContentFields = postingStepFields.flat().filter((key) => key !== 'departmentId');
+  // `section` sözleşme alanı değil: "Ne paylaşıyorsun?" seçimi; başvuru yolu (applyMethod) ondan türer.
+  const mappedContentFields = postingStepFields
+    .flat()
+    .filter((key) => key !== 'departmentId' && key !== 'section');
   expect([...mappedContentFields].sort()).toEqual(visibleFields.sort());
   expect(new Set(postingStepFields.flat()).size).toBe(postingStepFields.flat().length);
   expect(postingStepErrors({}, '', 0, '2026-11-13')).toContain('departmentId');

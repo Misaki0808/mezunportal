@@ -15,7 +15,9 @@ export function monthlyDigestEmail(digest: Digest, userId: string, secret: strin
     );
   if (digest.jobs)
     parts.push(
-      `${t.jobs}\n${digest.jobs.map((item) => `• ${item.title} — ${item.organization}`).join('\n')}`,
+      `${t.jobs}\n${digest.jobs
+        .map((item) => `• ${item.title}${item.organization ? ` — ${item.organization}` : ''}`)
+        .join('\n')}`,
     );
   if (digest.contribution)
     parts.push(
