@@ -115,7 +115,7 @@ async function alumniUniversityIds(tx: Tx, actor: Actor): Promise<string[]> {
 // ---------------------------------------------------------------------------------------------
 
 /** Satırdan kart. Alanlar tek tek yazılır (yayılma yok) ve şemadan geçer; kimlik/ad/e-posta alanı bu fonksiyona girmez. */
-function toCard(row: SeekerRow, now: Date): SeekerCard {
+export function seekerCardFromRow(row: SeekerRow, now: Date): SeekerCard {
   return seekerCardSchema.parse({
     ref: row.ref,
     departmentId: row.departmentId,
@@ -159,6 +159,9 @@ async function loadSettings(tx: Tx, userId: string, now: Date): Promise<SeekerSe
   });
   const state = await getConsentState(tx, userId);
   const doc = state.documents.find((d) => d.documentType === DOC);
+  const companyDoc = state.documents.find(
+    (d) => d.documentType === 'JOB_SEEKER_COMPANY_VISIBILITY',
+  );
   const granted =
     doc?.lastDecision?.granted === true && doc.lastDecision.version === doc.currentVersion;
   const membership = await tx.membership.findFirst({
@@ -181,7 +184,7 @@ async function loadSettings(tx: Tx, userId: string, now: Date): Promise<SeekerSe
   const preview =
     membership && profile
       ? withoutRef(
-          toCard(
+          seekerCardFromRow(
             {
               userId,
               ref: profile.seekerRef ?? 'onizleme-yok-onizleme',
@@ -208,6 +211,13 @@ async function loadSettings(tx: Tx, userId: string, now: Date): Promise<SeekerSe
       granted,
       currentVersion: CURRENT_CONSENT_VERSIONS[DOC],
       needsAction: doc?.needsAction ?? false,
+    },
+    companyConsent: {
+      granted:
+        companyDoc?.lastDecision?.granted === true &&
+        companyDoc.lastDecision.version === companyDoc.currentVersion,
+      currentVersion: CURRENT_CONSENT_VERSIONS.JOB_SEEKER_COMPANY_VISIBILITY,
+      needsAction: companyDoc?.needsAction ?? false,
     },
     visible: Boolean(profile?.seekingInternship && granted && membership),
     viewCount: profile?.seekerViewCount ?? 0,
@@ -353,7 +363,7 @@ export async function searchSeekers(
       });
     }
     return seekerPageSchema.parse({
-      items: rows.map((row) => toCard(row, now)),
+      items: rows.map((row) => seekerCardFromRow(row, now)),
       total,
       page: parsed.page,
       pageSize: parsed.pageSize,
@@ -397,7 +407,7 @@ export async function previewSeekerContact(
     if (!row || fields.length === 0) return SEEKER_CONTACT_NOT_REQUESTABLE;
     return seekerContactPreviewSchema.parse({
       canRequest: true,
-      card: withoutRef(toCard(row, now)),
+      card: withoutRef(seekerCardFromRow(row, now)),
       requestableFields: fields,
     });
   });
@@ -416,7 +426,9 @@ export async function requestSeekerContact(
   const found = await asHiringAlumni(deps, userId, async (tx, universityIds, now) => {
     await consumeRateLimit(tx, RATE_LIMITS.seekerContact, userId, now);
     const row = await findSeekerByRef(tx, queryFor(userId, universityIds, now), parsed.ref);
-    return row ? { universityIds, targetUserId: row.userId, card: toCard(row, now) } : null;
+    return row
+      ? { universityIds, targetUserId: row.userId, card: seekerCardFromRow(row, now) }
+      : null;
   });
   if (!found) throw codedNotFound('RESOURCE_NOT_FOUND');
   const now = nowOf(deps);

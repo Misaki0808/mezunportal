@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
 
 import { SIGN_IN_CALLBACK_ERROR_CODES, SIGN_IN_ERROR_QUERY_PARAM } from '@/contracts/auth';
 import { ErrorState, PageHeader } from '@/components/ui';
@@ -34,6 +35,12 @@ export default async function SignInPage({
             email: (chunks) => <span className="whitespace-nowrap">{chunks}</span>,
           })}
         />
+        <Link
+          href="/giris?donus=%2Ffirma%2Fbasvuru"
+          className="press-control mt-3 inline-flex min-h-11 items-center text-primary underline"
+        >
+          {(await getTranslations('companyAccount'))('signInLink')}
+        </Link>
         <SignInForm
           options={options.data}
           callbackError={callbackError}

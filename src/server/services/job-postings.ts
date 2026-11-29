@@ -714,7 +714,7 @@ export async function expireJobPostings(deps: JobPostingDeps): Promise<{ expired
         await tx.$queryRaw`SELECT "id" FROM "JobPosting" WHERE "id"=${id} FOR UPDATE`;
         const row = await tx.jobPosting.findUnique({
           where: { id },
-          select: { status: true, deadlineOn: true, authorId: true },
+          select: { status: true, deadlineOn: true, authorId: true, companyAccountId: true },
         });
         // Kilit sonrası yeniden denetim: arada yazar çekmiş ya da moderatör karar vermiş olabilir.
         if (
@@ -729,7 +729,7 @@ export async function expireJobPostings(deps: JobPostingDeps): Promise<{ expired
           type: 'generic',
           event: 'jobPostingExpired',
           eventId: id,
-          path: '/ilanlarim',
+          path: row.companyAccountId ? '/firma/ilanlarim' : '/ilanlarim',
         });
         return true;
       }, TX_OPTIONS);

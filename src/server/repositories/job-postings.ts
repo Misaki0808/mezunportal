@@ -5,6 +5,7 @@ import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import { FUZZY_MIN_LENGTH, WORD_SIMILARITY_THRESHOLD, tokensOf } from './search';
 import { turkishCollate } from './turkish-collation';
 import { istanbulDay } from '../rules/jobPosting';
+import { COMPANY_BLOCKED_EMAIL_DOMAINS } from '../rules/company-account';
 
 /**
  * İlan arama deposu — HAM SQL YALNIZ BURADADIR (docs/architecture.md "Arama"). Deneyim/SSS aramasıyla aynı Türkçe tam metin
@@ -26,7 +27,7 @@ export type JobPostingRow = {
   deadlineOn: string;
   applyMethod: 'URL' | 'CONTACT_REQUEST';
   publishedAt: Date;
-  authorKind: 'ALUMNI' | 'ACADEMIC' | 'STUDENT';
+  authorKind: 'ALUMNI' | 'ACADEMIC' | 'STUDENT' | 'COMPANY';
   sourceHost: string | null;
   targetDepartments: { id: string; name: string }[];
 };
@@ -42,11 +43,11 @@ const FROM = Prisma.sql`FROM "JobPosting" i
 
 const CARD_COLUMNS = Prisma.sql`i."id", i."kind", i."title", i."organizationName", i."companyId", i."location", i."isRemote",
   to_char(i."deadlineOn", 'YYYY-MM-DD') AS "deadlineOn", i."applyMethod", i."publishedAt",
-  COALESCE((SELECT m."role" FROM "Membership" m
+  CASE WHEN i."companyAccountId" IS NOT NULL THEN 'COMPANY' ELSE COALESCE((SELECT m."role"::text FROM "Membership" m
     WHERE m."userId" = i."authorId" AND m."endedAt" IS NULL AND m."verificationStatus" = 'VERIFIED'
       AND m."role" IN ('ALUMNI', 'ACADEMIC', 'STUDENT')
     ORDER BY (m."departmentId" = i."departmentIdAtWrite") DESC,
-      CASE m."role" WHEN 'ACADEMIC' THEN 0 WHEN 'ALUMNI' THEN 1 ELSE 2 END LIMIT 1), 'ALUMNI') AS "authorKind",
+      CASE m."role" WHEN 'ACADEMIC' THEN 0 WHEN 'ALUMNI' THEN 1 ELSE 2 END LIMIT 1), 'ALUMNI') END AS "authorKind",
   CASE WHEN i."applyMethod" = 'URL' THEN regexp_replace(substring(i."applyUrl" from '^https://([^/:?#]+)'), '^www[.]', '') END AS "sourceHost",
   COALESCE((SELECT json_agg(json_build_object('id', t."departmentId", 'name', td."name") ORDER BY td."name", t."departmentId")
     FROM "JobPostingDepartment" t JOIN "Department" td ON td."id" = t."departmentId"
@@ -64,10 +65,19 @@ function visiblePostingWhere(today: string, now: Date): Prisma.Sql[] {
       AND (NOT u."banned" OR (u."banExpires" IS NOT NULL AND u."banExpires" <= ${now})))`,
     // OFFSET 0: üyelikte aynı semantiği korur, planlayıcının büyük üyelik kümesini ilanlarla
     // gereksiz iç içe birleştirmek yerine kullanıcının indeksli üyeliğini aramasını sağlar.
-    Prisma.sql`EXISTS (SELECT 1 FROM "Membership" m
+    Prisma.sql`((i."companyAccountId" IS NULL AND EXISTS (SELECT 1 FROM "Membership" m
       WHERE m."userId" = i."authorId" AND m."departmentId" = i."departmentIdAtWrite"
         AND m."role" IN ('ALUMNI', 'ACADEMIC', 'STUDENT') AND m."verificationStatus" = 'VERIFIED'
-        AND m."endedAt" IS NULL OFFSET 0)`,
+        AND m."endedAt" IS NULL OFFSET 0)) OR
+      (i."companyAccountId" IS NOT NULL AND i."applyMethod" = 'URL' AND EXISTS (
+        SELECT 1 FROM "CompanyAccount" ca JOIN "User" cu ON cu."id" = ca."userId"
+        WHERE ca."id" = i."companyAccountId" AND ca."status" = 'VERIFIED'
+          AND ca."userId" = i."authorId" AND ca."departmentId" = i."departmentIdAtWrite"
+          AND ca."companyId" = i."companyId" AND cu."emailVerified" = true
+          AND NOT EXISTS (SELECT 1 FROM unnest(${[...COMPANY_BLOCKED_EMAIL_DOMAINS]}::text[]) blocked(domain)
+            WHERE split_part(lower(cu."email"), '@', 2) = blocked.domain
+              OR right(split_part(lower(cu."email"), '@', 2), length(blocked.domain) + 1) = '.' || blocked.domain)
+      )))`,
     Prisma.sql`i."id" IN (SELECT jt."postingId" FROM "JobPostingDepartment" jt
       GROUP BY jt."postingId" HAVING count(*) BETWEEN 1 AND 10)`,
     Prisma.sql`NOT EXISTS (SELECT 1 FROM "JobPostingDepartment" jt

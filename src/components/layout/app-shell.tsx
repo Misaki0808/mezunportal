@@ -20,6 +20,14 @@ export async function AppShell({ children }: { children: ReactNode }) {
       return null;
     }),
   ]);
+  // Firma hesabı üye kabuğunu ve bağlantılarını almaz; kendi gezinmesi portalındadır.
+  if (actor) {
+    const company = await getDb().companyAccount.findUnique({
+      where: { userId: actor.userId },
+      select: { id: true },
+    });
+    if (company) return children;
+  }
   // Rozet süs bilgidir: sayım başarısız olursa sayfa açılır, rozet gizli kalır. Gezinme YALNIZ güncel onay eksikse
   // (CONSENT_REQUIRED) kapanır: veritabanı gibi başka bir hata gezinmeyi gizlememeli.
   let consented: Awaited<ReturnType<typeof requireUser>> | null = null;

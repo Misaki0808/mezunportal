@@ -1,4 +1,110 @@
 {
+  "companyAccount": {
+    "signInLink": "Firma olarak başvur",
+    "title": "Firma olarak başvur",
+    "intro": "Doğrulanmış kurumsal e-posta adresinle başvur. Bölüm yöneticisi başvurunu inceler.",
+    "companyName": "Firma adı",
+    "contactTitle": "Firmadaki görevin",
+    "contactRequestTitle": "İletişim isteği",
+    "department": "Başvurulan bölüm",
+    "chooseDepartment": "Bölüm seç",
+    "submit": "Başvuruyu gönder",
+    "sending": "Gönderiliyor…",
+    "success": "Başvurun incelemeye gönderildi.",
+    "pendingTitle": "Başvurun inceleniyor",
+    "pendingDescription": "Bölüm yöneticisi incelemesini tamamladığında buradan görebilirsin.",
+    "rejectedTitle": "Başvurun onaylanmadı",
+    "reason": "Karar gerekçesi",
+    "reapply": "Bilgilerini düzenleyerek yeniden başvurabilirsin.",
+    "verifiedTitle": "Firma hesabın onaylandı",
+    "goHome": "Firma paneline git",
+    "invalid": "İşaretli alanları kontrol et.",
+    "emailHint": "Gmail, Hotmail ve üniversite adresleri firma başvurusu için kullanılamaz.",
+    "queueTitle": "Firma başvuruları",
+    "queueDescription": "Bölümüne gelen başvuruları incele.",
+    "queueEmpty": "Bekleyen firma başvurusu yok.",
+    "approve": "Onayla",
+    "reject": "Reddet",
+    "decisionReason": "Karar gerekçesi",
+    "decisionSaved": "Karar kaydedildi.",
+    "decisionInvalid": "En az üç karakterlik bir gerekçe yaz.",
+    "processing": "Kaydediliyor…",
+    "homeTitle": "Firma paneli",
+    "homeDescription": "Mentorları ve firman için uygun fırsatları buradan takip et.",
+    "mentorsTitle": "Mentor sıralaması",
+    "mentorsDescription": "Görünürlüğünü açmış mentorlar, tamamlanan görüşmelerine göre sıralanır.",
+    "mentorsEmpty": "Henüz gösterilecek mentor yok.",
+    "completedMeetings": "{count} tamamlanan görüşme",
+    "points": "{count} puan",
+    "rating": "{value} / 5",
+    "ratingHidden": "Henüz yeterli değerlendirme yok",
+    "backHome": "Firma paneline dön",
+    "experiencesTitle": "Deneyimler",
+    "experiencesDescription": "Üniversitendeki yayımlanmış deneyimleri yazar adı gösterilmeden oku.",
+    "experiencesEmpty": "Gösterilebilecek deneyim bulunamadı.",
+    "learned": "Öğrendiklerim",
+    "advice": "Öneriler",
+    "process": "Süreç",
+    "questions": "Mülakat soruları",
+    "role": {
+      "STUDENT": "Öğrenci",
+      "ALUMNI": "Mezun",
+      "ACADEMIC": "Akademisyen"
+    },
+    "havuzTitle": "Havuz",
+    "havuzDescription": "Üniversitendeki soruları ve cevapları oku.",
+    "havuzEmpty": "Henüz yayımlanmış soru yok.",
+    "answerCount": "{count} cevap",
+    "answersTitle": "Cevaplar",
+    "answersEmpty": "Henüz yayımlanmış cevap yok.",
+    "previous": "Önceki sayfa",
+    "next": "Sonraki sayfa",
+    "backHavuz": "Havuza dön",
+    "navigation": "Firma gezinmesi",
+    "accountTitle": "Hesap",
+    "privacy": "Gizlilik ve onaylar",
+    "downloadData": "Verilerimi indir",
+    "deleteAccount": "Hesabımı sil",
+    "changeEmail": "E-posta adresini değiştir",
+    "signOut": "Çıkış yap",
+    "candidatesTitle": "Adaylar",
+    "candidatesDescription": "Firmalara görünmeyi ayrıca seçen öğrencilerin anonim kartları.",
+    "candidatesEmpty": "Bu sayfada gösterilecek aday yok.",
+    "candidateMeetings": "{count} tamamlanan mentor görüşmesi",
+    "supportSummary": "Mentorluk destek özeti",
+    "supportInsufficient": "Henüz yeterli mentor değerlendirmesi yok.",
+    "supportInterested": "{count} değerlendirmede ilgili bulundu",
+    "supportPrepared": "Görüşmelere hazırlıklı",
+    "supportNotPrepared": "Hazırlık konusunda gelişime açık",
+    "supportPunctual": "Görüşmelere zamanında katıldı",
+    "supportNotPunctual": "Zamanında katılım konusunda gelişime açık",
+    "remainingCards": "Bugün {count} kart görüntüleyebilirsin.",
+    "contactUnavailable": "Bu kişiye şu anda talep gönderilemiyor.",
+    "contactDescription": "Onay verirse seçtiğin iletişim bilgileri açılır.",
+    "contactFields": "İstediğin bilgiler",
+    "contactMessage": "İsteğe bağlı not",
+    "contactSubmit": "İstek gönder",
+    "contactSent": "İsteğin gönderildi.",
+    "contactInvalid": "En az bir bilgi seç ve notunu kontrol et.",
+    "requestsTitle": "Taleplerim",
+    "requestsEmpty": "Henüz gönderilmiş talebin yok.",
+    "withdraw": "İsteği geri çek",
+    "withdrawn": "İstek geri çekildi.",
+    "contactCandidate": "{number}. aday için iletişim iste",
+    "contactMentor": "{name} için iletişim iste",
+    "more": "Daha fazla sonuç",
+    "postingsTitle": "İlanlarım",
+    "newPosting": "İlan ver",
+    "postingDescription": "Firma adına dış bağlantılı staj veya iş ilanını bölüm yöneticisinin incelemesine gönder.",
+    "postingSent": "İlanın incelemeye gönderildi.",
+    "postingEmpty": "Henüz ilan göndermedin.",
+    "postingClose": "İlanı kapat",
+    "postingClosed": "İlan kapatıldı.",
+    "postingInvalid": "Bu alanı kontrol et.",
+    "postingRemote": "Uzaktan çalışma",
+    "postingCloseConfirm": "Bu ilan yayından kaldırılacak. Devam etmek istiyor musun?",
+    "cancel": "Vazgeç"
+  },
   "landing": {
     "metaTitle": "mezunportal. | Staj ararken yalnız değilsin",
     "metaDescription": "İstanbul Üniversitesi İktisat Fakültesi YBS öğrencileri için: mezunlardan staj deneyimi, CV desteği ve kısa görüşmeler.",
@@ -1664,7 +1770,8 @@
       "CROSS_BORDER_TRANSFER": "Yurt dışına aktarım açık rızası",
       "JOB_SEEKER_VISIBILITY": "Staj arayan olarak görünürlük rızası",
       "updated": "Güncellendi",
-      "PROFILE_PHOTO_VISIBILITY": "Profil fotoğrafı görünürlüğü açık rızası"
+      "PROFILE_PHOTO_VISIBILITY": "Profil fotoğrafı görünürlüğü açık rızası",
+      "JOB_SEEKER_COMPANY_VISIBILITY": "Firma hesaplarına aday görünürlüğü"
     },
     "visibility": {
       "title": "İletişim bilgilerin, senin kararın",
@@ -1799,13 +1906,13 @@
             "items": {
               "item1": "Kimlik ve iletişim: ad, soyad, e-posta, (isteğe bağlı) telefon, profil fotoğrafı.",
               "item2": "Eğitim ve mesleki bilgi: bölüm, giriş/mezuniyet yılı, eğitim ve iş geçmişi, beceriler, diller, sertifikalar, CV dosyası.",
-              "item3": "Doğrulama: okul/kurum e-posta adresi; mezunlar için e-Devlet mezun belgesi (karar verildiği anda silinir).",
-              "item4": "Platform kullanımı: deneyim paylaşımları, randevu ve görüşme kayıtları, Havuz soru ve cevapları, katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları. Havuz gönderilerinde adınız, rolünüz ve bölümünüz aynı üniversitenin doğrulanmış üyelerine görünür. Görüşme sonrası değerlendirme yanıtları ve puanları görüşme kalitesini izlemek ve eşiklerle özetler sunmak için işlenir; tekil yanıtlar diğer katılımcıya gösterilmez, bölüm kapsamındaki yetkili yönetici tarafından incelenebilir. Uygulama içi mesajlar yazışmayı sağlamak için işlenir; yalnız iki katılımcı görür. Yönetici yalnız şikâyet edilen tek mesajın kopyasını ve gönderenini inceleyebilir; sohbetin geri kalanını göremez."
+              "item3": "Doğrulama: okul/kurum e-posta adresi; mezunlar için e-Devlet mezun belgesi (karar verildiği anda silinir). Firma başvurularında kurumsal e-posta, firma ve bölüm seçimi, yetkili kişinin görevi ile başvuru kararı işlenir.",
+              "item4": "Platform kullanımı: deneyim paylaşımları, randevu ve görüşme kayıtları, Havuz soru ve cevapları, katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları. Havuz gönderilerinde adınız, rolünüz ve bölümünüz aynı üniversitenin doğrulanmış üyelerine ve onaylı firma hesaplarına görünür. Görüşme sonrası değerlendirme yanıtları ve puanları görüşme kalitesini izlemek ve eşiklerle özetler sunmak için işlenir; tekil yanıtlar diğer katılımcıya gösterilmez, bölüm kapsamındaki yetkili yönetici tarafından incelenebilir. Uygulama içi mesajlar yazışmayı sağlamak için işlenir; yalnız iki katılımcı görür. Yönetici yalnız şikâyet edilen tek mesajın kopyasını ve gönderenini inceleyebilir; sohbetin geri kalanını göremez."
             }
           },
           "section3": {
             "title": "3. İşleme amaçları",
-            "body": "Üyeliğin doğrulanması; profil oluşturma; öğrencilerin mentor ve deneyimlere erişimi; randevu düzenlenmesi; moderasyon ve platform güvenliği; bölümün mezun takibi için toplu ve kimliksiz raporlar; bildirim gönderimi. Mezun rehberini açmayı seçenlerin adı ve mesleki profil bilgileri aynı üniversitenin doğrulanmış üyelerinin erişimine sunulur; bu tercih istenildiğinde kapatılabilir. Uygulama içi yazışmayı sağlamak."
+            "body": "Üyeliğin doğrulanması; profil oluşturma; öğrencilerin mentor ve deneyimlere erişimi; randevu düzenlenmesi; moderasyon ve platform güvenliği; bölümün mezun takibi için toplu ve kimliksiz raporlar; bildirim gönderimi. Mezun rehberini açmayı seçenlerin adı ve mesleki profil bilgileri aynı üniversitenin doğrulanmış üyelerinin erişimine sunulur; bu tercih istenildiğinde kapatılabilir. Görünürlük tercihini açık tutan mentorların adı, unvanı, şirketi ve eşik uygulanmış destek özeti aynı üniversitenin onaylı firma hesaplarına gösterilir; tercih kapatılabilir. Firmalara deneyimlerde yazar adı gösterilmez. Staj arayan öğrenci ayrıca açık rıza verirse anonim aday kartı ve eşik uygulanmış mentorluk özeti onaylı firmalara gösterilir; bu rıza her an geri alınabilir. Uygulama içi yazışmayı sağlamak."
           },
           "section4": {
             "title": "4. Hukuki sebepler",
@@ -1927,6 +2034,19 @@
           }
         },
         "slug": "profil-fotografi"
+      },
+      "JOB_SEEKER_COMPANY_VISIBILITY": {
+        "slug": "firma-aday-gorunurlugu",
+        "sections": {
+          "section1": {
+            "title": "Aday kartının firmalara gösterilmesi",
+            "body": "Onay verirseniz staj arayan olarak görünürlük ayarınız açıkken, onaylı firma hesapları üniversiteniz kapsamındaki anonim aday kartınızı ve eşik uygulanmış mentorluk destek özetinizi görebilir. Onaylı iletişim talebinden önce adınız, fotoğrafınız ve iletişim bilgileriniz firmaya açılmaz."
+          },
+          "section2": {
+            "title": "Rızayı geri alma",
+            "body": "Bu onay isteğe bağlıdır. Ayarlardan istediğiniz zaman geri alabilirsiniz; kartınız firma sonuçlarından hemen çıkar. Bu tercih mezunlara görünürlük rızanızdan ayrıdır."
+          }
+        }
       }
     },
     "erasedPersonalText": "Hesap silindiği için temizlendi.",
@@ -2057,7 +2177,8 @@
       "alumniStory": "Ayın mezunu",
       "googleCalendar": "Google Takvim",
       "courses": "Ders sözlüğü",
-      "sessionFeedback": "Görüşme geri bildirimleri"
+      "sessionFeedback": "Görüşme geri bildirimleri",
+      "companyApplications": "Firma başvuruları"
     },
     "intro": {
       "users": "Kullanıcıları ara ve üyeliklerini yönet.",
@@ -2079,7 +2200,8 @@
       "alumniStory": "Hikâyeleri incele ve ayın mezununu seç.",
       "googleCalendar": "Çevrimiçi randevulara otomatik Meet bağlantısı için Google hesabını bağla.",
       "courses": "Bölümünün derslerini ekle veya güncelle.",
-      "sessionFeedback": "Bölüm kapsamındaki görüşme değerlendirmelerini incele."
+      "sessionFeedback": "Bölüm kapsamındaki görüşme değerlendirmelerini incele.",
+      "companyApplications": "Kurumsal hesap başvurularını incele."
     },
     "users": {
       "title": "Kullanıcılar",
@@ -2178,6 +2300,8 @@
       "targetId": "Hedef kimliği",
       "actorId": "Yönetici kimliği",
       "actions": {
+        "COMPANY_APPROVE": "Firma başvurusu onayı",
+        "COMPANY_REJECT": "Firma başvurusu reddi",
         "DOCUMENT_APPROVE": "Belge onayı",
         "DOCUMENT_REJECT": "Belge reddi",
         "ROLE_CORRECT": "Üyelik düzeltmesi",
@@ -2216,6 +2340,7 @@
       },
       "targets": {
         "USER": "Kullanıcı",
+        "COMPANY_ACCOUNT": "Firma hesabı",
         "MEMBERSHIP": "Üyelik",
         "GRADUATION_DOCUMENT": "Mezun belgesi",
         "EXPERIENCE": "Deneyim",
@@ -2920,7 +3045,9 @@
         "step": "Saatleri 5 dakikalık adımlarla gir.",
         "pauseDate": "Geçerli bir tarih seç."
       },
-      "midnightHint": "00:00, bu günün sonunu ifade eder."
+      "midnightHint": "00:00, bu günün sonunu ifade eder.",
+      "companyRankingVisible": "Firmalar beni sıralamada görebilsin",
+      "companyRankingVisibleHint": "Kapatırsan firma hesaplarının mentor sıralamasında görünmezsin."
     },
     "request": {
       "eyebrow": "RANDEVU",
@@ -3476,7 +3603,10 @@
     "accountTitle": "İş arayanlara görün",
     "accountDescription": "Görünürlüğünü ve hedef dönemini yönet.",
     "searchAccountTitle": "Aday bul",
-    "searchAccountDescription": "İş arayan öğrencilerin anonim kartlarını incele."
+    "searchAccountDescription": "İş arayan öğrencilerin anonim kartlarını incele.",
+    "companyVisibility": "Firmalar da aday kartımı görebilsin",
+    "companyVisibilityHint": "Yalnız onaylı firma hesapları anonim kartını ve yeterli veri varsa toplu mentorluk özetini görür. Adın ve iletişim bilgilerin talebi onaylamadan açılmaz.",
+    "companyConsentLink": "Firma görünürlüğü rıza metnini oku"
   },
   "jobs": {
     "eyebrow": "İLANLAR",
@@ -3507,7 +3637,8 @@
     "authorKinds": {
       "ALUMNI": "Mezun",
       "ACADEMIC": "Akademisyen",
-      "STUDENT": "Öğrenci"
+      "STUDENT": "Öğrenci",
+      "COMPANY": "Firma"
     },
     "personalCard": "Kişisel ilan · {role}",
     "personalNote": "İlan platformda yazıldı. Başvuru, ilanı paylaşan kişiye iletişim talebiyle gider; kişinin adı ve bilgileri, talebi onaylayana kadar gizli kalır.",

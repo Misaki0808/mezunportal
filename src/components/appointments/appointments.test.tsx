@@ -508,7 +508,18 @@ describe('mentor ayarları', () => {
       meetingModes: ['ONLINE', 'IN_PERSON'],
       inPersonNote: 'Kampüs kafe',
       isActive: true,
+      companyRankingVisible: true,
     });
+  });
+
+  it('mentor firma sıralamasındaki görünürlüğünü kapatıp kaydedebilir', async () => {
+    const actions = settingsActions();
+    const { user } = renderUi(<MentorSettings initial={settingsView()} actions={actions} />);
+    await user.click(screen.getByRole('switch', { name: /Firmalar beni sıralamada görebilsin/ }));
+    await user.click(screen.getByRole('button', { name: 'Genel ayarları kaydet' }));
+    expect(actions.saveSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ companyRankingVisible: false }),
+    );
   });
 
   it('kapasitede fazla basamak veya harf sessizce değiştirilip kaydedilmez', async () => {

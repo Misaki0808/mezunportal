@@ -110,6 +110,13 @@ export async function uploadGraduationDocument(
         select: { deletedAt: true },
       });
       if (!user || user.deletedAt) throw codedUnauthenticated('AUTH_UNAUTHENTICATED');
+      if (
+        await tx.companyAccount.findUnique({
+          where: { userId: actor.userId },
+          select: { id: true },
+        })
+      )
+        throw codedForbidden('AUTH_FORBIDDEN');
       await storage.put(key, bytes, { contentType: 'application/pdf' });
       await tx.$queryRaw`
         SELECT "id" FROM "Membership"

@@ -17,12 +17,38 @@ vi.mock('@/server/actions/cv-review-request', () => ({
   listCvReviewRequests: state.content,
   getCvReviewSettings: state.content,
 }));
-import { requirePageAnyAdmin, requirePageVerifiedMember, requireVerifiedMember } from './index';
+import {
+  requireCompanyApplicant,
+  requirePageAnyAdmin,
+  requirePageVerifiedMember,
+  requireUser,
+  requireVerifiedMember,
+} from './index';
 import { guardPage } from './page-guard';
 import { hasAdminAccessStrict } from '@/components/layout/admin-access';
 import { codedForbidden } from '@/lib/errors';
 beforeEach(() => {
   vi.resetAllMocks();
+});
+it('firma hesabı genel üye eylemi kapısından geçmez; başvuru/durum kapısı açık kalır', async () => {
+  state.session.mockResolvedValue({ user: { id: 'company-user' }, session: {} });
+  state.db.mockReturnValue({
+    user: {
+      findUnique: vi.fn().mockResolvedValue({
+        id: 'company-user',
+        banned: false,
+        banExpires: null,
+        deletedAt: null,
+      }),
+    },
+    membership: { findMany: vi.fn().mockResolvedValue([]) },
+    adminGrant: { findMany: vi.fn().mockResolvedValue([]) },
+    mentorProfile: { findUnique: vi.fn().mockResolvedValue(null) },
+    companyAccount: { findUnique: vi.fn().mockResolvedValue({ id: 'company-account' }) },
+  });
+  state.consent.mockResolvedValue(undefined);
+  await expect(requireUser()).rejects.toMatchObject({ code: 'AUTH_FORBIDDEN' });
+  await expect(requireCompanyApplicant()).resolves.toMatchObject({ userId: 'company-user' });
 });
 it('sayfa kapısında gerçek oturum altyapı hatası genel hata ve tek güvenli günlüktür', async () => {
   const error = new Error('ayse@example.test private');

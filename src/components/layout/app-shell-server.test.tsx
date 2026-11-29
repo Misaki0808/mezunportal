@@ -9,13 +9,15 @@ const mocks = vi.hoisted(() => ({
   count: vi.fn(),
   messages: vi.fn(),
   shellUser: vi.fn(),
+  company: vi.fn(),
 }));
 vi.mock('./admin-access', () => ({ hasAdminAccess: mocks.admin }));
 vi.mock('@/server/permissions', () => ({
   requireUserWithoutConsent: mocks.actor,
   requireUser: mocks.consented,
 }));
-vi.mock('@/server/db', () => ({ getDb: () => 'db' }));
+const db = { companyAccount: { findUnique: mocks.company } };
+vi.mock('@/server/db', () => ({ getDb: () => db }));
 vi.mock('@/server/services/inbox', () => ({ countMyUnread: mocks.count }));
 vi.mock('@/server/services/messaging', () => ({ countUnread: mocks.messages }));
 vi.mock('@/server/services/shell-user', () => ({ getShellUser: mocks.shellUser }));
@@ -38,9 +40,21 @@ beforeEach(() => {
   mocks.shellUser.mockResolvedValue(null);
   mocks.count.mockResolvedValue(0);
   mocks.messages.mockResolvedValue({ unread: 0 });
+  mocks.company.mockResolvedValue(null);
 });
 
 describe('AppShell (sunucu): okunmamış bildirim sayısı', () => {
+  it.each(['PENDING', 'VERIFIED'] as const)(
+    '%s firma hesabına üye kabuğunu ve mesaj sayacını açmaz',
+    async (status) => {
+      mocks.actor.mockResolvedValue({ userId: 'u1', facts: { memberships: [] } });
+      mocks.company.mockResolvedValue({ id: 'company-account', status });
+      expect(await AppShell({ children: 'x' })).toBe('x');
+      expect(mocks.count).not.toHaveBeenCalled();
+      expect(mocks.consented).not.toHaveBeenCalled();
+      expect(mocks.messages).not.toHaveBeenCalled();
+    },
+  );
   it('oturumdaki Next kontrol sinyalini yutmaz', async () => {
     const signal = Object.assign(new Error('dynamic'), { digest: 'DYNAMIC_SERVER_USAGE' });
     mocks.actor.mockRejectedValue(signal);
@@ -64,7 +78,7 @@ describe('AppShell (sunucu): okunmamış bildirim sayısı', () => {
       canRefreshNotifications: true,
       unreadNotifications: 4,
     });
-    expect(mocks.count).toHaveBeenCalledWith({ db: 'db' }, 'u1');
+    expect(mocks.count).toHaveBeenCalledWith({ db }, 'u1');
   });
 
   it('girişsizde sayım yapılmaz, sayı 0', async () => {
@@ -103,7 +117,7 @@ describe('AppShell (sunucu): yan menü alt kartı', () => {
     mocks.shellUser.mockResolvedValue(user);
     const shell = await render();
     expect(shell.props.shellUser).toEqual(user);
-    expect(mocks.shellUser).toHaveBeenCalledWith({ db: 'db' }, 'u1');
+    expect(mocks.shellUser).toHaveBeenCalledWith({ db }, 'u1');
   });
 
   it('kart süstür: okunamazsa sayfa yine açılır, kart yok', async () => {
@@ -187,7 +201,7 @@ describe('AppShell: mesaj rozeti', () => {
     mocks.actor.mockResolvedValue({ userId: 'u1', facts: { memberships: [] } });
     mocks.messages.mockResolvedValue({ unread: 7 });
     expect((await render()).props).toMatchObject({ unreadMessages: 7 });
-    expect(mocks.messages).toHaveBeenCalledWith('db', 'u1');
+    expect(mocks.messages).toHaveBeenCalledWith(db, 'u1');
   });
   it('sayım çökünce0; oturumsuz ve rızasız sayım yok', async () => {
     mocks.actor.mockResolvedValue({ userId: 'u1', facts: { memberships: [] } });

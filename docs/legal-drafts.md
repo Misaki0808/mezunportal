@@ -35,15 +35,20 @@ Efe Baydemir (gerçek kişi; MezunPortal projesinin sahibi).
 - **Eğitim ve mesleki bilgi:** bölüm, giriş/mezuniyet yılı, eğitim ve iş geçmişi, beceriler,
   diller, sertifikalar, CV dosyası.
 - **Doğrulama:** okul/kurum e-posta adresi; mezunlar için e-Devlet mezun belgesi (karar verildiği
-  anda silinir).
+  anda silinir). Firma başvurularında kurumsal e-posta, firma ve bölüm seçimi, yetkili kişinin görevi
+  ve başvuru kararı işlenir.
 - **Platform kullanımı:** deneyim paylaşımları, randevu ve görüşme kayıtları, Havuz soru ve cevapları,
-  katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları. Havuz gönderilerinde adınız, rolünüz ve bölümünüz aynı üniversitenin doğrulanmış üyelerine görünür. Görüşme sonrası değerlendirme yanıtları ve puanları görüşme kalitesini izlemek ve eşiklerle özetler sunmak için işlenir; tekil yanıtlar diğer katılımcıya gösterilmez, bölüm kapsamındaki yetkili yönetici tarafından incelenebilir. Uygulama içi mesajlar yazışmayı sağlamak için işlenir; yalnız iki katılımcı görür. Yönetici yalnız şikâyet edilen tek mesajın kopyasını ve gönderenini inceleyebilir; sohbetin geri kalanını göremez.
+  katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları. Havuz gönderilerinde adınız, rolünüz ve bölümünüz aynı üniversitenin doğrulanmış üyelerine ve onaylı firma hesaplarına görünür. Görüşme sonrası değerlendirme yanıtları ve puanları görüşme kalitesini izlemek ve eşiklerle özetler sunmak için işlenir; tekil yanıtlar diğer katılımcıya gösterilmez, bölüm kapsamındaki yetkili yönetici tarafından incelenebilir. Uygulama içi mesajlar yazışmayı sağlamak için işlenir; yalnız iki katılımcı görür. Yönetici yalnız şikâyet edilen tek mesajın kopyasını ve gönderenini inceleyebilir; sohbetin geri kalanını göremez.
 
 ### 3. İşleme amaçları
 Üyeliğin doğrulanması; profil oluşturma; öğrencilerin mentor ve deneyimlere erişimi; randevu
 düzenlenmesi; moderasyon ve platform güvenliği; bölümün mezun takibi için **toplu ve kimliksiz**
 raporlar; bildirim gönderimi. Mezun rehberini açmayı seçenlerin adı ve mesleki profil bilgileri aynı
-üniversitenin doğrulanmış üyelerinin erişimine sunulur; bu tercih istenildiğinde kapatılabilir. Uygulama içi yazışmayı sağlamak.
+üniversitenin doğrulanmış üyelerinin erişimine sunulur; bu tercih istenildiğinde kapatılabilir.
+Görünürlük tercihini açık tutan mentorların adı, unvanı, şirketi ve eşik uygulanmış destek özeti aynı
+üniversitenin onaylı firma hesaplarına gösterilir; tercih kapatılabilir. Firmalara deneyimlerde yazar
+adı gösterilmez. Staj arayan öğrenci ayrıca açık rıza verirse anonim aday kartı ve eşik uygulanmış mentorluk özeti onaylı firmalara gösterilir; bu rıza her an geri alınabilir.
+Uygulama içi yazışmayı sağlamak.
 
 ### 4. Hukuki sebepler
 [Her amaç için KVKK m. 5/2 ve m. 6 kapsamındaki sebepler — hukuk görüşüyle doldurulacak.]
@@ -192,3 +197,12 @@ fotoğrafı ekranından her an geri alabilirim; fotoğrafım hemen gizlenir ve i
 Hesabımı silince fotoğrafım da silinir; veri dökümüm iki türevi içerir. Uygunsuz fotoğraf
 kapsamlı yönetici tarafından gerekçeyle kaldırılabilir. Sürümün kanonik kaynağı
 `CURRENT_CONSENT_VERSIONS.PROFILE_PHOTO_VISIBILITY`; ekrandaki metin katalogdadır.
+
+## Firma hesaplarına aday kartı görünürlüğü — TASLAK, onay bekliyor ⏸
+
+Bu rıza isteğe bağlıdır ve mezunlara görünürlük rızasından ayrıdır. Onay verirseniz staj arayan
+olarak görünürlük ayarınız açıkken, onaylı firma hesapları üniversiteniz kapsamındaki anonim aday
+kartınızı ve eşik uygulanmış mentorluk destek özetinizi görebilir. Onaylı iletişim talebinden önce
+adınız, fotoğrafınız ve iletişim bilgileriniz firmaya açılmaz. Ayarlardan istediğiniz zaman geri
+alabilirsiniz; kartınız firma sonuçlarından hemen çıkar ve firmadan gelen bekleyen aday talepleri
+kapanır.

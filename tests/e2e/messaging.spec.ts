@@ -71,7 +71,8 @@ async function request(page: Page, body = '592 ilk mesaj isteği') {
   await waitForHydratedForm(page, 'İsteği gönder');
   await page.getByRole('textbox', { name: /Mesajın/ }).fill(body);
   await page.getByRole('button', { name: 'İsteği gönder', exact: true }).click();
-  await expect(page).toHaveURL(/\/mesajlar\/[^/?]+$/);
+  // İlk sohbet rotası geliştirme sunucusunda ilk kez derlenebilir; URL'nin kendisini bekle.
+  await expect(page).toHaveURL(/\/mesajlar\/[^/?]+$/, { timeout: 20_000 });
   return db.conversation.findUniqueOrThrow({ where: { pairKey: key } });
 }
 async function refreshThread(page: Page) {
@@ -93,7 +94,7 @@ test('istek → kabul → mesaj → hafif yenileme → okundu ve silme;390/1440'
     await screenshot(page, 'messaging-compose');
     await page.getByRole('textbox', { name: /Mesajın/ }).fill('592 ilk mesaj isteği');
     await page.getByRole('button', { name: 'İsteği gönder', exact: true }).click();
-    await expect(page).toHaveURL(/\/mesajlar\/[^/?]+$/);
+    await expect(page).toHaveURL(/\/mesajlar\/[^/?]+$/, { timeout: 20_000 });
     const conversation = await db.conversation.findUniqueOrThrow({ where: { pairKey: key } });
     await expect(thread(page).getByText('İsteğin gönderildi', { exact: true })).toBeVisible();
     await expect(thread(page).getByRole('textbox', { name: 'Mesajın' })).toHaveCount(0);
@@ -127,17 +128,23 @@ test('istek → kabul → mesaj → hafif yenileme → okundu ve silme;390/1440'
     expect(data.messages[0].body).toBe('592 karşı tarafın cevabı');
     expect(data.messages[0]).not.toHaveProperty('senderId');
     await screenshot(page, 'messaging-thread');
-    await page.setViewportSize({ width: 390, height: 500 });
-    await page.evaluate(() => document.documentElement.setAttribute('data-keyboard', 'open'));
     const composer = thread(page).getByRole('textbox', { name: 'Mesajın' });
-    await composer.scrollIntoViewIfNeeded();
-    await composer.focus();
-    expect((await composer.boundingBox())!.y).toBeGreaterThanOrEqual(0);
-    expect(
-      (await composer.boundingBox())!.y + (await composer.boundingBox())!.height,
-    ).toBeLessThanOrEqual(500);
-    await page.evaluate(() => document.documentElement.removeAttribute('data-keyboard'));
+    // Telefon genişliği sabitken odak sonrası yükseklik azalır: KeyboardState gerçek resize olayını işler.
     await page.setViewportSize({ width: 390, height: 900 });
+    await composer.focus();
+    await page.setViewportSize({ width: 390, height: 500 });
+    await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'open');
+    await composer.evaluate((node) => node.scrollIntoView({ block: 'nearest' }));
+    // Odak/kaydırma sonrası aynı yerleşim ölçümünde alanın tamamı görünür olmalı.
+    await expect
+      .poll(async () => {
+        const bounds = await composer.boundingBox();
+        if (!bounds || bounds.y < 0) return Number.POSITIVE_INFINITY;
+        return bounds.y + bounds.height;
+      })
+      .toBeLessThanOrEqual(500);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await expect(page.locator('html')).not.toHaveAttribute('data-keyboard', 'open');
     await bubble(page, '592 ilk mesaj isteği')
       .getByRole('button', { name: 'Mesajı sil', exact: true })
       .click();
@@ -389,7 +396,7 @@ test('onaylı randevuda istek kapalıyken doğrudan mesaj; randevu giriş noktas
     await waitForHydratedForm(page, 'Gönder');
     await page.getByRole('textbox', { name: /Mesajın/ }).fill('592 randevudan doğrudan mesaj');
     await page.getByRole('button', { name: 'Gönder', exact: true }).click();
-    await expect(page).toHaveURL(/\/mesajlar\/[^/?]+$/);
+    await expect(page).toHaveURL(/\/mesajlar\/[^/?]+$/, { timeout: 20_000 });
     expect((await db.conversation.findUniqueOrThrow({ where: { pairKey } })).status).toBe(
       'ACCEPTED',
     );

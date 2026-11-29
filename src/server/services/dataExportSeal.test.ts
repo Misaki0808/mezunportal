@@ -33,6 +33,7 @@ function emptyExport(): Record<string, unknown> {
     courseMarks: [],
     campusEvents: { registrations: [], attendances: [], created: [], reviews: [] },
     companyFollows: [],
+    companyAccount: null,
     memberships: [],
     consents: [],
     fieldVisibility: [],
@@ -128,6 +129,7 @@ describe('sealDataExport (kart 372): alan düzeyinde mühür', () => {
       pausedUntil: null,
       cvReviewEnabled: false,
       cvReviewMonthlyLimit: 0,
+      companyRankingVisible: true,
       createdAt: iso,
       updatedAt: iso,
     };

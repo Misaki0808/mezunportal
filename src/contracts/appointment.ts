@@ -133,6 +133,7 @@ export const saveMentorSettingsSchema = z
     inPersonNote: userTextSchema(1, 300, INVALID).nullable().default(null),
     /** Dizinde görünür ve talep alır. */
     isActive: z.boolean({ error: INVALID }),
+    companyRankingVisible: z.boolean({ error: INVALID }).optional(),
   })
   .strict()
   .refine((value) => !value.meetingModes.includes('IN_PERSON') || value.inPersonNote !== null, {
@@ -165,6 +166,7 @@ export const mentorSettingsViewSchema = z
         meetingModes: z.array(z.enum(MEETING_MODES)),
         inPersonNote: z.string().nullable(),
         isActive: z.boolean(),
+        companyRankingVisible: z.boolean().optional(),
         pausedUntil: z.date().nullable(),
       })
       .strict()

@@ -48,6 +48,8 @@ model Department {
   name      String
   /// Kısa kod (örn. YBS); fakülte içinde benzersiz.
   code      String
+  /// Firma başvurularında yalnız etkin bölümler seçilir.
+  isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -70,6 +72,7 @@ model Department {
   monthlyAlumni       MonthlyAlumnus[]
   courses             Course[]
   campusEventTargets  CampusEventDepartment[]
+  companyAccounts     CompanyAccount[]
 
   @@unique([facultyId, code])
   @@unique([facultyId, name])
@@ -139,6 +142,8 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  companyAccount              CompanyAccount?          @relation("CompanyAccountOwner")
+  reviewedCompanyAccounts     CompanyAccount[]         @relation("CompanyAccountReviewer")
   memberships                 Membership[]             @relation("MembershipOwner")
   verifiedMemberships         Membership[]             @relation("MembershipVerifier")
   adminGrants                 AdminGrant[]             @relation("AdminGrantOwner")
@@ -539,42 +544,42 @@ enum TagKind {
 
 /// Kullanıcının kendi profili; kimlik, rol ve yetki kaynağı değildir.
 model Profile {
-  id                    String           @id @default(uuid(7))
-  userId                String           @unique
-  headline              String?
-  summary               String?
-  city                  String?
-  goals                 String?
-  targetTitleId         String?
-  socialLinks           Json?
-  linkedinUrl           String?
-  completionScore       Int              @default(0)
-  cvUpdatedAt           DateTime?
-  lastFreshnessPromptAt DateTime?
-  lastStillThereCheckAt DateTime?
-  onboardingStep        OnboardingStep   @default(MEMBERSHIP)
-  mentorInterested      Boolean?
+  id                     String           @id @default(uuid(7))
+  userId                 String           @unique
+  headline               String?
+  summary                String?
+  city                   String?
+  goals                  String?
+  targetTitleId          String?
+  socialLinks            Json?
+  linkedinUrl            String?
+  completionScore        Int              @default(0)
+  cvUpdatedAt            DateTime?
+  lastFreshnessPromptAt  DateTime?
+  lastStillThereCheckAt  DateTime?
+  onboardingStep         OnboardingStep   @default(MEMBERSHIP)
+  mentorInterested       Boolean?
   /// Adım durumu açıkça tutulur: listede yoksa PENDING. İki liste ayrıktır; MEMBERSHIP ve COMPLETE
   /// atlanamaz (ham SQL CHECK). Atlama veriyi silmez (ilgi/hedef/mentor tercihi olduğu gibi kalır).
   /// Kullanıcının kendi düzenlediği temel alanlar (`headline`/`summary`/`city`); yeni CV bunları sessizce ezmez.
-  manualFields          String[]         @default([])
-  completedSteps        OnboardingStep[] @default([])
-  skippedSteps          OnboardingStep[] @default([])
+  manualFields           String[]         @default([])
+  completedSteps         OnboardingStep[] @default([])
+  skippedSteps           OnboardingStep[] @default([])
   /// "Staj arıyorum" (P2-06; D20/D28): aday görünürlüğü YALNIZ bu bayrak AÇIK ve `JOB_SEEKER_VISIBILITY` rızası güncel/verilmiş iken vardır
   /// (rıza geri alınınca bayrak ne olursa olsun görünürlük kalkar; sorgu anında son rıza satırına bakar).
-  seekingInternship     Boolean          @default(false)
-  seekingTermYear       Int?
-  seekingTermSeason     TermSeason?
+  seekingInternship      Boolean          @default(false)
+  seekingTermYear        Int?
+  seekingTermSeason      TermSeason?
   /// Aday kartının OPAK kimliği (kullanıcı kimliği DEĞİL; rastgele, tahmin edilemez). Görünürlük açılırken üretilir, kapanınca silinir.
-  seekerRef             String?          @unique
+  seekerRef              String?          @unique
   /// Kartın mezun aramalarında gösterilme sayısı (kim baktığı tutulmaz).
-  seekerViewCount       Int              @default(0)
+  seekerViewCount        Int              @default(0)
   /// Mezun rehberine yalnız sahibinin açık tercihiyle katılır.
-  alumniDirectoryVisible Boolean         @default(false)
+  alumniDirectoryVisible Boolean          @default(false)
   /// Mezun: "işe alım yapıyorum" beyanı (D28). Boşsa beyan yok; her an kapatılabilir.
-  hiringDeclaredAt      DateTime?
-  createdAt             DateTime         @default(now())
-  updatedAt             DateTime         @updatedAt
+  hiringDeclaredAt       DateTime?
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
 
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   targetTitle Title?       @relation(fields: [targetTitleId], references: [id], onDelete: SetNull)
@@ -669,19 +674,20 @@ model AdminGrant {
 
 /// Mentorluk = etkin profil. Kapasite ve görüşme süresi mentorun kararıdır; bu yüzden varsayılan yoktur.
 model MentorProfile {
-  userId               String        @id
-  isActive             Boolean       @default(false)
-  monthlyCapacity      Int
+  userId                String        @id
+  isActive              Boolean       @default(false)
+  monthlyCapacity       Int
   /// 15, 20 ya da 30 dakika (veritabanı kısıtı).
-  sessionMinutes       Int
-  meetingModes         MeetingMode[]
-  inPersonNote         String?
+  sessionMinutes        Int
+  meetingModes          MeetingMode[]
+  inPersonNote          String?
   /// “Müsait değilim”: bu tarihe kadar yeni talep alınmaz.
-  pausedUntil          DateTime?
-  cvReviewEnabled      Boolean       @default(false)
-  cvReviewMonthlyLimit Int           @default(0)
-  createdAt            DateTime      @default(now())
-  updatedAt            DateTime      @updatedAt
+  pausedUntil           DateTime?
+  companyRankingVisible Boolean       @default(true)
+  cvReviewEnabled       Boolean       @default(false)
+  cvReviewMonthlyLimit  Int           @default(0)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 }
@@ -850,6 +856,8 @@ enum ConsentDocument {
   CROSS_BORDER_TRANSFER
   /// P2-06: "staj arıyorum" görünürlüğü (isteğe bağlı rıza; geri alınınca görünürlük hemen kalkar).
   JOB_SEEKER_VISIBILITY
+  /// Firmaların staj arayan kartını görmesi için ayrıca isteğe bağlı rıza.
+  JOB_SEEKER_COMPANY_VISIBILITY
 }
 
 /// Rıza kaydı: YALNIZ EKLENİR (güncellenmez, silinmez — tetikleyici). Geri çekme yeni satırdır
@@ -922,6 +930,8 @@ enum ContactRequestSource {
 model ContactRequest {
   id                 String               @id @default(uuid(7))
   requesterId        String
+  /// Firma gönderen bağlamı sunucuda yazılır; firmanın kişi hesabı gelen kutuda gösterilmez.
+  requesterCompanyId String?
   targetId           String
   fields             ContactField[]
   /// İsteğe bağlı kısa not (≤ 500 karakter); hedefe görünür.
@@ -943,11 +953,13 @@ model ContactRequest {
   updatedAt          DateTime             @updatedAt
 
   requester  User        @relation("ContactRequestRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  requesterCompany CompanyAccount? @relation(fields: [requesterCompanyId], references: [id], onDelete: SetNull)
   target     User        @relation("ContactRequestTarget", fields: [targetId], references: [id], onDelete: Restrict)
   jobPosting JobPosting? @relation(fields: [jobPostingId], references: [id], onDelete: SetNull)
 
   @@index([targetId, status, createdAt])
   @@index([requesterId, status, createdAt])
+  @@index([requesterCompanyId])
   @@index([jobPostingId])
 }
 
@@ -1093,21 +1105,51 @@ model Sector {
 }
 
 model Company {
-  id             String          @id @default(uuid(7))
-  name           String
-  normalizedName String          @unique
-  aliases        String[]
-  searchKeys     String?         @default(dbgenerated())
-  sectorId       String?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  sector         Sector?         @relation(fields: [sectorId], references: [id], onDelete: SetNull)
-  positions      Position[]
-  followers      CompanyFollow[]
-  jobPostings    JobPosting[]
+  id              String           @id @default(uuid(7))
+  name            String
+  normalizedName  String           @unique
+  aliases         String[]
+  searchKeys      String?          @default(dbgenerated())
+  sectorId        String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  sector          Sector?          @relation(fields: [sectorId], references: [id], onDelete: SetNull)
+  positions       Position[]
+  followers       CompanyFollow[]
+  jobPostings     JobPosting[]
+  companyAccounts CompanyAccount[]
 
   @@index([normalizedName(ops: raw("gin_trgm_ops"))], type: Gin, map: "Company_normalizedName_trgm")
   @@index([searchKeys(ops: raw("gin_trgm_ops"))], type: Gin, map: "Company_searchKeys_trgm")
+}
+
+/// Firma kullanıcısı üyelik almaz; erişim yalnız doğrulanmış başvuruya özel izin listesinden verilir.
+enum CompanyAccountStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+model CompanyAccount {
+  id           String               @id @default(uuid(7))
+  userId       String               @unique
+  companyId    String
+  departmentId String
+  contactTitle String
+  status       CompanyAccountStatus @default(PENDING)
+  reviewedById String?
+  reviewedAt   DateTime?
+  rejectReason String?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  user         User                 @relation("CompanyAccountOwner", fields: [userId], references: [id], onDelete: Restrict)
+  company      Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  department   Department           @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  reviewedBy   User?                @relation("CompanyAccountReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  sentContactRequests ContactRequest[]
+  jobPostings JobPosting[]
+
+  @@index([departmentId, status, createdAt])
 }
 
 /// Birleştirilen eski kimlik, hedefe yönlendirme ve idempotent tekrar için korunur.
@@ -1553,7 +1595,7 @@ enum FeedbackAnswer {
 
 /// Görüşme sonu yanıtı: her katılımcı aynı randevu için yalnız bir kez yanıtlar.
 model SessionFeedback {
-  id            String      @id @default(uuid(7))
+  id            String          @id @default(uuid(7))
   appointmentId String
   authorId      String
   happened      Boolean
@@ -1561,11 +1603,11 @@ model SessionFeedback {
   answerOne     FeedbackAnswer?
   answerTwo     FeedbackAnswer?
   answerThree   FeedbackAnswer?
-  ratingHalf    Int?           @db.SmallInt
+  ratingHalf    Int?            @db.SmallInt
   note          String?
-  createdAt     DateTime    @default(now())
-  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
-  author        User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt     DateTime        @default(now())
+  appointment   Appointment     @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  author        User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   @@unique([appointmentId, authorId])
   @@index([authorId, createdAt])
@@ -1822,20 +1864,20 @@ enum HavuzStatus {
 }
 
 model HavuzQuestion {
-  id                  String        @id @default(uuid(7))
+  id                  String                   @id @default(uuid(7))
   authorId            String?
   departmentIdAtWrite String
   authorRole          MembershipRole?
   text                String
-  category            HavuzCategory @default(OTHER)
-  status              HavuzStatus   @default(WAITING)
+  category            HavuzCategory            @default(OTHER)
+  status              HavuzStatus              @default(WAITING)
   visibleAt           DateTime
   publishedAt         DateTime?
-  isArchive           Boolean       @default(false)
-  createdAt           DateTime      @default(now())
-  updatedAt           DateTime      @updatedAt
+  isArchive           Boolean                  @default(false)
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
   searchVector        Unsupported("tsvector")? @default(dbgenerated())
-  searchKeys          String? @default(dbgenerated())
+  searchKeys          String?                  @default(dbgenerated())
 
   author     User?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
   department Department      @relation(fields: [departmentIdAtWrite], references: [id], onDelete: Restrict)
@@ -1850,22 +1892,22 @@ model HavuzQuestion {
 }
 
 model HavuzAnswer {
-  id                  String         @id @default(uuid(7))
+  id                  String          @id @default(uuid(7))
   questionId          String
   authorId            String?
   departmentIdAtWrite String
   authorRole          MembershipRole?
   text                String
-  status              HavuzStatus    @default(WAITING)
+  status              HavuzStatus     @default(WAITING)
   visibleAt           DateTime
   publishedAt         DateTime?
-  isArchive           Boolean        @default(false)
-  isSelected          Boolean        @default(false)
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
-  question            HavuzQuestion  @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  author              User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
-  department          Department     @relation(fields: [departmentIdAtWrite], references: [id], onDelete: Restrict)
+  isArchive           Boolean         @default(false)
+  isSelected          Boolean         @default(false)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  question            HavuzQuestion   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  author              User?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  department          Department      @relation(fields: [departmentIdAtWrite], references: [id], onDelete: Restrict)
   likes               HavuzLike[]
   reports             HavuzReport[]
 
@@ -1879,6 +1921,7 @@ model HavuzInterest {
   userId     String
   question   HavuzQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
   user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@id([questionId, userId])
 }
 
@@ -1887,22 +1930,24 @@ model HavuzLike {
   userId   String
   answer   HavuzAnswer @relation(fields: [answerId], references: [id], onDelete: Cascade)
   user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@id([answerId, userId])
 }
 
 model HavuzReport {
-  id         String            @id @default(uuid(7))
+  id         String           @id @default(uuid(7))
   targetType ReportTargetType
   questionId String?
   answerId   String?
   reporterId String?
   reason     String
-  status     ReportStatus      @default(OPEN)
-  createdAt  DateTime          @default(now())
+  status     ReportStatus     @default(OPEN)
+  createdAt  DateTime         @default(now())
   reviewedAt DateTime?
-  question   HavuzQuestion?    @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  answer     HavuzAnswer?      @relation(fields: [answerId], references: [id], onDelete: Cascade)
-  reporter   User?             @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  question   HavuzQuestion?   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answer     HavuzAnswer?     @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  reporter   User?            @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+
   @@index([status, createdAt])
 }
 
@@ -1940,6 +1985,7 @@ enum JobApplyMethod {
 model JobPosting {
   id                  String                   @id @default(uuid(7))
   authorId            String
+  companyAccountId    String?
   departmentIdAtWrite String
   kind                JobPostingKind           @default(INTERNSHIP)
   title               String?
@@ -1967,6 +2013,7 @@ model JobPosting {
   updatedAt           DateTime                 @updatedAt
 
   author          User                   @relation("JobPostingAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  companyAccount  CompanyAccount?        @relation(fields: [companyAccountId], references: [id], onDelete: SetNull)
   department      Department             @relation(fields: [departmentIdAtWrite], references: [id], onDelete: Restrict)
   company         Company?               @relation(fields: [companyId], references: [id], onDelete: SetNull)
   moderatedBy     User?                  @relation("JobPostingModerator", fields: [moderatedById], references: [id], onDelete: Restrict)
@@ -1979,6 +2026,7 @@ model JobPosting {
   referrals       ReferralClaim[]
 
   @@index([authorId, updatedAt])
+  @@index([companyAccountId])
   @@index([departmentIdAtWrite, status, createdAt])
   @@index([status, publishedAt(sort: Desc), id])
   @@index([status, deadlineOn])

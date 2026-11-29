@@ -89,6 +89,8 @@ Açık şikâyetin kopyası karar süresince kalır; her iki kararda yer tutucuy
 
 ## Temel değişmezler
 
+- Firma hesabı ve etkin üyelik aynı kullanıcıda bir arada bulunamaz; iki yazım yolu kullanıcı satırını
+  kilitleyerek bu sınırı veritabanında korur. Firma başvurusu ve karar alanlarının kanonik modeli Prisma şemasıdır.
 - Bir kullanıcının aynı bölüm ve rolde en fazla bir **aktif** üyeliği vardır (`endedAt` boş) — kısmi
   benzersiz indeks. Farklı bölüm/rolde birden çok etkin üyelik (çoklu rol) serbesttir.
 - **Rol ↔ doğrulama yolu** (CHECK): öğrenci yalnız okul e-postasıyla, akademisyen yalnız kurumsal
@@ -230,3 +232,7 @@ ve depolama anahtarı içermez. Kanonik alanlar Prisma şemasında, boyut/biçim
 Yeni tablolar ve ilişkiler için kanonik kaynak `prisma/schema.prisma`dır. Ekleyici migration yalnız
 yayımlanmış `FaqItem` içeriğini soru ve seçili cevap olarak taşır; soru kimliği eski bağlantıyı korur,
 yazar ve cevaplayan kimliği kopyalanmaz. Açık eski talepler taşınmaz ve eski SSS tabloları korunur.
+
+Firma aday görünürlüğü ayrı bir isteğe bağlı rıza kaydıyla tutulur; şirket kaynaklı iletişim ve
+ilan ilişkileri ekleyicidir. Kişisel alanlar hesap silmede temizlenir; kaynak ilişkilerinin kanonik
+biçimi için Prisma şemasına bakın.

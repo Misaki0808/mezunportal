@@ -22,6 +22,7 @@ import { sealDataExport } from './dataExportSeal';
 type RequestRow = {
   id: string;
   requesterId: string;
+  requesterCompany: { company: { name: string } } | null;
   targetId: string;
   source: 'PROFILE' | 'JOB_POSTING' | 'SEEKER_PROFILE';
   sourceTitle: string | null;
@@ -40,10 +41,12 @@ function exportRequest(
   row: RequestRow,
   userId: string,
 ): DataExport['contactRequests']['sent'][number] {
-  const { source, sourceTitle, sourceOrganization, ...rest } = row;
+  const { source, sourceTitle, sourceOrganization, requesterCompany, ...rest } = row;
   const hidden = source !== 'PROFILE' && row.requesterId === userId && row.status !== 'APPROVED';
   return {
     ...rest,
+    requesterId: requesterCompany && row.targetId === userId ? null : row.requesterId,
+    requesterCompanyName: requesterCompany?.company.name ?? null,
     targetId: hidden ? null : row.targetId,
     origin:
       source !== 'PROFILE' && sourceTitle !== null && sourceOrganization !== null
@@ -82,6 +85,17 @@ export async function buildDataExport(
       companyFollows: {
         select: { companyId: true, sectorId: true, createdAt: true },
         orderBy: { createdAt: 'asc' },
+      },
+      companyAccount: {
+        select: {
+          companyId: true,
+          departmentId: true,
+          contactTitle: true,
+          status: true,
+          rejectReason: true,
+          createdAt: true,
+          reviewedAt: true,
+        },
       },
       profile: {
         select: {
@@ -140,6 +154,7 @@ export async function buildDataExport(
         select: {
           id: true,
           requesterId: true,
+          requesterCompany: { select: { company: { select: { name: true } } } },
           targetId: true,
           source: true,
           sourceTitle: true,
@@ -158,6 +173,7 @@ export async function buildDataExport(
         select: {
           id: true,
           requesterId: true,
+          requesterCompany: { select: { company: { select: { name: true } } } },
           targetId: true,
           source: true,
           sourceTitle: true,
@@ -218,6 +234,7 @@ export async function buildDataExport(
       where: { userId },
       select: {
         isActive: true,
+        companyRankingVisible: true,
         monthlyCapacity: true,
         sessionMinutes: true,
         meetingModes: true,
@@ -512,6 +529,13 @@ export async function buildDataExport(
       ...follow,
       createdAt: follow.createdAt.toISOString(),
     })),
+    companyAccount: user.companyAccount
+      ? {
+          ...user.companyAccount,
+          createdAt: user.companyAccount.createdAt.toISOString(),
+          reviewedAt: iso(user.companyAccount.reviewedAt),
+        }
+      : null,
     notifications: notifications.map((row) => ({
       ...row,
       createdAt: row.createdAt.toISOString(),

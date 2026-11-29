@@ -97,6 +97,9 @@ export function MentorSettings({
   const [modes, setModes] = useState<string[]>(settings?.meetingModes ?? ['ONLINE']);
   const [inPersonNote, setInPersonNote] = useState(settings?.inPersonNote ?? '');
   const [isActive, setIsActive] = useState(settings?.isActive ?? true);
+  const [companyRankingVisible, setCompanyRankingVisible] = useState(
+    settings?.companyRankingVisible ?? true,
+  );
   const [paused, setPaused] = useState(Boolean(settings?.pausedUntil));
   const [pausedUntil, setPausedUntil] = useState(dateInput(settings?.pausedUntil ?? null));
   const [days, setDays] = useState(() => daysFromRules(initial));
@@ -178,6 +181,7 @@ export function MentorSettings({
       meetingModes: modes,
       inPersonNote: modes.includes('IN_PERSON') && inPersonNote.trim() ? inPersonNote.trim() : null,
       isActive,
+      companyRankingVisible,
     };
     const parsed = saveMentorSettingsSchema.safeParse(input);
     if (!parsed.success) {
@@ -429,6 +433,12 @@ export function MentorSettings({
             onChange={(event) => setIsActive(event.target.checked)}
           />
         )}
+        <Switch
+          label={t('companyRankingVisible')}
+          description={t('companyRankingVisibleHint')}
+          checked={companyRankingVisible}
+          onChange={(event) => setCompanyRankingVisible(event.target.checked)}
+        />
         <Button
           variant="primary"
           size="lg"

@@ -635,6 +635,7 @@ indeksi için sonraki her migration'a yanlış `ALTER`/`DROP INDEX` yazıyordu; 
 (`src/lib/prisma-options.ts`) ile hiçbir sorguda varsayılan dönmez, ham SQL arama yine okur (`searchVector`
 `Unsupported` olduğundan istemcide zaten yoktur). Migration bekçi testi (`prisma/migration-guard.test.ts`) ikinci kemer
 olarak kalır. Reddedilen: yalnız elle düzeltme notu (insan hatasına açık).
+
 ## 2026-11-08 · Bildirim tercihleri ve yıllık doğrulama (P1-12)
 
 Zorunlu hesap/güvenlik iletileri kapatılamaz; diğer türler varsayılan açık olup hem kuyruğa alınırken hem de teslimden
@@ -644,6 +645,7 @@ kullanılır. Mezun yanıtları seçime bağlı HMAC, 30 günlük süre ve verit
 oturumdan doğrulanır. E-posta tarayıcılarının bağlantıyı açması yanıt kaydetmez: kullanıcı ayrıca onaylar. Jeton URL
 parçasında taşınır (sunucu istek günlüğüne gitmez); e-posta ile açılan farklı sekmeden dönüş için tarayıcıda geçici tutulur ve sonuçta silinir.
 Bağlı olmayan mezun belgesi artıkları, yeni yükleme olasılığına karşı en az bir saat sonra taranır.
+
 ## 2026-11-08 · Kullanım metrikleri: kişisel veri içermeyen olay, bastırılmış panel (P1-13)
 Kendi `Event` tablomuz; üçüncü taraf analitik yok. Kişisel veri koruması üç katmanlıdır: tür başına `strict` Zod şeması (serbest
 metin alanı hiç yok, arama olayında yalnız süzgeç TÜRÜ ve sonuç kovası), veritabanı CHECK'i (düz nesne, kısa, `@`/uzun rakam
@@ -1023,6 +1025,7 @@ Kullanıcının verdiği 89 ders resmî seed listesidir; daha önceki hoca onay�
 **Better Auth yazımları hesap silmeyle yarışmaz (kart 371, #171 notu).** Hesap silme kullanıcı satırını `FOR UPDATE` ile kilitler, ama Better Auth kendi işleminde çalışır. Gerçek eşzamanlı DB testiyle ölçüldü (silme işlemi handler ile açık tutuldu, yazma yolu başladı): (1) **P1:** silme sürerken tıklanan yeni adres doğrulaması anonimleştirilmiş `User.email`'i gerçek yeni adrese ve `emailVerified`'i `true`'ya geri yazıyordu (Prisma `update` önce bulup sonra id ile yazar; silme araya girince koşulsuz yazar); (2) silme sürerken tıklanan giriş bağlantısı silinmiş kullanıcıya oturum bırakıyordu (oturum satırı FK kilidinde bekleyip silme bitince yazılır; `accountStatusOf` `DELETED` döndüğü için bu oturum yetki vermez, ama "oturumlar silinir" sözü bozuluyordu); (3) hesap bağlama (LinkedIn) silinen kişinin sağlayıcı kimliğini geri yazabiliyordu; (4) silmeden sonra bekleyen giriş bağlantısı kayıtları (`Verification`) silinen kişinin e-postasını süre dolana kadar taşıyordu. Sıralı yollar (silmeden sonra tıklanan bağlantı, eski/yeni adres onayı) zaten güvenliydi: e-posta anonimleşince kullanıcı e-postayla bulunamaz. Karar: kanca ya da migration değil, ADAPTÖR düzeyinde tek yer: `guardDeletedUsers` Prisma istemcisini sarar. Oturum ve hesap oluşturma aynı işlemde kullanıcı satırına `FOR SHARE` alıp `deletedAt`'i okur (silme kilidi tutarken bekler, bitince silinmişi görür ve `DeletedUserError` ile reddeder; silme de bu yazma bitene kadar bekler, yani yazma silmenin temizliğinden sonra sızamaz); kullanıcı `update`/`updateMany` `deletedAt IS NULL` koşulu ister. `kanca` yetmezdi: Better Auth kancası hem veri yoksa hem satır kilidi alamadan çalışır, ve güncelleme kancası hedef kimliği görmez. Silme ayrıca e-postayı kimlik ya da değer olarak taşıyan `Verification` kayıtlarını iptal eder (önceden alınmış giriş bağlantısı artık geçersizdir, silinen hesap dirilmez ve yeni hesap da açmaz). Silinmeden önce e-posta değiştiyse silme onayı eşleşmez ve kararlı kodla reddedilir; hesap sağlam kalır (testte gözlendi). Şema değişmedi. Silme sürerken tıklanan ESKİ adres onayı (veritabanına yazmaz) yeni adrese doğrulama e-postası gönderiyordu (P3, ölçüldü); gönderim öncesi aynı `FOR SHARE` bakışıyla durdurulur (`isUserDeleted`).
 
 **Mezun rehberi ve sektör süzgeci (15 Kas 2026, kullanıcı kararı).** Kullanıcı “chatbot mu yapcaz … filtreleme düzgün olmalı havacılık sektöründe calsanlari secebileyim mesela” dedi: chatbot ve doğal dil yerine açık, URL ile paylaşılabilen yapılandırılmış süzgeçler kullanılır. Rehbere katılım varsayılan kapalı, kişinin kendi tercihiyle açılır; aynı üniversitede doğrulanmış üyeler görür. Havacılık ve savunma ayrı seçeneklerdir; eski birleşik sektör ve bağlı şirketler değiştirilmez, yönetici uygun olanları taşır. Aydınlatma metni yeni amacı içerdiği için sürüm artırılır.
+
 ## 2026-11-15 · Görünüm A "Gece ve Kâğıt" (kart 384)
 
 Kullanıcı mevcut görünüm için “yan tarafları falan … çok fazla boşluk var güzel hissettirmiyor premium hissettirmiyor” ve “hem karanlık hem açık mod olacak” dedi;
@@ -1043,6 +1046,7 @@ sabitleri güncellendi. Koyu token'lar `globals.css`'te iki blokta birden (elle 
 incelemesinde 8 mutantla doğrulandı).
 
 **CV modeli — sağlayıcıdan bağımsız bağlantı (kart 382).** Kullanıcı: “CV ile otomatik doldurma özelliği olmazsa bu uygulamanın pek bir anlamı kalmıyor”. Ücretsiz yerel Ollama ile başlamak ve canlı sağlayıcıyı ortam ayarıyla değiştirebilmek için tek OpenAI uyumlu adaptör kullanılır; gerçek sağlayıcıya yalnız yerelde maskelenmiş metin gider. Canlı sağlayıcı seçimi K-04 kapsamında açıktır.
+
 ## 2026-11-14 · Kullanıcı kararları: program dili (K-06), veri sorumlusu (K-03), pilot zamanı (K-12)
 
 **K-06, kurum değerleri.** Kullanıcı: “personel e-posta alanı doğru. ybs iktisat fakültesinde. program ingilizce.” Seed'teki değerler
@@ -1084,6 +1088,7 @@ PM onayıyla ücretsiz `sharp` **0.35.5** doğrudan sabitlendi (Next'in getirdi�
 çözme uygulamanın güvenlik sınırıdır, Next'in özel iç API'sine/geçişli bağımlılığına bağlanmaz.
 24 MP ve 5 MB sınırı, katı çözme hatası, animasyon/çok sayfa reddi ve tek işlem bütçesi
 küçük sunucu kaynaklarını korur. Depolama/sunum herkese açık URL kullanmaz.
+
 ## 2026-11-16 · Kabuk e2e gerilemeleri: Profilim `/profil`, hesap ayarları `/hesap` (kart 400)
 
 #185'ten sonra main'de 4 e2e kırmızıya düştü (158/162). Kökleri tek tek ölçüldü: (1) **Randevu saat şeridi 360 ve 390 px'te 4 px taşıyordu**: şerit (`slot-picker`) eski sayfa kapsayıcısının
@@ -1107,6 +1112,7 @@ profili geniş ekranda iki sütun (içerik / beceri-dil-bağlantı-iletişim). A
 kalın yazı birlikte (renk tek sinyal değil); "Hepsini okundu yap" `PageHeader` eylemidir. (5) **`/randevular`**: "Yaklaşan" (onay bekleyen ya da onaylı ve bitmemiş) ve "Geçmiş" bölümleri; satırda tarih bloğu (gün + kısa ay, İstanbul saatiyle), kişi, saat aralığı, biçim,
 durum etiketi ve tek eylem (telefonda tam genişlik). Randevu ayrıntısı ve randevu al sayfaları kabuk dolgusunu kullanır; eylem düğmeleri telefonda tam genişlik, geniş ekranda satır içidir. (6) Bu sayfalardaki eski `mx-auto max-w-* px-*` kapsayıcıları
 temizlendi; `.app-content` kuralı kalkmadı (diğer kartlar kaldırır).
+
 ## 2026-11-16 · Türkçe arama ve güncel mentor pozisyonu (kart 399)
 
 Prisma ILIKE yerel ayarına bağlı I/ı farkı yerine mevcut `tr_ascii` iki tarafa uygulanır;
@@ -1125,6 +1131,7 @@ oturumsuz açılan sayfalar (hukuki metinler, ödül doğrulama, bildirim bağla
 kendi ortalanmış kapsayıcısını korur ve kabukta `[.app-content_&]` değişkeniyle sıfırlar; giriş ekranları ve `global-error` kabuk
 dışı olduğundan değişmedi. Sayfanın tek çocuğu olan `EmptyState`/`ErrorState` artık kendi `px-4 py-10` dolgusunu taşır (kural bunu
 sıfırlıyordu). Şirket sekme şeridi telefonda `Tabs bleed` ile ekran kenarına uzanır. Yeni token/bağımlılık yoktur.
+
 ## 2026-11-17 · Dizin aramasında sözlük eşleşmesi ve kapsam (kart 413)
 
 Şirket/unvan aramasında katlanmış görünen ad ile mevcut sözlük normalizasyonu birlikte kullanılır;
@@ -1150,6 +1157,7 @@ değildir. pg-boss kuyrukları kendi bağlantı havuzlarını kurar; Prisma havu
 Prisma içi çoklu ilişki sorunu çözülene kadar TD-027 ve e2e uyarı istisnası açık kalır.
 Bastırmasız Next test sunucusunda yönetim ana sayfası, kullanıcı listesi ve yetki listesi
 açılırken sıfır pg uyarısı ölçüldü; tam testte başka yollar için yedi uyarı kaldı.
+
 ## 2026-11-17 · Fotoğraf rızası sürüm değişimi
 
 Günlük süpürme son rızası verilmiş ama eski sürümdeki fotoğrafı silmez; güncel rıza olmadan
@@ -1172,6 +1180,7 @@ klavyenin üstünde zıplamasın). Bekçi: `src/components/ui/action-bar*.test`,
 çubuklu sayfa, üç kaydırma konumu, sayfa sonunda altta kalan kontrol, dört toast), `tests/e2e/toast-layout.spec.ts`. Kart 477:
 eskiden `.sticky-actions` kullanan yedi form da (deneyim, rıza, gizlilik, görüşme geri bildirimi, bildirim tercihleri, CV yükleme,
 CV inceleme) `ActionBar`'a taşındı, `.sticky-actions` yardımcısı kalktı; kaynak taraması bu sınıfı bir daha kabul etmez.
+
 ## 2026-11-18 · E-posta teslim ve kuyruk saklama sınırı
 
 E-posta en az bir kez teslim edilir: SMTP kabulü ile yerel commit arasında işçi kaybı çift teslim üretebilir. Her denemede aynı Message-ID kullanılır; bu, sağlayıcıların tek teslimini garanti etmez. Tamamlanmış yükler 60 saniye sonra beş saniyelik bakım döngüsünde temizlenir; kapalı veya yoğun sistemde temizlik gecikebilir.
@@ -1187,6 +1196,7 @@ atlayamaz.
 
 Elle düzenlenen açıklama 1000 karakteri aşarsa veri kaybını önlemek için reddedilir ve alan
 hatası gösterilir. CV ayrıştırmasında uzun açıklamanın kesilmesi mevcut davranış olarak korunur.
+
 ## 2026-11-18 · Bekleyen e-posta işinin saklama süresi
 
 Ölçüm (kendi veritabanı, saklama süresi 30 saniyeye kısaltılmış): işçi kapalıyken kuyruğa giren 41 e-postadan, işçi açılınca
@@ -1199,6 +1209,7 @@ başına bir saat olarak kalır; süresi dolan bağlantı zaten geçersiz olurdu
 (gönderebilmek için zorunlu); kullanıcı hesabını silerse bekleyen işler aynı işlemde silinmeye devam eder. Ölü mektup kuyruğu (`email.failed`)
 bir saatte kaldı: orada kaybolan, zaten gönderilemeyen e-postanın başarısızlık kaydıdır. Diğer kuyruklarda (`cv`, `appointment`, `points`)
 da kısa bekleme saklaması var; bu kartın kapsamı dışında, ayrıca değerlendirilir.
+
 ## 2026-11-18 · Kimlikli sayfalarda gerçek 404
 
 Düzenleme, SSS ve şirket ayrıntısında yok/kapsam dışı kararı iskelet akışından önce verilir;
@@ -1224,6 +1235,7 @@ gerçek servislerle sınar.
 Kullanıcının sınırlı serbest metni doğrulama ve kayıttan önce kırpılıp NFC'ye dönüştürülür; uzunluk
 Unicode kod noktalarıyla sayılır. Böylece ayrışık Türkçe harfler istemcide ve sunucuda aynı sınırı
 kullanır. Var olan kayıtlar dönüştürülmez; kimlikler ve bağlantılar bu kuralla değiştirilmez.
+
 ## 2026-11-18 · CV ve puan kuyruğunda bekleyen iş saklaması
 
 Kısaltılmış DB deneyinde işçi kapalıyken süresi dolan `appointment.sweep`, `cv.parse`, `cv.parse.failed` ve
@@ -1292,6 +1304,7 @@ sıralaması akademisyen > mezun > öğrenci. **Kapsam dışı / bilinçli:** (1
 7 gün gecikmeli, ayda en çok 3 ilan) puan yazar; öğrenciler zaten başka eylemlerle puan kazanıyor, ayda 3 tavanı sıradan kopyalamayı sınırlar. İstenirse
 öğrenci ilanları puansız yapılabilir (tek koşul, `awardJobPostingInTx` çağrısı). (2) Mezun ve akademisyen ilanlarında paylaşan türü satırı çizilmez
 (görünüm değişmedi). (3) Bağlantı hedefinin gerçekten ilan sayfası olduğu otomatik doğrulanmaz; denetim bölüm yöneticisinindir ve yönetici artık bağlantıyı görür.
+
 ## 2026-11-28 · Öğrenci ilanı yalnız 4. sınıf ve üstü öğrenciye açık
 
 Kaynak: hocanın önerisi ("Sadece 4. sınıflara ilan koyabilme hakkı verelim, 1-2-3ler ilan koymak isterse 4lerden destek almak durumunda kalsın;
@@ -1317,12 +1330,14 @@ düğmesi dar ve sabit genişlikte, ana düğme aynı yükseklikte ve kalan alan
 belge kendi kartıdır (başlık, Zorunlu / İsteğe bağlı etiketi, "Metni oku", onay kutusu, küçük sürüm satırı); taslak uyarısı daha
 sakin, kaydet düğmesi listenin sonundadır. Diğer ekranların sabit alt çubuğu değişmedi. Yeni bekçi: `layout-center.spec.ts`.
 `action-bar-pages` turundan bu iki ekran çıktı, `toast-layout` örtülme sınaması görünürlük formuna taşındı.
+
 ## 2026-11-25 · Mülakat tüyoları (kart 564, kullanıcı kararı)
 
 Şirket gizliliği ve KVKK kaygısıyla özellik “Mülakat tüyoları” olarak adlandırılır. Deneyim formu şirketin sorularını
 birebir istemez; nasıl hazırlanıldığı ve nelere dikkat edildiği paylaşılır. Sayfa `/mulakat-tuyolari` adresindedir;
 önceki adres filtreleri koruyan kalıcı (308) yönlendirmeyle çalışır. Veri modeli, mevcut içerik, görünürlük ve
 en az üç farklı yazar eşiği değişmez; bu değişiklik yalnız adlandırma, yardım metni ve adrestir.
+
 ## 2026-11-25 · Yeni hesapta e-postadan ad tahmini
 
 Yeni kayıtta e-posta yerel kısmındaki ayraçlar ad parçalarını belirtir; bitişik yazımda en uzun yaygın Türkçe ad öneki ve
@@ -1337,6 +1352,7 @@ taşınır, açık eski talepler eski tablolarda kalır. Eski yazarı dolaylı t
 5 soru/20 cevap ve Türkçe katlanmış toplu çağrı sözcüklerinde bölüm yöneticisi onayı kötüye kullanımı
 yavaşlatır. Merak ve beğeni kişiye birer kez, kendi içeriği hariçtir; beğeni puan getirmez. Soranın
 en iyi cevabı değiştirmesi veya kaldırması puanı aynı işlemde düzeltir. Ayrıntı yanıtları seçili ve beğeni sırasıyla 50’şer imleçle gösterilir; görüntüleyen kendi bekleyen dahil tüm yanıtlarını her sayfada görür, diğer bekleyenler gizli kalır.
+
 ## 2026-11-28 · Öğrenci mentor, yarım görüşme puanı, “Günlük hayat” deneyimi ve günlük gönderim sınırı (kart 572, hoca önerisi)
 
 **K-08 değişti.** Önceki kural (etkin sınıf ≥ 3 + ≥ 1 yayınlanmış deneyim + öğrencinin başvurusu) yerine doğrulanmış öğrenci üyeliği + etkin
@@ -1397,9 +1413,22 @@ açık şikâyetlerini kapatıp kopyalarını temizler. Önceden silinmiş mesaj
 Veri dökümü yalnız kendi gönderdiği mesajlar ve kendi istek alma tercihidir; karşı taraf kimliği ve alınan içerik yoktur. Kişisel ilan mesaj girişi aynı ilan kaynaklı D7 onayını bekler; başka ilan veya profil onayı bu kimliği açmaz.
 Aydınlatma taslağı mevcut taslak-1 içinde onay öncesi güncellenir; hoca/hukuk onayı gereği korunur. Tek PR teslim edilir, bağımsız inceleme
 arka taraf ve ekran olarak iki geçiştir (PM592).
+## 2026-11-29 · Firma hesabı
+
+Firma üye değildir: kurumsal adresle başvuru ve bölüm yöneticisi onayı ayrı hesapta tutulur; etkin üyelikle birlikte bulunamaz. Erişim doğrulanmış firma için açık izin listesine bağlıdır. Mentorların firma sıralamasındaki görünürlüğü varsayılan açıktır ve mentor kapatabilir. Deneyimlerde firmaya yazar kimliği verilmez; metinde kimlik saptanırsa ya da silinmiş yazarın eski adı artık denetlenemiyorsa içerik firmaya sunulmaz. Böylece firma hakkındaki deneyimin yazarına yönelik baskı riski azaltılır.
+
 ## 2026-11-29 · Seed ve Prisma geçişli güvenlik düzeltmesi
 
 Silinmiş deneme hesabı veya kapanmış deterministik üyeliği yeniden seed sırasında geri açılmaz; bu persona atlanır. Böylece tekrar seed kimlik çakışmasıyla durmaz ve silme tercihini tersine çevirmez. Prisma yapılandırmasının geçişli `effect` bağımlılığı güvenlik düzeltmesi için 3.22.1'e zorlanır; Prisma güncellendiğinde geçici override yeniden değerlendirilir.
+
 ## 2026-11-29 · İlanlarda kişisel ve dışarıdan bölüm
 
 Kullanıcı kararı: ilanlar kişisel ve dışarıdan diye ayrılır; kişisel ilana iletişim talebi, dışarıdan ilana asıl HTTPS bağlantısı üzerinden başvurulur. Dördüncü sınıf ve üstü doğrulanmış öğrenci de mezun ve akademisyen gibi kişisel ilan açabilir. Proje / ekip arkadaşı ilanı yalnız kişisel bölümdedir ve kurum zorunlu değildir. D7 korunur: kişisel ilanda yalnız yazarın rolü görünür; adı ve kimliği iletişim talebi onaylanana dek gizlidir. Bölüm seçilmezse kişisel ilanlar açılır; yalnız dışarıdan ilan varsa o bölüm açılır. Bu karar önceki öğrenciye yalnız dış bağlantı kararının yerini alır.
+
+## 2026-11-29 · Firma aday rızası ve iletişim
+
+Öğrencinin firmalara görünürlüğü mezunlara görünürlükten ayrı, varsayılan kapalı bir rızadır; her iki
+rıza da güncelse opak aday kartı ve en az iki farklı mentora dayanan destek özeti açılır. Geri alma
+kartı ve bekleyen firma taleplerini kapatır. Firmadan gelen talepte alıcı yetkilinin kişi adı ve
+kimliği yerine firma adını görür. Firma iletişim talepleri İstanbul takvim gününde 20 ile sınırlıdır.
+Firma ilanları yalnız URL başvurulu dışarıdan ilandır ve puan üretmez.
