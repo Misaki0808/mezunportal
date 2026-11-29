@@ -1,7 +1,8 @@
 import 'server-only';
 
 import type { Prisma } from '@/generated/prisma/client';
-import { codedRateLimited } from '@/lib/errors';
+import { codedRateLimited, type ErrorCode } from '@/lib/errors';
+import { istanbulDayStart } from '../rules/istanbul-day';
 
 /**
  * Sabit pencereli hız sınırı, Better Auth'un `RateLimit` tablosunda (süreçler arası ve yeniden başlatmada
@@ -12,6 +13,8 @@ export type RateLimitRule = {
   readonly name: string;
   readonly limit: number;
   readonly windowMs: number;
+  /** Yalnız bu kural İstanbul 00:00'da yenilenir; diğer sabit pencereler değişmez. */
+  readonly istanbulCalendarDay?: boolean;
 };
 
 export const RATE_LIMITS = {
@@ -36,6 +39,13 @@ export const RATE_LIMITS = {
   seekerContact: { name: 'seeker-contact', limit: 20, windowMs: 30 * 24 * 60 * 60 * 1000 },
   /** Hesap adı değişikliği (kart 353): her değişiklik işlem kaydı yazar; kullanıcı başına saatte 10. */
   accountName: { name: 'account-name', limit: 10, windowMs: 60 * 60 * 1000 },
+  /** Deneyim gönderimi (kart 572): kişi başına günde 3 (onaya gönderme anı). */
+  experienceSubmit: {
+    name: 'experience-submit',
+    limit: 3,
+    windowMs: 24 * 60 * 60 * 1000,
+    istanbulCalendarDay: true,
+  },
   /** İlan şikâyeti (P2-04): kullanıcı başına günde 10. */
   jobPostingReport: { name: 'job-posting-report', limit: 10, windowMs: 24 * 60 * 60 * 1000 },
 } as const satisfies Record<string, RateLimitRule>;
@@ -48,12 +58,13 @@ export async function consumeRateLimit(
   rule: RateLimitRule,
   subjectId: string,
   now: Date = new Date(),
+  errorCode: ErrorCode = 'RATE_LIMITED',
 ): Promise<void> {
-  await consumeRateLimitBy(db, rule, subjectId, 1, now);
+  await consumeRateLimitBy(db, rule, subjectId, 1, now, errorCode);
 }
 
 /**
- * Sayacı `cost` kadar artırır (ör. bir yanıtta dönen kart sayısı); sınır aşılırsa `RATE_LIMITED` (artış geri alınmaz: çağıran işlemi
+ * Sayacı `cost` kadar artırır (ör. bir yanıtta dönen kart sayısı); sınır aşılırsa `errorCode` (öntanımlı `RATE_LIMITED`; artış geri alınmaz: çağıran işlemi
  * geri sarar). `cost` 1..`rule.limit` aralığında tam sayıdır.
  */
 export async function consumeRateLimitBy(
@@ -62,12 +73,15 @@ export async function consumeRateLimitBy(
   subjectId: string,
   cost: number,
   now: Date = new Date(),
+  errorCode: ErrorCode = 'RATE_LIMITED',
 ): Promise<void> {
   if (!Number.isInteger(cost) || cost < 1 || cost > rule.limit)
     throw new RangeError('invalid cost');
   const key = `app:${rule.name}:${subjectId}`;
   const nowMs = BigInt(now.getTime());
-  const windowStart = nowMs - BigInt(rule.windowMs);
+  const windowStart = rule.istanbulCalendarDay
+    ? BigInt(istanbulDayStart(now).getTime())
+    : nowMs - BigInt(rule.windowMs);
   const rows = await db.$queryRaw<{ count: number }[]>`
     INSERT INTO "RateLimit" ("id", "key", "count", "lastRequest")
     VALUES (gen_random_uuid()::text, ${key}, ${cost}, ${nowMs})
@@ -76,7 +90,7 @@ export async function consumeRateLimitBy(
       "lastRequest" = CASE WHEN "RateLimit"."lastRequest" < ${windowStart} THEN ${nowMs} ELSE "RateLimit"."lastRequest" END
     RETURNING "count"`;
   const count = Number(rows[0]?.count ?? 0);
-  if (count > rule.limit) throw codedRateLimited('RATE_LIMITED');
+  if (count > rule.limit) throw codedRateLimited(errorCode);
 }
 
 /** Sayacı ARTIRMADAN kalan hakkı okur (ekran "bugün kaç hakkın kaldı" göstersin diye). */
@@ -87,7 +101,9 @@ export async function peekRateLimit(
   now: Date = new Date(),
 ): Promise<{ used: number; remaining: number }> {
   const key = `app:${rule.name}:${subjectId}`;
-  const windowStart = BigInt(now.getTime()) - BigInt(rule.windowMs);
+  const windowStart = rule.istanbulCalendarDay
+    ? BigInt(istanbulDayStart(now).getTime())
+    : BigInt(now.getTime()) - BigInt(rule.windowMs);
   const rows = await db.$queryRaw<{ count: number; lastRequest: bigint }[]>`
     SELECT "count", "lastRequest" FROM "RateLimit" WHERE "key" = ${key}`;
   const row = rows[0];

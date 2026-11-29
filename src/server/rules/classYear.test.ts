@@ -5,6 +5,7 @@ import {
   computeClassStanding,
   isUpperClass,
   isValidClassOffset,
+  upperClassEntryYearLimits,
   type ClassStanding,
 } from './classYear';
 
@@ -108,3 +109,19 @@ describe('isValidClassOffset', () => {
     expect(isValidClassOffset(value)).toBe(expected);
   });
 });
+
+it.each(['2026-08-31T20:59:59.999Z', '2026-08-31T21:00:00Z', '2030-06-15T12:00:00Z'])(
+  'üst sınıf sorgu sınırları hesaplanan sınıfla aynı: %s',
+  (iso) => {
+    const now = new Date(iso);
+    const limits = upperClassEntryYearLimits(now);
+    expect(limits.map((row) => row.classOffset)).toEqual([-3, -2, -1, 0, 1, 2, 3]);
+    for (const { classOffset, maxEntryYear } of limits) {
+      for (let entryYear = 2020; entryYear <= 2032; entryYear++) {
+        expect(entryYear <= maxEntryYear).toBe(
+          isUpperClass(computeClassStanding({ entryYear, classOffset }, now)),
+        );
+      }
+    }
+  },
+);
