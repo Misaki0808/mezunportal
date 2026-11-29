@@ -1,6 +1,6 @@
 # BACKLOG.md — Güncel durum, açık işler ve kararlar
 
-Son güncelleme: **2026-11-20**. Tek durum belgesidir: güncel durum, açık kararlar, pilot kapıları,
+Son güncelleme: **2026-11-30**. Tek durum belgesidir: güncel durum, açık kararlar, pilot kapıları,
 teknik borç ve ertelenmiş işler. Tamamlanan madde silinir; geçmiş Git'tedir. Çalışma günlüğü
 tutulmaz. Faz içindeki adımlar faz planındadır (`docs/fazN-plan.md`); kararların gerekçesi
 `docs/decisions.md`'dedir.
@@ -12,6 +12,8 @@ Faz 2'nin (fırsatlar, mevcut veriden değer, rehberlik, tanınma; `docs/faz2-pl
 yoktur ve bilinçli ertelenmiştir: geliştirme, test ve ekran doğrulaması yerelde, birleştirme kapıları yerelde; CI az ve öz (≤ 5 dk, K-14
 kararı, `docs/engineering.md` "CI"). Kullanıcı denemesinin rehberi `docs/engineering.md` “Faz 2 deneme rehberi”dir; tamamlanan işler ve bilinçli sapmalar faz planlarında, gerekçeler `docs/decisions.md`'dedir.
 
+İlanlar **Kişisel ilanlar** ve **Dışarıdan ilanlar** olarak ayrılır; öğrenciler yalnız 4. sınıf ve üstünde paylaşabilir. Doğrulanmış 3. sınıf ve üstü öğrenciler kendiliğinden mentor olur; müsaitlik ekleyip listelenebilir, mentorluğu bırakıp dönebilir ve görüşmelerden yarım puan kazanır. Görüşme sonrası üç soru ve yarım adımlı puanlama, **Günlük hayat** deneyimi ve İstanbul takvim gününde üç deneyim gönderimi vardır. **Havuz**, doğrulanmış üyelerin adlarıyla soru ve cevap paylaştığı alandır; eski SSS içerikleri anonim arşivdir. Yönetici onaylı firma hesapları sınırlı firma alanını kullanır; aday kartları ayrıca firma görünürlüğü rızası gerektirir. Üyeler arasında mesaj isteği, kabul, engelleme ve tek mesajı şikâyet etme akışları vardır; firmalar mesajlaşmaya katılmaz.
+
 Yerel demo, Yılın Mezunu için örnek ödül dönemi ve kazananı içerir (`prisma/seed-awards.ts`); gerçek kullanıcı denemesi henüz yapılmadı.
 
 Kullanıcıyı, hocayı ve PM'i bekleyen her şey tek listededir: aşağıdaki "Açık ürün kararları". Hiçbiri kodla çözülemez ve
@@ -19,11 +21,9 @@ hiçbiri geliştirmeyi durdurmaz; her biri ilgili işe gelince sorulur.
 
 ### Yakın hedef
 
-Kullanıcının Faz 2 deneme turu: `docs/engineering.md` "Faz 2 deneme rehberi" ve kapanış paketindeki telefon listesi (84 kutu, Git dışı
-`pm-handoff/faz2-kapanis/`). Masaüstü Chromium 390 px ve Android emülatör provalarında ilk 70 kutunun 64'ü geçti, 6'sı gerçek cihaz bekliyor;
-"0. İlk giriş" bölümündeki 12 kutunun tamamı gerçek e-posta bağlantısıyla geçti. Yerel demo duman turunda beş rolün menüleri ve kritik yolları açıldı; bu prova gerçek cihaz denemesinin yerini tutmaz. Gerçek cihazda telefona ağ adresiyle açma, QR'ı telefon kamerasıyla
-okutma, ana ekrana ekleme, iPhone çentik ve güvenli alan, iPhone ekran klavyesi, Safari'de Tab ve mezun belgesi ile CV inceleme PDF'inin Safari'de satır içi açılması (K-16) denenir. Bulgular PM'de karta bölünür ya da bu
-belgeye borç olarak yazılır. Hesap isteyen işler ile canlıya alım ve pilot kararları kullanıcı gündeme getirince ele alınır. Faz 3 pilottan sonra konuşulur.
+Kullanıcının güncel özellikleri elle denemesi: `docs/engineering.md` “Faz 2 deneme rehberi” üzerinden ilan sekmeleri ve sınıf sınırı, öğrenci mentor bırakma/dönme, görüşme geri bildirimi, Günlük hayat deneyimi, Havuz, firma başvurusu/onayı ve aday rızası, mesaj isteği/kabul/engel/şikâyet turu. Masaüstünde ve 360–390 px telefonda farklı rollerle görünürlük ve yetki sınırları da denenir; otomatik testler kullanıcı denemesinin yerini tutmaz.
+
+Kapanış paketindeki telefon listesi (Git dışı `pm-handoff/faz2-kapanis/`) cihaz denemesine yardımcıdır; yeni özelliklerin adımları güncel rehberdedir. Gerçek cihazda ağ adresiyle açma, QR'ı telefon kamerasıyla okutma, ana ekrana ekleme, iPhone çentik ve güvenli alan, ekran klavyesi, Safari'de Tab ve mezun belgesi ile CV inceleme PDF'inin Safari'de satır içi açılması (K-16) bekler. Bulgular PM'de karta bölünür ya da bu belgeye borç olarak yazılır. Hesap isteyen işler ile canlıya alım ve pilot kararları kullanıcı gündeme getirince ele alınır. Faz 3 pilottan sonra konuşulur.
 
 ### Bilinen kısıtlar
 
@@ -56,7 +56,7 @@ gerekçe `docs/decisions.md`'ye yazılır. Ücretli servis hiçbir satırda yokt
 |---|---|---|---|
 | K-03 | Veri sorumlusu **karar verildi**: şimdilik proje sahibi, gerçek kişi (`docs/decisions.md`). İletişim ve başvuru adresi yazıldı (platform hesabı, `docs/legal-drafts.md` §1). Kalan: gerçek sistem/bölüm yöneticileri kimler; cevabı aynen yazmak yeter | Pilot ve canlıdan önce | Gerçek yönetici atamaları |
 | K-12 | Pilot zamanı **belli**: finaller bittikten sonraki ~1 aylık tatil (`docs/decisions.md`). Kalan: pilot kimlerle yapılacak ve başarı ölçütleri (Faz 2 taslağı `docs/faz2-plan.md` §1'de) | Tatil başlamadan önce | Pilot kararı, başarı ölçütleri kutusu |
-| PILOT-LEGAL | Hukuki metinlerin hocanın onayı ve üniversite KVKK birimi ya da bir hukukçu tarafından okunması | Canlıya almadan önce; taslak hâli pilot ve deneme için yeterli | Canlı açılış |
+| PILOT-LEGAL | Hukuki metinlerin hocanın onayı ve üniversite KVKK birimi ya da bir hukukçu tarafından okunması; mesaj silinse de açık şikâyet kopyasının karara kadar saklanması istisnası ve ayrı firma aday görünürlüğü rızası dahil | Canlıya almadan önce; taslak hâli pilot ve deneme için yeterli | Canlı açılış |
 
 ### PM
 
@@ -64,17 +64,12 @@ gerekçe `docs/decisions.md`'ye yazılır. Ücretli servis hiçbir satırda yokt
 |---|---|---|---|
 | PM-01 | "Oturumlarım" ekranı: hesap ayarlarında açık oturumları gösteren ve kapatan ekran yok (kodda oturum listeleme ya da tek oturumu kapatma kullanımı yok). Yapılsın mı; yapılırsa ne gösterilsin (cihaz, son kullanım) ve "diğerlerini kapat" olsun mu? | Kullanıcı denemesinden sonra; denemede ihtiyaç çıkarsa öne alınır | Hiçbir şeyi |
 | PM-02 | Puan kazanıldığında ve Yılın Mezunu ödülü sonuçlandığında uygulama içi bildirim: bildirim türleri arasında puan ya da ödül yok (`NotificationType`), puan ve ödül servisleri bildirim üretmiyor. Eklensin mi; eklenirse tercih ekranına yeni tür olarak mı gelsin? | Ödül paylaşımı (P2-01) kararıyla birlikte | Hiçbir şeyi |
+| PM-03 | Firma hesaplarına uygulama içi mesajlaşma açılsın mı; açılacaksa kimlerle ve hangi izinlerle? Şu anda firma alanında iletişim talepleri var, üye mesajlaşması firmaya kapalı | Ayrı ürün kararı verilirse | Hiçbir şeyi |
 
 ## Pilot öncesi kapılar
 
-- [ ] **PILOT-LEGAL** Hukuki metinler `docs/legal-drafts.md`'de yedi taslak bölümdür (§1-§7: aydınlatma, yurt dışı aktarım rızası, kullanım
-  şartları, staj arayan görünürlüğü, Yılın Mezunu doğrulaması, Ayın mezunu rızası, Faz 2 ekleri); hepsi `taslak-1` ve "hoca / hukuk onayı
-  bekliyor". Veri sorumlusunun adı ve iletişim adresi yazıldı (proje sahibi ve platform hesabı, K-03); sağlayıcı adı ve hukuk görüşü alanları köşeli parantezle boştur (K-04, K-05); kod aynı sürümü kullanır
-  (`src/contracts/privacy.ts`) ve ekranda metin taslak diye işaretlidir. Biter: alanlar dolar, hoca onaylar, üniversite KVKK birimi ya da bir
-  hukukçu okur, onaylı sürüm köke taşınır ve sürüm numarası artar (kullanıcılar yeniden onay verir). Hukuk okumasına sorulacaklar: veri sorumlusu gerçek kişi olduğu için sicil/bildirim yükümlülüğü ve üniversiteyle ilişkinin metinde nasıl anlatılacağı.
-- [ ] **PILOT-TEST** Test planı iki belgededir: `docs/engineering.md` "Faz 2 deneme rehberi" ve telefon listesi (84 kutu, Git dışı); `docs/faz1-plan.md`'ya
-  ayrı bölüm yazılmadı. Ön provalar ve gerçek cihazda bekleyen adımlar için bkz. "Yakın hedef". Biter: kullanıcı turu bir kez koşar, bulgular kapanır
-  ya da borç yazılır. Canlıda ayrıca P1-18 kabul adımları koşulur (PILOT-DEPLOY).
+- [ ] **PILOT-LEGAL** Hukuki metinlerin kaynağı `docs/legal-drafts.md`'dir; profil fotoğrafı ve ayrı firma aday görünürlüğü rızası dahil taslaklar hoca/hukuk onayı bekler. Mesaj silinince içerik mesaj kaydından kalkar; **önceden açılmış şikâyetin kopyası yalnız yönetici kararına kadar kalır**, kaldırma ya da ret kararında temizlenir; hesap silmede her durumda silinir. Bu istisna da hukuk okumasına dahildir. Veri sorumlusunun adı ve iletişim adresi yazıldı (proje sahibi ve platform hesabı, K-03); sağlayıcı adı ve hukuk görüşü alanları köşeli parantezle boştur (K-04, K-05). Kodun onay sürümleri `src/contracts/privacy.ts`'dedir; ekranda metin taslak diye işaretlidir. Biter: alanlar dolar, hoca onaylar, üniversite KVKK birimi ya da bir hukukçu okur, onaylı sürüm köke taşınır ve sürüm numarası artar (kullanıcılar yeniden onay verir). Hukuk okumasına sorulacaklar: veri sorumlusu gerçek kişi olduğu için sicil/bildirim yükümlülüğü ve üniversiteyle ilişkinin metinde nasıl anlatılacağı.
+- [ ] **PILOT-TEST** Güncel kullanıcı turu `docs/engineering.md` “Faz 2 deneme rehberi”ndedir; kapanış paketinin telefon listesi (Git dışı) gerçek cihaz adımlarını tamamlar. Bekleyen kapsam için bkz. “Yakın hedef”. Biter: kullanıcı turu bir kez koşar, bulgular kapanır ya da borç yazılır. Canlıda ayrıca P1-18 kabul adımları koşulur (PILOT-DEPLOY).
 - [ ] **PILOT-DEPLOY** Kod tarafı hazır: çok aşamalı `Dockerfile` (web ve worker aynı imajdan), açılışta `migrate deploy` (seed yok),
   `/api/health` (durum, ortam, commit, DB), `scripts/backup.sh` ve `scripts/restore.sh`, toplu davet, prod'da test girişi ve `/ui-ornekleri` 404, yerel imaj
   provası `docker-compose.image.yml`; rehber `docs/engineering.md` "Canlıya alım". Kalan: sunucu (K-02), canlı SMTP (K-05), gerçek yönetici ve
