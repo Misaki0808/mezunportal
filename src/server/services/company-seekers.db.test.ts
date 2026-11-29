@@ -93,6 +93,48 @@ it('firma yalnız ayrı rızalı adayları görür; talepte şirket görünür, 
   expect(JSON.stringify(card)).not.toContain(allowed.id);
   expect(JSON.stringify(card)).not.toContain(allowed.name);
   expect(JSON.stringify(card)).not.toContain(allowed.email);
+  expect(card.supportSummary).toBeNull();
+  const addMentorFeedback = async (day: number) => {
+    const mentorId = await createUser(db);
+    const startsAt = new Date(Date.UTC(2034, 0, day, 10));
+    const appointment = await db.appointment.create({
+      data: {
+        mentorId,
+        menteeId: allowed.id,
+        status: 'COMPLETED',
+        decidedAt: new Date(startsAt.getTime() - 90_000_000),
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + 3_600_000),
+        expiresAt: new Date(startsAt.getTime() - 86_400_000),
+        mode: 'ONLINE',
+      },
+    });
+    await db.sessionFeedback.create({
+      data: {
+        appointmentId: appointment.id,
+        authorId: mentorId,
+        happened: true,
+        answerOne: 'POSITIVE',
+        answerTwo: 'POSITIVE',
+        answerThree: 'POSITIVE',
+        ratingHalf: 8,
+      },
+    });
+    return mentorId;
+  };
+  const firstMentor = await addMentorFeedback(1);
+  const one = await db.$transaction((tx) =>
+    searchCompanySeekers(tx, userId, institution.deptA1, {}),
+  );
+  expect(one.items.find((row) => row.ref === allowed.ref)?.supportSummary).toBeNull();
+  const secondMentor = await addMentorFeedback(2);
+  const two = await db.$transaction((tx) =>
+    searchCompanySeekers(tx, userId, institution.deptA1, {}),
+  );
+  const summarized = two.items.find((row) => row.ref === allowed.ref)!;
+  expect(summarized).toMatchObject({ completedMeetings: 2, supportSummary: { total: 2 } });
+  expect(JSON.stringify(summarized)).not.toContain(firstMentor);
+  expect(JSON.stringify(summarized)).not.toContain(secondMentor);
   const target = { kind: 'SEEKER' as const, ref: allowed.ref };
   expect(await db.$transaction((tx) => previewCompanyContact(tx, company, target))).toMatchObject({
     canRequest: true,
