@@ -99,6 +99,8 @@ type MentorOptions = {
   cvReviewMonthlyLimit?: number;
   name?: string;
   headline?: string;
+  /** Öğrenci mentor varsayılanı: bir müsaitlik kuralı vardır (kart 572); `false` ile kuralsız. */
+  availability?: boolean;
 };
 async function mentor(options: MentorOptions = {}) {
   const userId = await member(options.departmentId ?? inst.deptA1, options.role ?? 'ALUMNI', {
@@ -116,6 +118,10 @@ async function mentor(options: MentorOptions = {}) {
       cvReviewMonthlyLimit: options.cvReviewMonthlyLimit ?? 0,
     },
   });
+  if ((options.role ?? 'ALUMNI') === 'STUDENT' && options.availability !== false)
+    await db.availabilityRule.create({
+      data: { mentorId: userId, weekday: 3, startMinute: 600, endMinute: 720, mode: null },
+    });
   if (options.headline)
     await db.profile.upsert({
       where: { userId },
@@ -464,6 +470,29 @@ describe('süzgeçler', () => {
     ).toEqual([academic, student].sort());
     const cards = (await search(viewer, {})).items;
     expect(cards.find((c) => c.userId === student)?.mentorType).toBe('STUDENT');
+  });
+
+  it('öğrenci mentor müsaitlik kuralı eklemeden listelenmez; mezun/akademisyen kuralsız da listelenir (kart 572)', async () => {
+    const viewer = await member();
+    const bare = await mentor({ role: 'STUDENT', availability: false });
+    const ready = await mentor({ role: 'STUDENT' });
+    const alumnus = await mentor({ role: 'ALUMNI' });
+    const left = await mentor({ role: 'STUDENT', isActive: false });
+    const listed = ids(await search(viewer, {}));
+    expect(listed).toEqual(expect.arrayContaining([ready, alumnus]));
+    expect(listed).not.toContain(bare);
+    // Bırakmış (kapalı) öğrenci mentor kuralı olsa da listelenmez.
+    expect(listed).not.toContain(left);
+    // Kuralı eklenince aynı mentor görünür olur.
+    await db.availabilityRule.create({
+      data: { mentorId: bare, weekday: 2, startMinute: 600, endMinute: 660, mode: null },
+    });
+    expect(ids(await search(viewer, {}))).toContain(bare);
+    // Profilden giriş noktası da kuralsız öğrenci mentoru "mentor değil" sayar.
+    const bare2 = await mentor({ role: 'STUDENT', availability: false });
+    expect(
+      (await getMentorEntryPoints(deps(), await actorOf(viewer), { userId: bare2 })).appointment,
+    ).toEqual({ available: false, reason: 'NOT_MENTOR' });
   });
 
   it('görüşme biçimi: istenenlerden herhangi birini sunan', async () => {
@@ -1033,4 +1062,84 @@ it('deneyim türü yalnız arayanın üniversitesindeki yayından sinyal alır',
   });
   expect(ids(await search(viewer, { experienceTypes: ['ERASMUS'] }))).toContain(person);
   expect(row.departmentIdAtWrite).toBe(other.deptA1);
+});
+
+it('mentor puanı iki değerlendirmede kart ve profilde gizli; üçte yalnız ortalama ve adet görünür', async () => {
+  const scope = await createInstitution(db);
+  const viewer = await member(scope.deptA1);
+  const target = await mentor({ departmentId: scope.deptA1, name: `Mentor ${tag()}` });
+  const addRating = async (half: number, day: number) => {
+    const author = await member(scope.deptA1);
+    const startsAt = new Date(Date.UTC(2029, 5, day, 10));
+    const appointment = await db.appointment.create({
+      data: {
+        mentorId: target,
+        menteeId: author,
+        status: 'COMPLETED',
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + 3600000),
+        expiresAt: new Date(startsAt.getTime() - 86400000),
+        decidedAt: new Date(startsAt.getTime() - 90000000),
+        mode: 'ONLINE',
+      },
+    });
+    await db.sessionFeedback.create({
+      data: {
+        appointmentId: appointment.id,
+        authorId: author,
+        happened: true,
+        answerOne: 'NEGATIVE',
+        answerTwo: 'PARTIAL',
+        answerThree: 'POSITIVE',
+        ratingHalf: half,
+        note: 'Gizli test notu',
+      },
+    });
+  };
+  await addRating(10, 1);
+  await addRating(8, 2);
+  const card = async () => (await search(viewer)).items.find((item) => item.userId === target)!;
+  expect((await card()).ratingSummary).toBeUndefined();
+  expect(
+    (await getMentorEntryPoints(deps(), await actorOf(viewer), { userId: target })).ratingSummary,
+  ).toBeUndefined();
+  await addRating(9, 3);
+  expect((await card()).ratingSummary).toEqual({ average: 4.5, count: 3 });
+  const entry = await getMentorEntryPoints(deps(), await actorOf(viewer), { userId: target });
+  expect(entry.ratingSummary).toEqual({ average: 4.5, count: 3 });
+  for (const value of [await card(), entry]) {
+    expect(JSON.stringify(value)).not.toContain('Gizli test notu');
+    expect(JSON.stringify(value)).not.toContain('answerOne');
+  }
+});
+
+it('öğrenci mentorun güncel sınıfı her aramada denetlenir; Eylül sınırı ve düzeltme hesaba katılır (kart 586)', async () => {
+  const viewer = await member();
+  for (const [entryYear, classOffset, listed] of [
+    [null, 0, false],
+    [2030, 3, false],
+    [2029, -1, false],
+    [2029, 0, false],
+    [2028, 0, false],
+    [2027, 0, true],
+    [2026, 0, true],
+    [2020, -3, true],
+  ] as const) {
+    const userId = await mentor({ role: 'STUDENT' });
+    await db.membership.updateMany({ where: { userId }, data: { entryYear, classOffset } });
+    expect(ids(await search(viewer)).includes(userId), String([entryYear, classOffset])).toBe(
+      listed,
+    );
+  }
+  const crossing = await mentor({ role: 'STUDENT' });
+  await db.membership.updateMany({
+    where: { userId: crossing },
+    data: { entryYear: 2028, classOffset: 0 },
+  });
+  expect(
+    ids(await search(viewer, {}, { now: () => new Date('2030-08-31T20:59:59.999Z') })),
+  ).not.toContain(crossing);
+  expect(
+    ids(await search(viewer, {}, { now: () => new Date('2030-08-31T21:00:00.000Z') })),
+  ).toContain(crossing);
 });

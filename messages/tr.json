@@ -349,6 +349,7 @@
       "ONBOARDING_REQUIRED_STEP_PENDING": "Bitirmeden önce rolünü ve bölümünü seç.",
       "EXPERIENCE_NOT_EDITABLE": "Bu deneyim şu an düzenlenemiyor. Taslak veya reddedilen deneyimini seç.",
       "EXPERIENCE_INCOMPLETE": "Deneyimindeki eksik alanları tamamlayıp yeniden gönder.",
+      "EXPERIENCE_DAILY_LIMIT": "Bugün için deneyim gönderme sınırına ulaştın, yarın tekrar dene.",
       "EXPERIENCE_NOT_DRAFT": "Bu deneyim gönderime hazır bir taslak değil. Durumunu kontrol et.",
       "EXPERIENCE_NOT_PENDING": "Bu deneyim artık moderasyon beklemiyor. Listeyi yenile.",
       "EXPERIENCE_NOT_PUBLISHED": "Yalnız yayınlanmış deneyimleri şikâyet edebilirsin.",
@@ -395,6 +396,8 @@
       "JOB_POSTING_NOT_PENDING": "Bu ilan için karar zaten verilmiş ya da inceleme beklemiyor.",
       "JOB_POSTING_NOT_OPEN": "Bu ilan artık açık değil.",
       "JOB_POSTING_URL_INVALID": "Başvuru bağlantısı https:// ile başlayan, geçerli bir adres olmalı.",
+      "JOB_POSTING_STUDENT_GRADE_REQUIRED": "İlanları 4. sınıf ve üstü öğrenciler ile mezunlar paylaşabilir. Gördüğün bir ilanı 4. sınıftan bir arkadaşına iletebilirsin.",
+      "JOB_POSTING_APPLY_METHOD_FORBIDDEN": "Öğrenciler yalnız ilanın asıl sayfasına giden https:// bağlantısıyla ilan paylaşabilir.",
       "JOB_POSTING_DEADLINE_INVALID": "Son başvuru tarihi bugünden önce olamaz ve yayından en çok 60 gün sonrası olabilir.",
       "SEEKER_CONSENT_REQUIRED": "Staj arıyorum görünürlüğünü açmak için önce görünürlük rızası vermelisin.",
       "SEEKER_TERM_INVALID": "Hedef dönem için hem yıl hem mevsim seç ya da ikisini de boş bırak.",
@@ -436,7 +439,9 @@
     "brand": "MezunPortal",
     "labelBottom": "Ana gezinme",
     "labelSide": "Yan menü",
-    "menu": { "title": "Menü" },
+    "menu": {
+      "title": "Menü"
+    },
     "skipToContent": "İçeriğe geç",
     "comingSoon": "yakında",
     "items": {
@@ -601,7 +606,7 @@
   "mentors": {
     "eyebrow": "MENTORLAR",
     "title": "Mentor bul",
-    "description": "Mezun, akademisyen ve üst sınıf mentorlar burada. Müsait olanları süzüp randevu ya da iletişim isteyebilirsin.",
+    "description": "Mezun, akademisyen ve öğrenci mentorlar burada. Müsait olanları süzüp randevu ya da iletişim isteyebilirsin.",
     "resultsHeading": "Mentorlar",
     "search": "Mentor ara",
     "searchPlaceholder": "Ad, şirket veya unvan ara",
@@ -624,7 +629,7 @@
     "types": {
       "ALUMNI": "Mezun",
       "ACADEMIC": "Akademisyen",
-      "STUDENT": "Üst sınıf öğrencisi"
+      "STUDENT": "Öğrenci mentor"
     },
     "modes": {
       "ONLINE": "Çevrimiçi",
@@ -1315,7 +1320,7 @@
       "chooseRole": "Devam etmek için bir test rolü seç.",
       "personas": {
         "student": "Öğrenci",
-        "seniorMentor": "Üst sınıf mentor",
+        "seniorMentor": "Öğrenci mentor",
         "alumniMentor": "Mezun mentor",
         "academic": "Akademisyen",
         "departmentAdmin": "Bölüm yöneticisi",
@@ -1344,7 +1349,7 @@
         "REJECTED": "Reddedildi"
       },
       "emptyTitle": "Henüz deneyim yazmadın",
-      "emptyDescription": "Staj, Erasmus ya da yarışma deneyimini paylaş; sonraki öğrencilere yol göster.",
+      "emptyDescription": "Staj, Erasmus, yarışma ya da günlük hayattan bir deneyimini paylaş; sonraki öğrencilere yol göster.",
       "emptyFilteredTitle": "Bu durumda deneyim yok",
       "emptyFilteredDescription": "Başka bir durum seç ya da yeni bir deneyim yaz.",
       "untitled": "Başlıksız taslak",
@@ -1381,7 +1386,8 @@
       "CLUB": "Kulüp",
       "CERTIFICATE": "Sertifika",
       "GRADUATE_STUDY": "Yüksek lisans",
-      "STUDY_ABROAD": "Yurt dışı eğitim"
+      "STUDY_ABROAD": "Yurt dışı eğitim",
+      "DAILY_LIFE": "Günlük hayat"
     },
     "seasons": {
       "SPRING": "Bahar",
@@ -1410,6 +1416,17 @@
       "description": "Daha sonra devam etmek için ayrılmadan önce taslağı kaydet.",
       "typeLegend": "Deneyim türü",
       "typeChanged": "Tür değişti: bu türde sorulmayan alanlar kaydedilmez.",
+      "encourage": "Her deneyim değerli: staj, kulüp, bir ders ya da günlük hayattan öğrendiğin bir şey. 1. sınıfta da yazabilirsin.",
+      "daily": {
+        "aboutTitle": "Konu",
+        "aboutIntro": "İstersen kısa bir başlık ver; boş da bırakabilirsin.",
+        "storyIntro": "Küçük şeyler de değerli: bir ders çalışma düzeni, yemekhane ya da yurt tüyosu, bir sınav haftası. Kendi sözlerinle yaz.",
+        "organizationName": "Konu (isteğe bağlı)",
+        "organizationNameHint": "Örn. “Final haftasında nasıl çalıştım”.",
+        "whatLearned": "Neler yaşadın, ne öğrendin?",
+        "whatLearnedHint": "Birkaç cümle yeter. Mükemmel olması gerekmiyor.",
+        "advice": "Sonrakilere tavsiyen (isteğe bağlı)"
+      },
       "department": "Bölüm",
       "departmentPlaceholder": "Bölüm seç",
       "departmentLocked": "Yazıldığı bölüm sonradan değişmez.",
@@ -1510,6 +1527,7 @@
       "department": "Bölüm: {name}",
       "report": "Şikâyet et",
       "organization": "Kurum",
+      "topic": "Konu",
       "term": "Dönem",
       "place": "Yer",
       "duration": "Süre",
@@ -1780,7 +1798,7 @@
               "item1": "Kimlik ve iletişim: ad, soyad, e-posta, (isteğe bağlı) telefon, profil fotoğrafı.",
               "item2": "Eğitim ve mesleki bilgi: bölüm, giriş/mezuniyet yılı, eğitim ve iş geçmişi, beceriler, diller, sertifikalar, CV dosyası.",
               "item3": "Doğrulama: okul/kurum e-posta adresi; mezunlar için e-Devlet mezun belgesi (karar verildiği anda silinir).",
-              "item4": "Platform kullanımı: deneyim paylaşımları, randevu ve görüşme kayıtları, SSS talepleri, katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları."
+              "item4": "Platform kullanımı: deneyim paylaşımları, randevu ve görüşme kayıtları, SSS talepleri, katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları. Görüşme sonrası değerlendirme yanıtları ve puanları görüşme kalitesini izlemek ve eşiklerle özetler sunmak için işlenir; tekil yanıtlar diğer katılımcıya gösterilmez, bölüm kapsamındaki yetkili yönetici tarafından incelenebilir."
             }
           },
           "section3": {
@@ -1930,6 +1948,10 @@
     "mentorDescription": "Deneyimlerini paylaşarak başkalarına destek olabilirsin.",
     "mentorYes": "Evet, ilgileniyorum",
     "mentorNo": "Hayır, ilgilenmiyorum",
+    "mentorStudentTitle": "Öğrenci mentorsun",
+    "mentorStudentDescription": "3. sınıf ve üstü olduğun için öğrenci mentorsun. Müsait saatlerini eklersen listede görünürsün; istemezsen bırakabilirsin.",
+    "mentorStudentYes": "Tamam, mentor kalıyorum",
+    "mentorStudentNo": "Mentorluğu bırakıyorum",
     "visibilityTitle": "Gizlilik tercihlerini gözden geçir",
     "visibilityDescription": "E-posta ve telefonun varsayılan olarak gizlidir. İstediğin zaman değiştirebilirsin.",
     "visibilityConfirm": "Tercihlerimi gözden geçirdim",
@@ -2032,7 +2054,8 @@
       "yearAlumni": "Yılın Mezunu",
       "alumniStory": "Ayın mezunu",
       "googleCalendar": "Google Takvim",
-      "courses": "Ders sözlüğü"
+      "courses": "Ders sözlüğü",
+      "sessionFeedback": "Görüşme geri bildirimleri"
     },
     "intro": {
       "users": "Kullanıcıları ara ve üyeliklerini yönet.",
@@ -2053,7 +2076,8 @@
       "yearAlumni": "Adayları incele ve bölüm adına karar ver.",
       "alumniStory": "Hikâyeleri incele ve ayın mezununu seç.",
       "googleCalendar": "Çevrimiçi randevulara otomatik Meet bağlantısı için Google hesabını bağla.",
-      "courses": "Bölümünün derslerini ekle veya güncelle."
+      "courses": "Bölümünün derslerini ekle veya güncelle.",
+      "sessionFeedback": "Bölüm kapsamındaki görüşme değerlendirmelerini incele."
     },
     "users": {
       "title": "Kullanıcılar",
@@ -2304,7 +2328,8 @@
   "search": {
     "eyebrow": "DENEYİMLER",
     "title": "Deneyimlere bak",
-    "description": "Başka öğrencilerin ve mezunların staj, Erasmus ve yarışma deneyimlerini oku.",
+    "description": "Başka öğrencilerin ve mezunların staj, Erasmus, yarışma ve günlük hayat deneyimlerini oku.",
+    "encourage": "Her deneyim değerli: staj, kulüp, bir ders ya da günlük hayattan öğrendiğin bir şey. 1. sınıfta da yazabilirsin.",
     "query": "Deneyim ara",
     "queryHint": "Kurum, konu",
     "submit": "Ara",
@@ -2337,7 +2362,8 @@
       "CLUB": "Kulüp",
       "CERTIFICATE": "Sertifika",
       "GRADUATE_STUDY": "Lisansüstü",
-      "STUDY_ABROAD": "Yurt dışında eğitim"
+      "STUDY_ABROAD": "Yurt dışında eğitim",
+      "DAILY_LIFE": "Günlük hayat"
     },
     "channels": {
       "LINKEDIN_POST": "LinkedIn ilanı",
@@ -2619,7 +2645,7 @@
     "emailSubject": "Görüşmeni değerlendir",
     "emailText": "Görüşmen hakkındaki kısa formu doldur: {url}",
     "title": "Görüşmen nasıldı?",
-    "description": "Kısa yanıtın görüşmelerin daha iyi olmasına yardımcı olur.",
+    "description": "Kısa yanıtın görüşmelerin daha iyi olmasına yardımcı olur. Tekil yanıtların diğer katılımcıya gösterilmez; bölümünün yetkili yöneticisi inceleyebilir.",
     "happened": "Görüşme gerçekleşti mi?",
     "happenedRequired": "Görüşmenin gerçekleşip gerçekleşmediğini seç.",
     "noteTooLong": "Not en fazla 1000 karakter olmalı.",
@@ -2649,7 +2675,74 @@
     "open": "Formu doldur",
     "mentorRequests": "Sana gelen talepler",
     "requestBadge": "Bekleyen randevu talebi",
-    "studentReliability": "Öğrencinin güvenilirliği"
+    "studentReliability": "Öğrencinin güvenilirliği",
+    "questionsRequired": "Üç sorunun her birini yanıtla.",
+    "ratingRequired": "Görüşme için bir puan seç.",
+    "questions": {
+      "MENTEE": {
+        "0": "Mentor seni dinledi ve sorularınla ilgilendi mi?",
+        "1": "Görüşmeden işine yarayacak somut bir şey çıktı mı? (yol haritası, kaynak, tavsiye)",
+        "2": "Görüşme zamanında başladı mı?"
+      },
+      "MENTOR": {
+        "0": "Öğrenci istekli ve ilgili miydi?",
+        "1": "Öğrenci görüşmeye hazırlıklı geldi mi? (soruları, hedefi, CV’si)",
+        "2": "Öğrenci zamanında katıldı mı?"
+      }
+    },
+    "answers": {
+      "MENTEE": {
+        "0": {
+          "POSITIVE": "Evet",
+          "PARTIAL": "Kısmen",
+          "NEGATIVE": "Hayır"
+        },
+        "1": {
+          "POSITIVE": "Evet",
+          "PARTIAL": "Kısmen",
+          "NEGATIVE": "Hayır"
+        },
+        "2": {
+          "POSITIVE": "Zamanında",
+          "PARTIAL": "Biraz gecikti",
+          "NEGATIVE": "Çok gecikti"
+        }
+      },
+      "MENTOR": {
+        "0": {
+          "POSITIVE": "Çok istekliydi",
+          "PARTIAL": "Normaldi",
+          "NEGATIVE": "İlgisizdi"
+        },
+        "1": {
+          "POSITIVE": "Evet",
+          "PARTIAL": "Kısmen",
+          "NEGATIVE": "Hayır"
+        },
+        "2": {
+          "POSITIVE": "Zamanında",
+          "PARTIAL": "Biraz gecikti",
+          "NEGATIVE": "Çok gecikti"
+        }
+      }
+    },
+    "rating": "Görüşmeyi 5 üzerinden değerlendir.",
+    "ratingOption": "{value} / 5",
+    "ratingSummary": "{average} ({count} değerlendirme)",
+    "studentSummary": "Önceki {total} görüşmenin {interested} tanesinde istekli bulundu · {prepared} · {punctual}",
+    "preparedGenerally": "genelde hazırlıklı",
+    "preparedMixed": "hazırlık düzeyi değişken",
+    "punctualGenerally": "genelde zamanında",
+    "punctualMixed": "katılım zamanı değişken",
+    "adminTitle": "Görüşme geri bildirimleri",
+    "adminDescription": "Bölümünün kapsamındaki görüşmelere ait yanıtlar.",
+    "adminEmpty": "Henüz geri bildirim yok.",
+    "adminRoleMENTOR": "Mentor yanıtı",
+    "adminRoleMENTEE": "Öğrenci yanıtı",
+    "adminNotHeld": "Görüşme gerçekleşmedi",
+    "adminNote": "Not: {note}",
+    "adminRating": "Puan: {rating} / 5",
+    "adminMore": "Daha fazla göster"
   },
   "invitations": {
     "title": "Toplu davet",
@@ -2767,7 +2860,7 @@
       "title": "Mentorluk ayarların",
       "description": "Kapasiteni, görüşme süreni ve haftalık müsait saatlerini belirle. Öğrenciler yalnız seçtiğin saatlere talep gönderir.",
       "notEligibleTitle": "Mentor olmak için henüz uygun değilsin",
-      "notEligibleDescription": "Mezunlar ve akademisyenler doğrudan, öğrenciler ise 3. sınıftan sonra ve yayınlanmış bir deneyimle mentor olabilir.",
+      "notEligibleDescription": "Mezunlar ve akademisyenler doğrudan mentor olabilir. Öğrenciler 3. sınıf ve üstünde kendiliğinden öğrenci mentor olur. 1. ve 2. sınıftayken mentorlardan randevu alabilirsin.",
       "general": "Genel ayarlar",
       "capacity": "Aylık görüşme kapasitesi",
       "capacityHint": "Bir ayda onaylayabileceğin en fazla görüşme sayısı (1–40).",
@@ -2779,6 +2872,18 @@
       "active": "Mentor listesinde görün",
       "activeHint": "Kapalıyken mentor dizininde görünmez ve talep almazsın.",
       "saveGeneral": "Genel ayarları kaydet",
+      "student": {
+        "title": "Öğrenci mentorsun",
+        "description": "3. sınıf ve üstü öğrenciler kendiliğinden öğrenci mentor olur. Müsait saatlerini eklersen mentor listesinde görünürsün; istemezsen mentorluğu bırakabilirsin.",
+        "needAvailability": "Listede görünmek için aşağıdan en az bir müsait saat ekle.",
+        "leave": "Mentorluğu bırak",
+        "leftTitle": "Mentorluğu bıraktın",
+        "leftDescription": "Mentor listesinde görünmüyorsun ve yeni randevu talebi almıyorsun. Ayarların ve saatlerin duruyor.",
+        "resume": "Mentorluğa dön",
+        "openAppointments": "Bekleyen ya da onaylı {count} randevun var. Mentorluğu bıraksan da bunlar iptal olmaz; yanıtlayabilir ya da kendin iptal edebilirsin.",
+        "leftDone": "Mentorluğu bıraktın.",
+        "resumeDone": "Mentorluğa döndün."
+      },
       "pause": "Müsait değilim",
       "pauseHint": "Seçtiğin tarihe kadar yeni talep almazsın.",
       "pauseUntil": "Şu tarihe kadar",
@@ -3283,11 +3388,18 @@
   },
   "jobs": {
     "eyebrow": "İLANLAR",
-    "title": "Bir sonraki adımın burada",
-    "subtitle": "Topluluğundan gelen staj ve iş ilanları.",
-    "post": "İlan ver",
+    "title": "Staj ve iş ilanları",
+    "subtitle": "Topluluğun paylaştığı ilanlar. Başka bir yerde gördüğün ve YBS'ye uygun bir ilan varsa sen de paylaşabilirsin; her ilan bölüm onayından geçer.",
+    "post": "İlan paylaş",
+    "subtitleReader": "Topluluğun paylaştığı ilanlar; her ilan bölüm onayından geçer.",
     "mine": "İlanlarım",
-    "studentReason": "İlanları doğrulanmış mezunlar ve akademisyenler paylaşabilir.",
+    "roleStudent": "öğrenci",
+    "sharedBy": "Paylaşan",
+    "sharedByStudent": "Bir öğrenci paylaştı",
+    "sharedSource": "Kaynak: {host}",
+    "sharedNote": "İlan başka bir yerden paylaşıldı ve bölüm onayından geçti. Başvuru ilanın asıl sayfasında yapılır; kabul garantisi yoktur.",
+    "compactSubtitle": "Topluluğun paylaştığı, bölüm onaylı ilanlar.",
+    "studentReason": "İlanları 4. sınıflar ve mezunlar paylaşabilir. Gördüğün bir ilanı 4. sınıftan bir arkadaşına iletebilirsin.",
     "search": "Pozisyon veya kurum ara",
     "searchButton": "Ara",
     "filters": "Filtreler",
@@ -3352,6 +3464,8 @@
     "urlMethod": "Dış bağlantı",
     "contactMethod": "İletişim talebi",
     "applyUrl": "HTTPS başvuru bağlantısı",
+    "sourceUrl": "İlanın asıl sayfası (https://)",
+    "urlOnlyHint": "Başka bir yerde gördüğün ilanın bağlantısını paylaşırsın; başvuru o sayfada yapılır. İlan, bölüm yöneticisi onaylayınca yayınlanır; kabul garantisi yoktur.",
     "saved": "Taslağın kaydedildi.",
     "submitted": "İlanın incelemeye gönderildi.",
     "close": "İlanı kapat",

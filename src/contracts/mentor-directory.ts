@@ -188,6 +188,10 @@ export const mentorCardSchema = z
     cvReviewEnabled: z.boolean(),
     /** Mentor mesaj isteği alıyor mu (kart 582); yoksa "Mesaj gönder" düğmesi çizilmez. Bilinmiyorsa (alan yok) düğme çıkmaz. */
     acceptsMessages: z.boolean().optional(),
+    ratingSummary: z
+      .object({ average: z.number(), count: z.number().int().min(3) })
+      .nullable()
+      .optional(),
   })
   .strict();
 export type MentorCard = z.infer<typeof mentorCardSchema>;
@@ -274,6 +278,10 @@ export const mentorEntryPointsSchema = z
     contact: entryPointSchema,
     /** Görünür mentorun dizin kartında da gösterilen kamusal müsaitliği. */
     availability: mentorAvailabilitySchema.optional(),
+    ratingSummary: z
+      .object({ average: z.number(), count: z.number().int().min(3) })
+      .nullable()
+      .optional(),
   })
   .strict();
 export type MentorEntryPoints = z.infer<typeof mentorEntryPointsSchema>;

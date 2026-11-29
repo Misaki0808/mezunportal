@@ -10,6 +10,7 @@ const send = vi.hoisted(() =>
 vi.mock('./email', () => ({ enqueueEmail: send }));
 import { scheduleFeedbackPrompts } from './feedback-task';
 const db = createTestPrisma();
+let appointmentId: string | undefined;
 afterAll(() => db.$disconnect());
 beforeEach(() => {
   vi.clearAllMocks();
@@ -17,7 +18,11 @@ beforeEach(() => {
   vi.stubEnv('APP_URL', 'https://feedback.example.invalid');
   vi.stubEnv('DATABASE_URL', 'postgresql://test:test@localhost:5432/feedback_test');
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(async () => {
+  if (appointmentId) await db.appointment.deleteMany({ where: { id: appointmentId } });
+  appointmentId = undefined;
+  vi.unstubAllEnvs();
+});
 describe('form bildirim işi', () => {
   it('bir saat dolmadan göndermez; iki taraf için anahtar sabittir ve kapalı tercihi atlar', async () => {
     const inst = await createInstitution(db);
@@ -30,7 +35,15 @@ describe('form bildirim işi', () => {
       departmentId: inst.deptA1,
       entryYear: 2024,
     });
-    const now = new Date('2030-07-20T12:00:00Z');
+    // Paylaşılan DB'deki eski fixture'lar 100 satırlık taramayı doldurmasın; yalnız bu
+    // testin randevusu vadesi gelmiş olsun. Diğer testlerin verisini silmeyiz.
+    const earliest = await db.appointment.findFirst({
+      orderBy: { endsAt: 'asc' },
+      select: { endsAt: true },
+    });
+    const now = earliest
+      ? new Date(earliest.endsAt.getTime() - 24 * 60 * 60 * 1000)
+      : new Date('2030-07-20T12:00:00Z');
     const row = await db.appointment.create({
       data: {
         mentorId: mentor,
@@ -43,6 +56,7 @@ describe('form bildirim işi', () => {
         status: 'CONFIRMED',
       },
     });
+    appointmentId = row.id;
     await scheduleFeedbackPrompts(db, now);
     expect(send.mock.calls.some(([value]) => value.idempotencyKey.includes(row.id))).toBe(false);
     await scheduleFeedbackPrompts(db, new Date(now.getTime() + 60000));

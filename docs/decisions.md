@@ -1276,6 +1276,33 @@ kullanıcının doğrulanmış giriş bağlantısına tıklayınca düştüğü 
 gösterilir. Hesap numaralandırma kuralı değişmez: bağlantı isteme formu kayıtlı, kayıtsız, askıdaki ve silinmiş adreste aynı
 yanıtı verir; askı yalnız e-postanın sahibi bağlantıya tıklayınca görünür.
 
+## 2026-11-26 · Doğrulanmış öğrenciler de ilan paylaşır (yalnız dış bağlantı)
+
+Kullanıcı kararı (25 Kas, "Öğrenciler de paylaşsın"): "buraya atılan ilanlardan kesinlikle kabul alacaksın diye bir şey yok. fakat Youthall gibi
+platformlara giden ilanları görüp insanlar buraya ilan paylaşmak da isteyebilir. eğer ki YBS bölümü ile ilgili olduğunu düşünüyorsa direkt ilanı buraya
+da atabilir." Karar: doğrulanmış, askıda olmayan öğrenci ilan yazabilir; bu bölümde yalnız öğrenciyse yalnız `URL` (orijinal ilanın `https` adresi)
+kullanır, iletişim talebi (`CONTACT_REQUEST`, mezunun kendi adına talebi) mezun/akademisyene özgü kalır. Aynı bölüm yöneticisi onayı ve aynı moderasyon
+kapsamı sürer (yazım anındaki bölüm). Kural kayıtta ve gönderimde sunucuda yeniden yüklenen üyelikle uygulanır (mezunken yazılan iletişim talepli taslak,
+bölümde yalnız öğrenci kalınca gönderilemez); istemci yalnız seçeneği gizler. Okuyucu kartı ve ayrıntısı paylaşanın türünü açık yazar ("Bir öğrenci
+paylaştı · Kaynak: alan adı"); ad ve kimlik yine okuyucu çıktısında yoktur. `/ilanlar` başlığı ve açıklaması kabul garantisi ima etmez ("Staj ve iş
+ilanları", "her ilan bölüm onayından geçer"), düğme "İlan paylaş" olur. Bu karar iki gizli engeli de ortaya çıkardı ve düzeltti: okuyucu görünürlük
+SQL'i yazarın hâlâ `ALUMNI`/`ACADEMIC` üyeliği olmasını şart koşuyordu (düzeltilmeseydi onaylanan öğrenci ilanı hiç görünmezdi) ve yönetici kuyruğunda
+ilanın dış bağlantısı görünmüyordu (öğrencinin paylaştığı bağlantıyı onaylayan hedefi göremezdi); kuyruğa bağlantı ve yazar rolü eklendi. Yazar türü
+sıralaması akademisyen > mezun > öğrenci. **Kapsam dışı / bilinçli:** (1) puan kuralı değişmedi: öğrencinin yayımlanan ilanı da mevcut kuralla (5 puan,
+7 gün gecikmeli, ayda en çok 3 ilan) puan yazar; öğrenciler zaten başka eylemlerle puan kazanıyor, ayda 3 tavanı sıradan kopyalamayı sınırlar. İstenirse
+öğrenci ilanları puansız yapılabilir (tek koşul, `awardJobPostingInTx` çağrısı). (2) Mezun ve akademisyen ilanlarında paylaşan türü satırı çizilmez
+(görünüm değişmedi). (3) Bağlantı hedefinin gerçekten ilan sayfası olduğu otomatik doğrulanmaz; denetim bölüm yöneticisinindir ve yönetici artık bağlantıyı görür.
+## 2026-11-28 · Öğrenci ilanı yalnız 4. sınıf ve üstü öğrenciye açık
+
+Kaynak: hocanın önerisi ("Sadece 4. sınıflara ilan koyabilme hakkı verelim, 1-2-3ler ilan koymak isterse 4lerden destek almak durumunda kalsın;
+mezunlar zaten ilan koyabilir") ve kullanıcının kararı (28 Kas): 1-2-3. sınıf ilan açmaz, bilgiyi 4. sınıftan bir arkadaşına iletir; "destekliyorum"
+akışı yoktur. 25 Kasım'daki "doğrulanmış öğrenci de paylaşsın" kararı bu eşikle daraltıldı. Etkin sınıf `rules/classYear` ile hesaplanır (uzatmadakiler
+dahil); hazırlık, henüz başlamamış ve giriş yılı bilinmeyen öğrenci eşiğin altındadır. Kural kayıtta, gönderimde ve form bağlamında sunucuda, işlem içinde
+yeniden yüklenen üyelikten uygulanır (`JOB_POSTING_STUDENT_GRADE_REQUIRED`); eşik bölüm bazlıdır, aynı bölümde mezun/akademisyen üyeliği olan kişi mezun
+kuralına tabidir. Önceden açılmış taslak silinmez, yalnız kaydı ve gönderimi reddedilir; kendi ilanlarını listeleme ve kapatma sınıfa bağlı değildir.
+Yayındaki öğrenci ilanı okuyucudan düşmez (okuyucu görünürlüğü yazarın rolüne bakar, sınıfına değil). Ekranda 1-2-3. sınıfa "İlan paylaş" ve "İlanlarım" yoktur,
+kısa bir satır nedeni ve yolu söyler. Kapsam dışı: ilanların "kişinin açtığı / dışarıdan" diye ikiye ayrılması ayrı karttır.
+
 ## 2026-11-26 · İçerik masaüstünde ortalanır; başlangıç ve onay eylemleri akışta
 
 Kullanıcı testinde masaüstünde her sayfada sağ taraf boş kaldı (1440 px'te bildirimler sol 32 / sağ 388 px, profil 32 / 260 px).
@@ -1301,3 +1328,43 @@ en az üç farklı yazar eşiği değişmez; bu değişiklik yalnız adlandırma
 Yeni kayıtta e-posta yerel kısmındaki ayraçlar ad parçalarını belirtir; bitişik yazımda en uzun yaygın Türkçe ad öneki ve
 kalan en az üç harf ayrılır. Kalan bölüm de yaygın bir adsa yanlış bölmeyi azaltmak için ayrılmaz. Bu yalnız düzeltilebilir
 bir tahmindir; mevcut hesapların ve kimlik sağlayıcısından gelen adların üzerine yazılmaz.
+
+## 2026-11-28 · Öğrenci mentor, yarım görüşme puanı, “Günlük hayat” deneyimi ve günlük gönderim sınırı (kart 572, hoca önerisi)
+
+**K-08 değişti.** Önceki kural (etkin sınıf ≥ 3 + ≥ 1 yayınlanmış deneyim + öğrencinin başvurusu) yerine doğrulanmış öğrenci üyeliği + etkin
+sınıf ≥ 3 (uzatma dahil) kişiyi kendiliğinden **öğrenci mentor** yapar; yayınlanmış deneyim ve başvuru şartı kalktı. Kural hesaplanır
+(Eylül'de 3. sınıfa geçen kendiliğinden mentor olur), tek seferlik veri doldurma yoktur. 1-2. sınıf, hazırlık ve sınıfı bilinmeyen öğrenci
+mentor olamaz (`MENTOR_NOT_ELIGIBLE`). Arayüz adı “Öğrenci mentor” oldu; kod tanımlayıcıları (`seniorMentor` personası gibi) kalır.
+- **Bırakma:** ayarlarda “Mentorluğu bırak” / “Mentorluğa dön”; durum yeni sütun yerine `MentorProfile.isActive`'tir (satırı olmayan öğrenci
+  bırakırsa form varsayılanlarıyla kapalı bir satır açılır). Bırakan kişi dizinden çıkar ve ondan randevu alınamaz; ileri tarihli bekleyen/onaylı
+  randevular sessizce iptal edilmez (mezun mentorun kapatma kuralıyla aynı), ekran açık randevu sayısını hatırlatır. Önceden mentorluğu
+  kapatmış öğrenci “bırakmış” sayılır; başvurup açmış olan aynen devam eder. İlk giriş adımı başvuru yerine bilgilendirmedir.
+- **Listede görünme:** öğrenci mentor en az bir müsaitlik kuralı eklemeden dizinde, şirket mentor sayımında ve açılış sayacında görünmez
+  (otomatik açılan boş profiller listeyi doldurmasın); tek ortak koşul `services/mentor-listing.ts`'tedir. Mezun/akademisyen kuralı değişmedi.
+- **Kime mentorluk:** öğrenci mentor kendisi hariç her öğrenciye (1-4. sınıf) randevu verebilir, başka mentordan randevu alabilir; kısıt yoktur,
+  bekçi testi eklendi. Kart 586: güncel sınıf uygunluğu ortak `mentor-listing` koşulunda her istekte denetlenir; sınıfı sonradan
+  3'ün altına düzeltilen öğrenci dizinden çıkar, slot/talep RESOURCE_NOT_FOUND alır. Profil tercihi ve ileri randevular korunur;
+  sınıfı yeniden uygun olunca aktif profil ve müsaitlikle tekrar görünür. Saat çağırandan gelir (`rules/classYear`).
+- **Yarım puan:** öğrenci mentorun görüşme puanı (`SESSION_ONLINE`, `SESSION_IN_PERSON`) mezun/akademisyenin yarısıdır; diğer eylemler aynı.
+  `PointEntry` kısıtı (puan = taban × çarpan / 100, çarpan 0–100 tam sayı) yüzünden yarım çarpana yazılır: görüşme çarpanı bir kez daha
+  yarıya inip **aşağı yuvarlanır** (100→50, 50→25, 25→12), puan tek aşağı yuvarlamayla çıkar (online 5/2/1, yüz yüze 7/3/1). Aşağı
+  yuvarlama seçildi, çünkü ek sütun gerektirmeden kısıtla uyumlu kalır ve öğrenci mentor puanı hiçbir halde mezununkini aşamaz.
+  Mentor türü puanın yazıldığı andaki doğrulanmış etkin üyelikten belirlenir (mezun/akademisyen üyeliği de olan kişi tam puan alır); geçmiş
+  kayıtlar değişmez.
+
+**Deneyim.** Yeni tür **“Günlük hayat”** (`DAILY_LIFE`, ekleyici migration): şirket, dönem, süre, ücret gibi staja özgü alanlar zorunlu
+değildir, yalnız ne öğrenildiği zorunludur; form türe göre sadeleşir, filtrede ve kartta görünür. `/deneyimler` ve `/deneyim/yeni` her
+deneyimin değerli olduğunu söyleyen kısa bir teşvik metni gösterir (1. sınıf da yazabilir). Deneyimi zaten her doğrulanmış üye yazabiliyordu.
+- **Günlük sınır:** kişi başı en çok 3 deneyim gönderimi; sayım onaya gönderme anındadır ve mevcut `RateLimit` altyapısını kullanır
+  (`experience-submit`, İstanbul takvim günü: 00:00 İstanbul'da sıfırlanır; kart 586 PM kararı). Ortak başlangıç yardımcısı
+  `rules/istanbul-day.ts` `istanbulDayStart`'tır; diğer hız sınırlarının sabit pencereleri değişmez. Aşınca kararlı kod
+  `EXPERIENCE_DAILY_LIMIT` döner ve işlem geri alınır. Neden yalnız gönderim sınırı: deneyim zaten yönetici onayından geçtiği için ayrıca
+  bekleme süresi konmadı (kullanıcının onayladığı PM önerisi).
+- **Puan:** “Günlük hayat” deneyimi de diğer deneyimler gibi yayınlanınca 5 puan (`EXPERIENCE_PUBLISHED`) verir (PM kararı); günde 3 sınırı ve yönetici
+  onayı puan istismarını zaten sınırlar.
+
+## 2026-11-28 · Görüşme sonrası değerlendirme
+
+Yalnız iki tarafın da gerçekleşti dediği (COMPLETED) görüşmeler mentor ortalaması ve öğrenci özetinde sayılır. Mentor ortalaması geçerli bütün puanlardan hesaplanır; ardışık iki görünümün farkı son puanı yaklaşık ele verebilir, eşikle çözülemeyen bu risk kabul edildi.
+
+İki taraf birbirinden bağımsız üç sabit soruyu ve 0,5–5 arası yarım adımlı puanı yanıtlar; gerçekleşmeyen görüşmede bu alanlar boş kalır. Eski kayıtlar korunur. Puan küçük tam sayı olarak yarım birimlerde saklanır. Mentor için görüşme alan kişilerin puan ortalaması ve adedi en az üç farklı görüşme alan kişinin değerlendirmesi varsa gösterilir; rol fark etmez. Tekil yanıt ve not karşı tarafa verilmez. Talep alan mentora öğrencinin özeti en az iki farklı başka mentorun yanıtıyla açılır; kendi yanıtını toplamdan çıkarma yoluyla diğer mentoru çözmesini önlemek için mevcut mentorun yanıtı özetten çıkarılır. Ham yanıtlar yalnız öğrencinin güncel bölüm kapsamındaki yöneticidedir. Hesap silinince diğer tarafın silinen kişiyi tarif edebilen cevapları, puanı ve notu temizlenir; gerçekleşme kanıtı korunur.

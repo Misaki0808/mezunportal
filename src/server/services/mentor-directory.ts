@@ -1,4 +1,5 @@
 import 'server-only';
+import { mentorRatings } from './feedback-summary';
 import { photoSources } from './photo-presentation';
 
 import {
@@ -29,6 +30,7 @@ import { monthRange } from '../rules/appointmentSlots';
 import { computeMentorAvailability } from '../rules/mentorAvailability';
 import { rankSimilar, type PathItem, type PathSignals } from '../rules/similarity';
 import { emitEvent, subjectFromActor, usedFilterKeys } from './event';
+import { listedMentorUser } from './mentor-listing';
 import { approvedCountsThisMonth, type ApprovedCounts } from './mentor-load';
 import { viewerUniversityIds } from './search';
 
@@ -110,9 +112,10 @@ export function visibleMentorWhere(
         },
       },
       // Şirket/unvan metni searchMentors içinde yalnız güncel pozisyonda aranır.
-      ...(positionClauses.length > 0
-        ? { AND: positionClauses.map((clause) => ({ positions: { some: clause } })) }
-        : {}),
+      AND: [
+        listedMentorUser(now),
+        ...positionClauses.map((clause) => ({ positions: { some: clause } })),
+      ],
       // Yalnız ADLI deneyim: anonim deneyim mentoru hiçbir süzgeçte ele vermez.
       ...(filter.experienceTypes
         ? {
@@ -269,6 +272,7 @@ async function loadCards(
       })
     ).map((row) => row.id),
   );
+  const ratings = await mentorRatings(deps.db, mentorIds);
   const byId = new Map(rows.map((row) => [row.userId, row]));
   // Yarışta görünürlüğü kaybeden (üyeliği kapanan vb.) mentor kartı düşer.
   return mentorIds.flatMap((id) => {
@@ -278,6 +282,7 @@ async function loadCards(
           {
             ...toCard(row, used.get(id) ?? 0, now),
             acceptsMessages: !closedToMessages.has(id),
+            ...(ratings.has(id) ? { ratingSummary: ratings.get(id)! } : {}),
             ...(photos.has(id) ? { photoSrc: photos.get(id)! } : {}),
           },
         ]
@@ -597,7 +602,9 @@ export async function getMentorEntryPoints(
     used,
     now,
   });
+  const ratingSummary = (await mentorRatings(deps.db, [targetId])).get(targetId) ?? null;
   return mentorEntryPointsSchema.parse({
+    ...(ratingSummary ? { ratingSummary } : {}),
     availability: {
       available: availability.available,
       reason: availability.reason,

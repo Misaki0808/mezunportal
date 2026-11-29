@@ -296,10 +296,11 @@ test('düzenlemede yabancı ve olmayan kayıt gerçek 404, kendi taslağı formd
     const ownPublishedHtml = await ownPublishedResponse!.text();
     for (const phrase of phrases)
       expect(count(ownPublishedHtml, phrase)).toBeGreaterThan(count(missingHtml, phrase));
-    expect((await page.goto(`/ilanlar/${foreignJob.id}/duzenle`))?.status()).toBe(200);
-    await expect(
-      page.getByRole('heading', { name: messages.ui.errorState.expected.AUTH_FORBIDDEN }),
-    ).toBeVisible();
+    // Öğrenci artık ilan listesine yetkili; başkasının ilanı olmayan kayıtla aynı 404'tür.
+    await compare('/ilanlar', foreignJob.id);
+    // Akademisyen de ilan yazarlarından biridir; sahiplik denetimi yine aynı 404'ü verir.
+    await loginAs(page, 'academic');
+    await compare('/ilanlar', foreignJob.id);
     await loginAs(page, 'alumniMentor');
     await compare('/ilanlar', foreignJob.id);
     expect((await page.goto(`/ilanlar/${ownJob.id}/duzenle`))?.status()).toBe(200);

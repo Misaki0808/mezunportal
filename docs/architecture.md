@@ -117,6 +117,7 @@ LLM çıktısı güvenilmeyen girdidir; yalnız profil alanlarına öneri olur, 
 - **Yüz yüze:** mentorun yer notu; `.ics` indirilebilir.
 - **Hatırlatma:** başlangıçtan 24 saat önce; onay o noktadan sonra geldiyse hatırlatma onayla
   birlikte gider. Bitişten 1 saat sonra iki tarafa geri bildirim formu.
+- **Görüşme değerlendirmesi:** her katılımcı gerçekleşme yanıtından sonra kendi üç sorusunu ve yarım adımlı puanını verir. Öğrencinin fayda cevabında Evet/Kısmen eski `helpful` alanına `true`, Hayır `false` eşlenir; mentor için bu alan boş kalır. Görüşme puanı iki tarafın gerçekleşme yanıtına, eşzamanlı yanıt şüphe kuralı yanıt zamanına bağlıdır; bu kurallar değişmez. Tekil yanıtlar diğer katılımcıya açılmaz.
 - **İptal:** iki taraftan da; takvim etkinliği silinir.
 - **Uygulama (P1-10):** zaman kuralları `rules/appointmentSlots` (slot üretimi), `rules/appointmentLifecycle` (durum
   makinesi, D11, hatırlatma), `rules/ics`; servis `services/appointment.ts`; arka plan `services/appointment-jobs.ts`
@@ -175,6 +176,13 @@ LLM çıktısı güvenilmeyen girdidir; yalnız profil alanlarına öneri olur, 
 | Yüz yüze görüşme gerçekleşti (iki taraf onayı) | mentor | 15 | 7 gün |
 
 Sıra korunur: yazılı < görüntülü < yüz yüze < referans (referans Faz 2).
+
+**Öğrenci mentor** (3. sınıf ve üstü öğrenci, K-08): görüşme puanı (online ve yüz yüze) mezun/akademisyen mentorun **yarısıdır**;
+diğer bütün eylemler herkes için aynıdır. Yarım puan `PointEntry` kısıtına (puan = taban × çarpan / 100, çarpan 0–100 tam sayı)
+uysun diye ÇARPANA yazılır: görüşme çarpanı (100 → 50 → 25, ay tavanında 0) bir kez daha yarıya inip **aşağı yuvarlanır**
+(100→50, 50→25, 25→12, 0→0), puan da tek aşağı yuvarlamayla çıkar. Online görüşme (taban 10) öğrenci mentorda 5 → 2 → 1,
+yüz yüze (taban 15) 7 → 3 → 1 puandır. Mentor türü puanın yazıldığı andaki doğrulanmış etkin üyelikten belirlenir (mezun ya da
+akademisyen üyeliği de olan kişi tam puan alır); geçmiş kayıtlar değişmez. Kural `rules/points.ts` `mentorSessionPercent`.
 
 **Kurallar** (`src/server/rules/points*`, saf fonksiyon, tablo-güdümlü test):
 
