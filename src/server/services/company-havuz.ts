@@ -1,5 +1,5 @@
 import 'server-only';
-import type { PrismaClient } from '@/generated/prisma/client';
+import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { codedConflict, codedForbidden, codedNotFound } from '@/lib/errors';
 import { havuzReportSchema, type HavuzReportInput } from '@/contracts/havuz';
 import { loadActor } from '../permissions/actor';
@@ -8,7 +8,7 @@ import { isCorporateEmail } from '../rules/company-account';
 import { requireConsent } from './privacy';
 import { consumeRateLimit, RATE_LIMITS } from './rateLimit';
 
-async function universityId(db: PrismaClient, departmentId: string) {
+async function universityId(db: PrismaClient | Prisma.TransactionClient, departmentId: string) {
   const department = await db.department.findUnique({
     where: { id: departmentId },
     select: { faculty: { select: { universityId: true } } },
@@ -18,29 +18,45 @@ async function universityId(db: PrismaClient, departmentId: string) {
 }
 
 /** Firma yalnız yayımlanan soruları kendi üniversitesinde okuyabilir. */
-export async function companyHavuzQuestions(db: PrismaClient, departmentId: string, page: number) {
+export async function companyHavuzQuestions(
+  db: PrismaClient | Prisma.TransactionClient,
+  departmentId: string,
+  page: number,
+) {
   const university = await universityId(db, departmentId);
   const where = {
     status: 'PUBLISHED' as const,
     department: { faculty: { universityId: university } },
   };
-  const [rows, total] = await Promise.all([
-    db.havuzQuestion.findMany({
-      where,
-      select: {
-        id: true,
-        text: true,
-        isArchive: true,
-        author: { select: { name: true, deletedAt: true } },
-        department: { select: { name: true } },
-        _count: { select: { answers: { where: { status: 'PUBLISHED' } } } },
-      },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      skip: (page - 1) * 20,
-      take: 20,
-    }),
-    db.havuzQuestion.count({ where }),
-  ]);
+  const candidates = await db.havuzQuestion.findMany({
+    where,
+    select: { id: true, authorId: true },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    skip: (page - 1) * 20,
+    take: 20,
+  });
+  const ids = candidates.map((row) => row.id);
+  const authors = [
+    ...new Set(candidates.flatMap((row) => (row.authorId ? [row.authorId] : []))),
+  ].sort();
+  if (authors.length)
+    await db.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ANY(${authors}::text[]) ORDER BY "id" FOR SHARE`;
+  if (ids.length)
+    await db.$queryRaw`SELECT "id" FROM "HavuzQuestion" WHERE "id" = ANY(${ids}::text[]) ORDER BY "id" FOR SHARE`;
+  const rows = await db.havuzQuestion.findMany({
+    where: { ...where, id: { in: ids } },
+    select: {
+      id: true,
+      text: true,
+      isArchive: true,
+      authorRole: true,
+      author: { select: { name: true, deletedAt: true } },
+      department: { select: { name: true } },
+      _count: { select: { answers: { where: { status: 'PUBLISHED' } } } },
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  });
+  const total = await db.havuzQuestion.count({ where });
   return {
     page,
     total,
@@ -49,54 +65,84 @@ export async function companyHavuzQuestions(db: PrismaClient, departmentId: stri
       text: row.text,
       authorName: row.isArchive || row.author?.deletedAt ? null : (row.author?.name ?? null),
       departmentName: row.isArchive ? null : row.department.name,
+      authorRole: row.isArchive ? null : row.authorRole,
       answerCount: row._count.answers,
     })),
   };
 }
 
 export async function companyHavuzQuestion(
-  db: PrismaClient,
+  db: PrismaClient | Prisma.TransactionClient,
   departmentId: string,
   id: string,
   page: number,
 ) {
   const university = await universityId(db, departmentId);
-  return db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "HavuzQuestion" WHERE "id" = ${id} FOR SHARE`;
-    const question = await tx.havuzQuestion.findFirst({
-      where: { id, status: 'PUBLISHED', department: { faculty: { universityId: university } } },
-      select: {
-        id: true,
-        text: true,
-        isArchive: true,
-        author: { select: { name: true, deletedAt: true } },
-        department: { select: { name: true } },
-      },
-    });
-    if (!question) throw codedNotFound('RESOURCE_NOT_FOUND');
-    const where = { questionId: id, status: 'PUBLISHED' as const };
-    const answers = await tx.havuzAnswer.findMany({
-      where,
-      select: {
-        id: true,
-        text: true,
-        isArchive: true,
-        author: { select: { name: true, deletedAt: true } },
-        department: { select: { name: true } },
-      },
-      orderBy: [{ isSelected: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
-      skip: (page - 1) * 50,
-      take: 50,
-    });
-    const total = await tx.havuzAnswer.count({ where });
-    const present = (row: typeof question) => ({
-      id: row.id,
-      text: row.text,
-      authorName: row.isArchive || row.author?.deletedAt ? null : (row.author?.name ?? null),
-      departmentName: row.isArchive ? null : row.department.name,
-    });
-    return { question: present(question), answers: answers.map(present), total, page };
+  const tx = db;
+  const questionWhere = {
+    id,
+    status: 'PUBLISHED' as const,
+    department: { faculty: { universityId: university } },
+  };
+  const candidate = await tx.havuzQuestion.findFirst({
+    where: questionWhere,
+    select: { authorId: true },
   });
+  if (!candidate) throw codedNotFound('RESOURCE_NOT_FOUND');
+  const where = { questionId: id, status: 'PUBLISHED' as const };
+  const candidateAnswers = await tx.havuzAnswer.findMany({
+    where,
+    select: { id: true, authorId: true },
+    orderBy: [{ isSelected: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
+    skip: (page - 1) * 50,
+    take: 50,
+  });
+  const authors = [
+    ...new Set(
+      [candidate.authorId, ...candidateAnswers.map((row) => row.authorId)].filter(
+        (value): value is string => value !== null,
+      ),
+    ),
+  ].sort();
+  if (authors.length)
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ANY(${authors}::text[]) ORDER BY "id" FOR SHARE`;
+  await tx.$queryRaw`SELECT "id" FROM "HavuzQuestion" WHERE "id" = ${id} FOR SHARE`;
+  const answerIds = candidateAnswers.map((row) => row.id);
+  if (answerIds.length)
+    await tx.$queryRaw`SELECT "id" FROM "HavuzAnswer" WHERE "id" = ANY(${answerIds}::text[]) ORDER BY "id" FOR SHARE`;
+  const question = await tx.havuzQuestion.findFirst({
+    where: questionWhere,
+    select: {
+      id: true,
+      text: true,
+      isArchive: true,
+      authorRole: true,
+      author: { select: { name: true, deletedAt: true } },
+      department: { select: { name: true } },
+    },
+  });
+  if (!question) throw codedNotFound('RESOURCE_NOT_FOUND');
+  const answers = await tx.havuzAnswer.findMany({
+    where: { ...where, id: { in: answerIds } },
+    select: {
+      id: true,
+      text: true,
+      isArchive: true,
+      authorRole: true,
+      author: { select: { name: true, deletedAt: true } },
+      department: { select: { name: true } },
+    },
+    orderBy: [{ isSelected: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
+  });
+  const total = await tx.havuzAnswer.count({ where });
+  const present = (row: typeof question) => ({
+    id: row.id,
+    text: row.text,
+    authorName: row.isArchive || row.author?.deletedAt ? null : (row.author?.name ?? null),
+    departmentName: row.isArchive ? null : row.department.name,
+    authorRole: row.isArchive ? null : row.authorRole,
+  });
+  return { question: present(question), answers: answers.map(present), total, page };
 }
 
 /** Karar anında hesabı, zorunlu rızayı ve içeriğin kapsamını yeniden doğrula. */

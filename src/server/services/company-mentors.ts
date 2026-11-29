@@ -1,12 +1,12 @@
 import 'server-only';
-import type { PrismaClient } from '@/generated/prisma/client';
+import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { codedNotFound } from '@/lib/errors';
 import { mentorRatings } from './feedback-summary';
 import { visibleMentorWhere } from './mentor-directory';
 
 /** Firmaya yalnız kendi üniversitesindeki, dizinde ve firma sıralamasında görünür mentorlar döner. */
 export async function companyMentorRanking(
-  db: PrismaClient,
+  db: PrismaClient | Prisma.TransactionClient,
   companyUserId: string,
   departmentId: string,
 ) {
@@ -16,9 +16,20 @@ export async function companyMentorRanking(
   });
   if (!department) throw codedNotFound('RESOURCE_NOT_FOUND');
   const now = new Date();
+  const visible = visibleMentorWhere([department.faculty.universityId], companyUserId, {}, now);
+  const candidates = await db.mentorProfile.findMany({
+    where: { ...visible, companyRankingVisible: true },
+    select: { userId: true },
+    orderBy: { userId: 'asc' },
+  });
+  const candidateIds = candidates.map((row) => row.userId);
+  if (!candidateIds.length) return [];
+  // Önce kullanıcı, sonra mentor satırı: görünürlük kapatması ve hesap silmeyle aynı sırada.
+  await db.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ANY(${candidateIds}::text[]) ORDER BY "id" FOR SHARE`;
+  await db.$queryRaw`SELECT "userId" FROM "MentorProfile" WHERE "userId" = ANY(${candidateIds}::text[]) ORDER BY "userId" FOR SHARE`;
   const rows = await db.mentorProfile.findMany({
     where: {
-      ...visibleMentorWhere([department.faculty.universityId], companyUserId, {}, now),
+      AND: [visible, { userId: { in: candidateIds } }],
       companyRankingVisible: true,
     },
     select: {
@@ -36,23 +47,20 @@ export async function companyMentorRanking(
       },
     },
     orderBy: { userId: 'asc' },
-    take: 500,
   });
   const ids = rows.map((row) => row.userId);
   if (!ids.length) return [];
-  const [ratings, appointments, points] = await Promise.all([
-    mentorRatings(db, ids),
-    db.appointment.groupBy({
-      by: ['mentorId'],
-      where: { mentorId: { in: ids }, status: 'COMPLETED' },
-      _count: { _all: true },
-    }),
-    db.pointEntry.groupBy({
-      by: ['userId'],
-      where: { userId: { in: ids }, status: 'FINAL' },
-      _sum: { points: true },
-    }),
-  ]);
+  const ratings = await mentorRatings(db, ids);
+  const appointments = await db.appointment.groupBy({
+    by: ['mentorId'],
+    where: { mentorId: { in: ids }, status: 'COMPLETED' },
+    _count: { _all: true },
+  });
+  const points = await db.pointEntry.groupBy({
+    by: ['userId'],
+    where: { userId: { in: ids }, status: 'FINAL' },
+    _sum: { points: true },
+  });
   const counts = new Map(appointments.map((item) => [item.mentorId, item._count._all]));
   const totals = new Map(points.map((item) => [item.userId, item._sum.points ?? 0]));
   return rows

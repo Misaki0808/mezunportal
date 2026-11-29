@@ -1,5 +1,6 @@
 import { afterAll, expect, it } from 'vitest';
 import { createTestPrisma } from '@/test/db';
+import { createTestAuth } from '@/test/auth';
 import {
   addGrant,
   addMembership,
@@ -14,6 +15,8 @@ import { deleteAccount } from './accountDeletion';
 import { buildDataExport } from './dataExport';
 import { companyExperiences } from './company-experiences';
 import { companyHavuzQuestion, companyHavuzQuestions, reportCompanyHavuz } from './company-havuz';
+import { declareMembership } from './auth-flow';
+import { loadActor } from '../permissions/actor';
 
 const db = createTestPrisma();
 afterAll(() => db.$disconnect());
@@ -102,6 +105,21 @@ it('firma sıralaması yalnız kendi üniversitesinde görünmeyi seçen mentorl
   expect(ids).not.toContain(outside);
   expect(ranking.find((row) => row.id === visible)).not.toHaveProperty('email');
   expect(ranking.find((row) => row.id === visible)).not.toHaveProperty('phone');
+  await db.$transaction(async (tx) => {
+    expect(
+      (await companyMentorRanking(tx, companyUser, institution.deptA1)).map((row) => row.id),
+    ).toContain(visible);
+    const concurrent = await db
+      .$transaction(async (otherTx) => {
+        await otherTx.$executeRaw`SET LOCAL lock_timeout = '100ms'`;
+        await otherTx.mentorProfile.update({
+          where: { userId: visible },
+          data: { companyRankingVisible: false },
+        });
+      })
+      .catch((error: unknown) => error);
+    expect(String(concurrent)).toMatch(/lock timeout/i);
+  });
   await db.mentorProfile.update({
     where: { userId: visible },
     data: { companyRankingVisible: false },
@@ -134,6 +152,35 @@ it('eşzamanlı firma başvurusu ve üye kaydı ikisi birden başarılı olamaz'
     db.membership.count({ where: { userId: user, endedAt: null } }),
   ]);
   expect(companyCount + membershipCount).toBe(1);
+});
+
+it('firma adresi okul adresine dönse dahi üye beyanı kararlı biçimde reddedilir', async () => {
+  const institution = await createInstitution(db, {
+    studentEmailDomains: ['ogr.firma-test.example'],
+  });
+  const user = await createUser(db, { email: `${crypto.randomUUID()}@sirket.example` });
+  await grantRequiredConsents(db, user);
+  await applyForCompany(db, user, {
+    departmentId: institution.deptA1,
+    companyName: 'Alan Firması',
+    contactTitle: 'Yetkili',
+  });
+  await db.user.update({
+    where: { id: user },
+    data: { email: `${crypto.randomUUID()}@ogr.firma-test.example` },
+  });
+  const actor = await loadActor(db, user, new Date());
+  expect(actor).not.toBeNull();
+  expect(
+    await errorCode(
+      declareMembership({ db, ...createTestAuth(db) }, actor!, {
+        role: 'STUDENT',
+        departmentId: institution.deptA1,
+        entryYear: 2025,
+      }),
+    ),
+  ).toBe('AUTH_FORBIDDEN');
+  expect(await db.membership.count({ where: { userId: user, endedAt: null } })).toBe(0);
 });
 
 it('firma başvurusu veri dökümünde sahibine görünür ve hesap silinince kişisel alanları kalmaz', async () => {
@@ -204,7 +251,7 @@ it('firma deneyim çıktısı adlı ve anonim kayıtlarda yazarı hiçbir alanda
   const anonymous = await createExperience(institution.deptA1, true, 'Sunum hazırladım.');
   const unsafe = await createExperience(institution.deptA1, false, 'Zümrüt ile çalıştım.');
   const outside = await createExperience(foreign.deptA1, false, 'Bir deneyim.');
-  const output = await companyExperiences(db, institution.deptA1);
+  const { items: output } = await companyExperiences(db, institution.deptA1);
   const ids = output.map((row) => row.id);
   expect(ids).toEqual(expect.arrayContaining([named.id, anonymous.id]));
   expect(ids).not.toContain(unsafe.id);
@@ -216,6 +263,19 @@ it('firma deneyim çıktısı adlı ve anonim kayıtlarda yazarı hiçbir alanda
     expect(serialized).not.toContain(author);
     expect(row).not.toHaveProperty('author');
   }
+  await db.$transaction(async (tx) => {
+    await companyExperiences(tx, institution.deptA1);
+    const concurrent = await db
+      .$transaction(async (otherTx) => {
+        await otherTx.$executeRaw`SET LOCAL lock_timeout = '100ms'`;
+        await otherTx.experience.update({
+          where: { id: named.id },
+          data: { whatLearned: 'Güncellenmiş deneyim' },
+        });
+      })
+      .catch((error: unknown) => error);
+    expect(String(concurrent)).toMatch(/lock timeout/i);
+  });
 });
 
 it('firma Havuzda yalnız kendi üniversitesinin yayınını okur ve şikâyet edebilir', async () => {
@@ -246,6 +306,7 @@ it('firma Havuzda yalnız kendi üniversitesinin yayınını okur ve şikâyet e
         authorRole: 'STUDENT',
         text: 'Örnek soru?',
         status,
+        createdAt: new Date(Date.now() - 60 * 60_000),
         visibleAt: new Date(),
         ...(status === 'PUBLISHED' ? { publishedAt: new Date() } : {}),
       },
@@ -258,6 +319,18 @@ it('firma Havuzda yalnız kendi üniversitesinin yayınını okur ve şikâyet e
   expect(ids).toContain(own.id);
   expect(ids).not.toContain(unlisted.id);
   expect(ids).not.toContain(outside.id);
+  await db.$transaction(async (tx) => {
+    expect((await companyHavuzQuestion(tx, institution.deptA1, own.id, 1)).question.id).toBe(
+      own.id,
+    );
+    const concurrent = await db
+      .$transaction(async (otherTx) => {
+        await otherTx.$executeRaw`SET LOCAL lock_timeout = '100ms'`;
+        await otherTx.user.update({ where: { id: author }, data: { name: 'Güncellenmiş ad' } });
+      })
+      .catch((error: unknown) => error);
+    expect(String(concurrent)).toMatch(/lock timeout/i);
+  });
   expect(await errorCode(companyHavuzQuestion(db, institution.deptA1, outside.id, 1))).toBe(
     'RESOURCE_NOT_FOUND',
   );

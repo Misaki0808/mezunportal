@@ -9,7 +9,7 @@ export default async function CompanyMentorsPage() {
   const result = await listCompanyMentors();
   if (!result.ok) return <ErrorState errorCode={result.errorCode} />;
   return (
-    <main className="mx-auto max-w-4xl space-y-5 p-5">
+    <main className="mx-auto min-w-0 max-w-4xl space-y-5 p-5 [overflow-wrap:anywhere]">
       <Link href="/firma" className="text-primary underline">
         {t('backHome')}
       </Link>

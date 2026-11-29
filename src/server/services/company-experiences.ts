@@ -1,17 +1,27 @@
 import 'server-only';
 import { z } from 'zod';
-import type { PrismaClient } from '@/generated/prisma/client';
+import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { codedNotFound } from '@/lib/errors';
 import { processStepSchema } from '@/contracts/experience';
 import { analyzeIdentity } from '../rules/faq';
 
 /** Firmaya giden gövde beyaz listeyle kurulur; isim/kimlik içerebilen içerik gönderilmez. */
-export async function companyExperiences(db: PrismaClient, departmentId: string) {
+export async function companyExperiences(
+  db: PrismaClient | Prisma.TransactionClient,
+  departmentId: string,
+  page = 1,
+) {
   const department = await db.department.findUnique({
     where: { id: departmentId },
     select: { faculty: { select: { universityId: true } } },
   });
   if (!department) throw codedNotFound('RESOURCE_NOT_FOUND');
+  // Yayından kaldırma veya düzenleme ile firma yanıtı aynı satır kilidi altında sıralanır.
+  await db.$queryRaw`SELECT e."id" FROM "Experience" e
+    JOIN "Department" d ON d."id" = e."departmentIdAtWrite"
+    JOIN "Faculty" f ON f."id" = d."facultyId"
+    WHERE e."status" = 'PUBLISHED' AND f."universityId" = ${department.faculty.universityId}
+    ORDER BY e."id" FOR SHARE OF e`;
   const rows = await db.experience.findMany({
     where: {
       status: 'PUBLISHED',
@@ -44,9 +54,8 @@ export async function companyExperiences(db: PrismaClient, departmentId: string)
       },
     },
     orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
-    take: 100,
   });
-  return rows.flatMap((row) => {
+  const safe = rows.flatMap((row) => {
     // Yazar bağı kopmuş ya da anonimleştirilmişse metindeki eski adı doğrulamak mümkün değildir.
     if (!row.author || row.author.deletedAt) return [];
     const steps = z.array(processStepSchema).safeParse(row.processSteps);
@@ -83,4 +92,5 @@ export async function companyExperiences(db: PrismaClient, departmentId: string)
       },
     ];
   });
+  return { items: safe.slice((page - 1) * 20, page * 20), total: safe.length, page };
 }

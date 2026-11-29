@@ -46,6 +46,8 @@ vermek için bir karşılığı (tanınma, kapasiteyi kendi belirlemesi) olur.
   mezun/akademisyen mentorun yarısıdır. 1-2. sınıf, hazırlık ve sınıfı bilinmeyen öğrenci mentor olamaz.
 - **Yöneticiler:** bölüm, fakülte ve sistem kapsamında moderasyon, doğrulama ve rapor yürütür.
   Kişisel veriye yalnız görev ekranında ve maskeli erişir.
+- **Firma:** kurumsal e-postayla ayrı hesap başvurusu yapar; bölüm yöneticisi onayından sonra
+  izin verilen firma ekranlarını kullanır. Firma hesabı platform üyeliği değildir.
 
 ## 3. Ürün ilkeleri
 

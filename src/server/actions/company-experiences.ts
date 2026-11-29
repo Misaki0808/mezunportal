@@ -1,14 +1,22 @@
 'use server';
 import { actionOk } from '@/lib/action-result';
-import { getDb } from '../db';
+import { z } from 'zod';
+import { parseInput } from '@/lib/action-result';
 import { failAction } from '../fail-action';
-import { requireVerifiedCompany } from '../permissions/company';
+import { requireVerifiedCompany, withLockedCompany } from '../permissions/company';
 import { companyExperiences } from '../services/company-experiences';
 
-export async function listCompanyExperiences() {
+const pageSchema = z.object({ page: z.number().int().min(1).max(200).default(1) }).strict();
+export async function listCompanyExperiences(input: z.input<typeof pageSchema> = {}) {
   try {
-    const actor = await requireVerifiedCompany('EXPERIENCE_READ');
-    return actionOk(await companyExperiences(getDb(), actor.account.departmentId));
+    await requireVerifiedCompany('EXPERIENCE_READ');
+    const parsed = parseInput(pageSchema, input);
+    if (!parsed.ok) return parsed.failure;
+    return actionOk(
+      await withLockedCompany('EXPERIENCE_READ', (tx, actor) =>
+        companyExperiences(tx, actor.account.departmentId, parsed.data.page),
+      ),
+    );
   } catch (error) {
     return failAction(error, 'listCompanyExperiences');
   }

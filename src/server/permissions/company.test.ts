@@ -10,16 +10,31 @@ const state = vi.hoisted(() => ({
     companyId: 'company',
     departmentId: 'department',
   },
+  lockedStatus: 'ACTIVE' as 'ACTIVE' | 'SUSPENDED',
+  lock: vi.fn(async () => []),
 }));
-vi.mock('../db', () => ({
-  getDb: () => ({
+vi.mock('../db', () => {
+  const tx = {
     user: { findUnique: async () => state.user },
     companyAccount: { findUnique: async () => state.account },
+    $queryRaw: state.lock,
+  };
+  return {
+    getDb: () => ({
+      ...tx,
+      $transaction: async (run: (value: typeof tx) => Promise<unknown>) => run(tx),
+    }),
+  };
+});
+vi.mock('./actor', () => ({
+  loadActor: async () => ({
+    ...state.actor,
+    facts: { ...state.actor.facts, accountStatus: state.lockedStatus },
   }),
 }));
 vi.mock('../services/privacy', () => ({ requireConsent: vi.fn(async () => undefined) }));
 vi.mock('./index', () => ({ requireUserWithoutConsent: async () => state.actor }));
-import { COMPANY_CAPABILITIES, requireVerifiedCompany } from './company';
+import { COMPANY_CAPABILITIES, requireVerifiedCompany, withLockedCompany } from './company';
 
 const code = async (p: Promise<unknown>) => {
   const result = await p.catch((error: unknown) => error);
@@ -36,6 +51,8 @@ describe('firma izin listesi', () => {
       departmentId: 'department',
     };
     state.actor.facts.memberships = [];
+    state.lockedStatus = 'ACTIVE';
+    state.lock.mockClear();
   });
   it.each(COMPANY_CAPABILITIES)('onaylı firma %s yetkisini kullanabilir', async (capability) => {
     await expect(requireVerifiedCompany(capability)).resolves.toMatchObject({
@@ -57,5 +74,14 @@ describe('firma izin listesi', () => {
   });
   it('listede bulunmayan yetenek sunucuda reddedilir', async () => {
     expect(await code(requireVerifiedCompany('MENTOR_WRITE' as never))).toBe('AUTH_FORBIDDEN');
+  });
+  it('işlemde güncel askı yeniden denetlenir ve veri sorgusu çağrılmaz', async () => {
+    const read = vi.fn(async () => 'data');
+    await expect(withLockedCompany('MENTORS', read)).resolves.toBe('data');
+    expect(state.lock).toHaveBeenCalled();
+    read.mockClear();
+    state.lockedStatus = 'SUSPENDED';
+    expect(await code(withLockedCompany('MENTORS', read))).toBe('AUTH_FORBIDDEN');
+    expect(read).not.toHaveBeenCalled();
   });
 });

@@ -8,7 +8,10 @@ import {
 } from '../rules/feedback-summary';
 
 /** Dizinin kendi kapsam süzgecinden geçmiş mentorları için yalnız eşik üstü toplam. */
-export async function mentorRatings(db: PrismaClient, mentorIds: readonly string[]) {
+export async function mentorRatings(
+  db: Pick<PrismaClient, 'sessionFeedback'>,
+  mentorIds: readonly string[],
+) {
   if (!mentorIds.length) return new Map<string, NonNullable<ReturnType<typeof mentorRating>>>();
   const rows = await db.sessionFeedback.findMany({
     where: {

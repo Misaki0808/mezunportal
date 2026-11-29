@@ -5,7 +5,7 @@ import { idTextSchema } from '@/lib/id-text';
 import { havuzReportSchema, type HavuzReportInput } from '@/contracts/havuz';
 import { getDb } from '../db';
 import { failAction } from '../fail-action';
-import { requireVerifiedCompany } from '../permissions/company';
+import { requireVerifiedCompany, withLockedCompany } from '../permissions/company';
 import {
   companyHavuzQuestion,
   companyHavuzQuestions,
@@ -16,11 +16,13 @@ const pageSchema = z.object({ page: z.number().int().min(1).max(200).default(1) 
 const detailSchema = pageSchema.extend({ id: idTextSchema('VALIDATION_INVALID') }).strict();
 export async function listCompanyHavuz(input: z.input<typeof pageSchema> = {}) {
   try {
-    const actor = await requireVerifiedCompany('HAVUZ_READ');
+    await requireVerifiedCompany('HAVUZ_READ');
     const parsed = parseInput(pageSchema, input);
     if (!parsed.ok) return parsed.failure;
     return actionOk(
-      await companyHavuzQuestions(getDb(), actor.account.departmentId, parsed.data.page),
+      await withLockedCompany('HAVUZ_READ', (tx, actor) =>
+        companyHavuzQuestions(tx, actor.account.departmentId, parsed.data.page),
+      ),
     );
   } catch (error) {
     return failAction(error, 'listCompanyHavuz');
@@ -28,15 +30,12 @@ export async function listCompanyHavuz(input: z.input<typeof pageSchema> = {}) {
 }
 export async function getCompanyHavuz(input: z.input<typeof detailSchema>) {
   try {
-    const actor = await requireVerifiedCompany('HAVUZ_READ');
+    await requireVerifiedCompany('HAVUZ_READ');
     const parsed = parseInput(detailSchema, input);
     if (!parsed.ok) return parsed.failure;
     return actionOk(
-      await companyHavuzQuestion(
-        getDb(),
-        actor.account.departmentId,
-        parsed.data.id,
-        parsed.data.page,
+      await withLockedCompany('HAVUZ_READ', (tx, actor) =>
+        companyHavuzQuestion(tx, actor.account.departmentId, parsed.data.id, parsed.data.page),
       ),
     );
   } catch (error) {

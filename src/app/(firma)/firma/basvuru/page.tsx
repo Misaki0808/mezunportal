@@ -11,6 +11,8 @@ export default async function CompanyApplicationPage() {
   const status = await myCompanyApplication();
   if (!status.ok && status.errorCode === 'AUTH_UNAUTHENTICATED')
     redirect('/giris?donus=%2Ffirma%2Fbasvuru');
+  if (!status.ok && status.errorCode === 'CONSENT_REQUIRED')
+    redirect('/onay?donus=%2Ffirma%2Fbasvuru');
   if (!status.ok) return <ErrorState errorCode={status.errorCode} />;
   const account = status.data;
   if (account?.status === 'PENDING')

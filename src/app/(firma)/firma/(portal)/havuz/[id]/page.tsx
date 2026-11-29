@@ -26,12 +26,20 @@ export default async function CompanyHavuzDetail({
   if (!result.ok) return <ErrorState errorCode={result.errorCode} />;
   const { question, answers, total } = result.data;
   return (
-    <main className="mx-auto max-w-4xl space-y-5 p-5">
+    <main className="mx-auto min-w-0 max-w-4xl space-y-5 p-5 [overflow-wrap:anywhere]">
       <Link className="text-primary underline" href="/firma/havuz">
         {t('backHavuz')}
       </Link>
       <h1 className="text-2xl font-bold">{question.text}</h1>
-      <p>{[question.authorName, question.departmentName].filter(Boolean).join(' · ')}</p>
+      <p>
+        {[
+          question.authorName,
+          question.authorRole ? t(`role.${question.authorRole}`) : null,
+          question.departmentName,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
       <CompanyHavuzReport id={question.id} target="QUESTION" text={question.text} />
       <h2 className="text-xl font-semibold">{t('answersTitle')}</h2>
       {answers.length === 0 ? (
@@ -42,7 +50,13 @@ export default async function CompanyHavuzDetail({
             <li key={answer.id} className="rounded-card border border-border bg-surface p-5">
               <p>{answer.text}</p>
               <p className="text-sm text-fg-muted">
-                {[answer.authorName, answer.departmentName].filter(Boolean).join(' · ')}
+                {[
+                  answer.authorName,
+                  answer.authorRole ? t(`role.${answer.authorRole}`) : null,
+                  answer.departmentName,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
               <CompanyHavuzReport id={answer.id} target="ANSWER" text={answer.text} />
             </li>

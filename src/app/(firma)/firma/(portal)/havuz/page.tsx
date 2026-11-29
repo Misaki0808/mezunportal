@@ -15,7 +15,7 @@ export default async function CompanyHavuzPage({
   const result = await listCompanyHavuz({ page });
   if (!result.ok) return <ErrorState errorCode={result.errorCode} />;
   return (
-    <main className="mx-auto max-w-4xl space-y-5 p-5">
+    <main className="mx-auto min-w-0 max-w-4xl space-y-5 p-5 [overflow-wrap:anywhere]">
       <Link className="text-primary underline" href="/firma">
         {t('backHome')}
       </Link>
@@ -35,6 +35,7 @@ export default async function CompanyHavuzPage({
                 <span className="block text-sm text-fg-muted">
                   {[
                     row.authorName,
+                    row.authorRole ? t(`role.${row.authorRole}`) : null,
                     row.departmentName,
                     t('answerCount', { count: row.answerCount }),
                   ]
