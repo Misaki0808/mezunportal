@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { getDb } from '@/server/db';
+import { listedMentorUser } from './mentor-listing';
 
 /** Küçük gruplar ve ulaşılamayan veriler herkese açık sayaçta sayı olarak gösterilmez. */
 export type LandingStats = {
@@ -15,7 +16,7 @@ export function publicLandingCount(value: number): number | null {
   return Number.isSafeInteger(value) && value >= 3 ? value : null;
 }
 
-export async function getLandingStats(): Promise<LandingStats> {
+export async function getLandingStats(now = new Date()): Promise<LandingStats> {
   try {
     const db = getDb();
     const [experiences, mentors, meetings, jobs, companies] = await Promise.all([
@@ -26,6 +27,7 @@ export async function getLandingStats(): Promise<LandingStats> {
           user: {
             deletedAt: null,
             banned: false,
+            ...listedMentorUser(now),
             memberships: { some: { endedAt: null, verificationStatus: 'VERIFIED' } },
           },
         },

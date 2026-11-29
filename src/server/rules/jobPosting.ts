@@ -9,18 +9,14 @@ import {
 import { monthKey } from './appointmentSlots';
 import { computeClassStanding } from './classYear';
 
+export { istanbulDay } from './istanbul-day';
+
 /**
  * İlan kuralları (saf; docs/faz2-plan.md P2-04, D19). Veritabanı, saat ve rastgelelik yok: hepsi tablo-güdümlü testlidir.
  * Takvim günü `YYYY-MM-DD` (İstanbul; UTC+3 sabit, yaz saati yok) metnidir; son başvuru günü o günün SONUNA kadar (dahil) açıktır.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
-
-/** Anın İstanbul takvim günü (`YYYY-MM-DD`). */
-export function istanbulDay(date: Date): string {
-  return new Date(date.getTime() + ISTANBUL_OFFSET_MS).toISOString().slice(0, 10);
-}
 
 /** `YYYY-MM-DD` gününe `days` gün ekler (negatif olabilir). */
 export function addDays(day: string, days: number): string {
