@@ -829,6 +829,7 @@ test('4. sınıf öğrencinin kişisel projesi onaydan sonra yalnız rolüyle g�
     await expect(queueCard).toHaveCount(0);
     await login(reader!, 'alumniMentor');
     await reader!.goto('/ilanlar?tur=kisisel');
+    await waitForHydratedForm(reader!, 'Ara');
     await reader!.getByLabel('Pozisyon veya kurum ara').fill(title);
     await reader!.getByRole('button', { name: 'Ara', exact: true }).click();
     await expect(reader!).toHaveURL(/q=/);
@@ -852,6 +853,7 @@ test('4. sınıf öğrencinin kişisel projesi onaydan sonra yalnız rolüyle g�
         });
     }
     await reader!.goto('/ilanlar?tur=disaridan');
+    await waitForHydratedForm(reader!, 'Ara');
     await reader!.getByLabel('Pozisyon veya kurum ara').fill(title);
     await reader!.getByRole('button', { name: 'Ara', exact: true }).click();
     await expect(reader!).toHaveURL(/q=/);
