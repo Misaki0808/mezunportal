@@ -602,7 +602,7 @@ export const dataExportSchema = z.strictObject({
     z
       .object({
         id: z.string(),
-        kind: z.enum(['INTERNSHIP', 'JOB']),
+        kind: z.enum(['INTERNSHIP', 'JOB', 'PROJECT']),
         title: z.string().nullable(),
         organizationName: z.string().nullable(),
         location: z.string().nullable(),

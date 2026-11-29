@@ -17,9 +17,9 @@ import { istanbulDay } from '../rules/jobPosting';
 
 export type JobPostingRow = {
   id: string;
-  kind: 'INTERNSHIP' | 'JOB';
+  kind: 'INTERNSHIP' | 'JOB' | 'PROJECT';
   title: string;
-  organizationName: string;
+  organizationName: string | null;
   companyId: string | null;
   location: string | null;
   isRemote: boolean;
@@ -108,7 +108,9 @@ export type JobSearchQuery = {
   now: Date;
   q?: string;
   departmentId?: string;
-  kind?: 'INTERNSHIP' | 'JOB';
+  kind?: 'INTERNSHIP' | 'JOB' | 'PROJECT';
+  /** Bölüm (sekme): kişisel = iletişim talebi, dışarıdan = bağlantı. Verilmezse kişisel; yalnız dışarıdan ilan varsa dışarıdan. */
+  section?: 'PERSONAL' | 'EXTERNAL';
   sectorId?: string;
   companyId?: string;
   /** Sözlüğe bağlı olmayan kurum adı (tam eşleşme; ASCII katlama). `companyId` ile birlikte kullanılmaz. */
@@ -121,11 +123,28 @@ export type JobSearchQuery = {
   pageSize: number;
 };
 
+const SECTION_METHOD = { PERSONAL: 'CONTACT_REQUEST', EXTERNAL: 'URL' } as const;
+
+export type JobSearchResult = {
+  rows: JobPostingRow[];
+  total: number;
+  /** Gösterilen bölüm (istenmediyse seçilen). */
+  section: 'PERSONAL' | 'EXTERNAL';
+  /** Bölüm süzgeci HARİÇ aynı arama ve süzgeçlerle iki bölümün sayıları. */
+  counts: { personal: number; external: number };
+};
+
 export async function searchJobPostingRows(
   db: Pick<PrismaClient, '$transaction'>,
   query: JobSearchQuery,
-): Promise<{ rows: JobPostingRow[]; total: number }> {
-  if (query.universityIds.length === 0) return { rows: [], total: 0 };
+): Promise<JobSearchResult> {
+  if (query.universityIds.length === 0)
+    return {
+      rows: [],
+      total: 0,
+      section: query.section ?? 'PERSONAL',
+      counts: { personal: 0, external: 0 },
+    };
   const tokens = tokensOf(query.q);
   const hasText = tokens.length > 0;
   // Metin verildi ama harf/rakam içermiyor: hiçbir şeyle eşleşmez (süzgeç sessizce düşmez).
@@ -175,13 +194,32 @@ export async function searchJobPostingRows(
       Prisma.sql`(numnode(${turkish}) = 0 OR i."searchVector" @@ ${turkish} OR i."searchVector" @@ ${simple}${fuzzy})`,
     );
   });
-  const where = Prisma.join(conditions, ' AND ');
+  const whereWithoutSection = Prisma.join(conditions, ' AND ');
   const rank = hasText
     ? Prisma.sql`(ts_rank_cd(i."searchVector", ${rankQuery}) + word_similarity(tr_ascii(${tokens.join(' ')}), i."searchKeys")) DESC,`
     : Prisma.empty;
   const offset = (query.page - 1) * query.pageSize;
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT set_config('pg_trgm.word_similarity_threshold', ${WORD_SIMILARITY_THRESHOLD}, true)`;
+    // Sekme sayıları: aynı arama ve süzgeçler, bölüm süzgeci olmadan (iki bölüm yan yana karşılaştırılabilsin).
+    const sectionCounts = await tx.$queryRaw<{ personal: bigint; external: bigint }[]>(Prisma.sql`
+      SELECT count(*) FILTER (WHERE i."applyMethod" = 'CONTACT_REQUEST') AS "personal",
+             count(*) FILTER (WHERE i."applyMethod" = 'URL') AS "external"
+      ${FROM} WHERE ${whereWithoutSection}`);
+    const counts = {
+      personal: Number(sectionCounts[0]?.personal ?? 0),
+      external: Number(sectionCounts[0]?.external ?? 0),
+    };
+    // Boş sekme açılmaz: bölüm belirtilmediyse kişisel; kişiselde ilan yok ama dışarıdan var ise dışarıdan.
+    const section =
+      query.section ?? (counts.personal === 0 && counts.external > 0 ? 'EXTERNAL' : 'PERSONAL');
+    const where = Prisma.join(
+      [
+        whereWithoutSection,
+        Prisma.sql`i."applyMethod" = ${SECTION_METHOD[section]}::"JobApplyMethod"`,
+      ],
+      ' AND ',
+    );
     const rows = await tx.$queryRaw<(JobPostingRow & { total: bigint })[]>(Prisma.sql`
       SELECT ${CARD_COLUMNS}, count(*) OVER() AS "total"
       ${FROM}
@@ -201,6 +239,8 @@ export async function searchJobPostingRows(
         return row;
       }),
       total,
+      section,
+      counts,
     };
   });
 }
@@ -244,7 +284,7 @@ export async function jobPostingFilterOptionRows(
     // Satır = sözlük şirketi (companyId) YA DA sözlüğe bağlı olmayan, ASCII katlanmış ada göre gruplu serbest kurum.
     db.$queryRaw<{ companyId: string | null; name: string; count: bigint }[]>(Prisma.sql`
       SELECT i."companyId" AS "companyId", min(i."organizationName") AS "name", count(*) AS "count"
-      ${FROM} WHERE ${where}
+      ${FROM} WHERE ${where} AND i."organizationName" IS NOT NULL
       GROUP BY COALESCE(i."companyId", 'n:' || tr_ascii(i."organizationName")), i."companyId"
       ORDER BY count(*) DESC, min(i."organizationName") ${collate} ASC
       LIMIT ${input.limit}`),

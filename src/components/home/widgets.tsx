@@ -255,7 +255,9 @@ export function JobsPanel({ result }: { result: HomePanels['jobs'] }) {
                 </IconChip>
                 <span className="min-w-0">
                   <span className="block break-words font-semibold">{job.title}</span>
-                  <span className="block break-words text-fg-muted">{job.organizationName}</span>
+                  {job.organizationName && (
+                    <span className="block break-words text-fg-muted">{job.organizationName}</span>
+                  )}
                 </span>
               </Link>
             </li>

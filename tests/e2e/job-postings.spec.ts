@@ -95,6 +95,7 @@ test('mezun ilan verir, yönetici yayımlar ve öğrenci bulur', async ({ browse
     ).toBeVisible();
     await alumni!.goto('/ilanlar/yeni');
     await waitForHydratedControl(alumni!, 'Devam et');
+    await alumni!.getByRole('radio', { name: /Başka bir sitede/ }).check();
     await alumni!.getByLabel('Pozisyon adı').fill(title);
     await alumni!.getByLabel('Kurum adı').fill('Örnek Teknoloji');
     await alumni!.getByRole('button', { name: 'Devam et' }).click();
@@ -112,7 +113,7 @@ test('mezun ilan verir, yönetici yayımlar ve öğrenci bulur', async ({ browse
       .first()
       .check();
     await alumni!.getByRole('checkbox', { name: 'Yazılım geliştirme' }).check();
-    await alumni!.getByLabel('HTTPS başvuru bağlantısı').fill('https://example.org/staj');
+    await alumni!.getByLabel('İlanın asıl sayfası').fill('https://example.org/staj');
     await alumni!.getByRole('button', { name: 'Devam et' }).click();
     await alumni!.getByRole('button', { name: 'İncelemeye gönder' }).click();
     await alumni!.waitForURL('**/ilanlarim');
@@ -170,7 +171,7 @@ test('mezun ilan verir, yönetici yayımlar ve öğrenci bulur', async ({ browse
       student!.getByRole('link', { name: /Profiline uyan yeni bir ilan var/ }),
     ).toBeVisible();
     await student!.setViewportSize({ width: 360, height: 780 });
-    await student!.goto('/ilanlar');
+    await student!.goto('/ilanlar?tur=disaridan');
     await student!.getByLabel('Pozisyon veya kurum ara').fill(title);
     await student!.getByRole('button', { name: 'Ara', exact: true }).click();
     await expect(student!.getByRole('heading', { name: title })).toBeVisible();
@@ -292,8 +293,10 @@ test('4. sınıf öğrenci başka platformdaki ilanı dış bağlantıyla payla�
     // Başlık kabul garantisi ima etmez; doğrulanmış öğrenci "İlan paylaş" düğmesini görür.
     await expect(student!.getByText('Bir sonraki adımın burada')).toHaveCount(0);
     // 390 px: kısa açıklama görünür (ilk ekrana iki kart sığar); tam metin 1440 px'te.
-    await expect(student!.getByText('Topluluğun paylaştığı, bölüm onaylı ilanlar.')).toBeVisible();
-    await expect(student!.getByText(/sen de paylaşabilirsin/)).toBeHidden();
+    await expect(
+      student!.getByText('Kişisel ve dışarıdan ilanlar; hepsi bölüm onaylı.'),
+    ).toBeVisible();
+    await expect(student!.getByText(/İlan paylaşabilirsin/)).toBeHidden();
     await expect(student!.getByRole('link', { name: 'İlan paylaş' }).first()).toBeVisible();
     if (shots)
       await student!.screenshot({ path: `${shots}/ogrenci-ilanlar-390.png`, fullPage: true });
@@ -303,10 +306,11 @@ test('4. sınıf öğrenci başka platformdaki ilanı dış bağlantıyla payla�
     ).toBeVisible();
     await student!.goto('/ilanlar/yeni');
     await waitForHydratedControl(student!, 'Devam et');
+    await student!.getByRole('radio', { name: /Başka bir sitede/ }).check();
     await student!.getByLabel('Pozisyon adı').fill(title);
     await student!.getByLabel('Kurum adı').fill('Örnek Teknoloji');
     await student!.getByRole('button', { name: 'Devam et' }).click();
-    // Öğrenci iletişim talebiyle ilan yazamaz: başvuru yolu seçimi yok, yalnız ilanın asıl sayfası istenir.
+    // Dışarıdan seçimi başvuru yolunu belirler; ilanın asıl sayfası istenir.
     await expect(student!.getByLabel('Başvuru yolu')).toHaveCount(0);
     await expect(student!.getByText(/başvuru o sayfada yapılır/)).toBeVisible();
     await student!
@@ -333,7 +337,7 @@ test('4. sınıf öğrenci başka platformdaki ilanı dış bağlantıyla payla�
     expect(record).toMatchObject({ authorId: sharer.id, applyMethod: 'URL', status: 'PENDING' });
     // Onaysız ilan okuyucuya görünmez.
     await login(reader!, 'alumniMentor');
-    await reader!.goto('/ilanlar');
+    await reader!.goto('/ilanlar?tur=disaridan');
     await reader!.getByLabel('Pozisyon veya kurum ara').fill(title);
     await reader!.getByRole('button', { name: 'Ara', exact: true }).click();
     await expect(reader!.getByRole('heading', { name: title })).toHaveCount(0);
@@ -355,7 +359,7 @@ test('4. sınıf öğrenci başka platformdaki ilanı dış bağlantıyla payla�
     await admin!.getByRole('dialog').getByRole('button', { name: 'Onayla' }).click();
     await expect(card).toHaveCount(0);
     // Okuyucu: kartta tür ve kaynak (www olmadan), ayrıntıda not ve dış bağlantı.
-    await reader!.goto('/ilanlar');
+    await reader!.goto('/ilanlar?tur=disaridan');
     await reader!.getByLabel('Pozisyon veya kurum ara').fill(title);
     await reader!.getByRole('button', { name: 'Ara', exact: true }).click();
     const readerCard = reader!.locator('article').filter({ hasText: title });
@@ -382,7 +386,7 @@ test('4. sınıf öğrenci başka platformdaki ilanı dış bağlantıyla payla�
     );
     if (shots)
       await reader!.screenshot({ path: `${shots}/okuyucu-detay-1440.png`, fullPage: true });
-    await reader!.goto('/ilanlar');
+    await reader!.goto('/ilanlar?tur=disaridan');
     await reader!.getByLabel('Pozisyon veya kurum ara').fill(title);
     await reader!.getByRole('button', { name: 'Ara', exact: true }).click();
     await expect(
@@ -392,8 +396,10 @@ test('4. sınıf öğrenci başka platformdaki ilanı dış bağlantıyla payla�
     // 1440 px: tam açıklama ve "İlan paylaş" görünür, yatay taşma yok.
     await student!.setViewportSize({ width: 1440, height: 900 });
     await student!.goto('/ilanlar');
-    await expect(student!.getByText(/sen de paylaşabilirsin/)).toBeVisible();
-    await expect(student!.getByText('Topluluğun paylaştığı, bölüm onaylı ilanlar.')).toBeHidden();
+    await expect(student!.getByText(/İlan paylaşabilirsin/)).toBeVisible();
+    await expect(
+      student!.getByText('Kişisel ve dışarıdan ilanlar; hepsi bölüm onaylı.'),
+    ).toBeHidden();
     await expect(student!.getByRole('link', { name: 'İlan paylaş' }).first()).toBeVisible();
     expect(await student!.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
@@ -455,7 +461,9 @@ test('1-2-3. sınıf öğrenci ilan paylaşamaz: düğme ve "İlanlarım" yok, n
   await page.goto('/ilanlar');
   await expect(page.getByText(/sen de paylaşabilirsin/)).toHaveCount(0);
   await expect(
-    page.getByText('Topluluğun paylaştığı ilanlar; her ilan bölüm onayından geçer.'),
+    page.getByText(
+      'Topluluğun paylaştığı ilanlar: kişilerin kendi açtıkları ve başka sitelerden gelenler. Her ilan bölüm onayından geçer.',
+    ),
   ).toBeVisible();
   await expect(page.getByText(reason)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -579,7 +587,7 @@ test('uzun kaynak alan adı (63+63 karakter etiket) ilan kartını ve ayrıntıs
       [1440, 900],
     ] as const) {
       await page.setViewportSize({ width, height });
-      await page.goto('/ilanlar');
+      await page.goto('/ilanlar?tur=disaridan');
       await page.getByLabel('Pozisyon veya kurum ara').fill(title);
       await page.getByRole('button', { name: 'Ara', exact: true }).click();
       const card = page.locator('article').filter({ hasText: title });
@@ -651,7 +659,7 @@ test('mobil ilk ekranda iki ilan kartı ve erişilebilir filtre alt sayfası gö
       [390, 844],
     ]) {
       await page.setViewportSize({ width, height });
-      await page.goto('/ilanlar');
+      await page.goto('/ilanlar?tur=disaridan');
       await page.waitForLoadState('networkidle');
       const nav = await page.locator('[data-bottom-nav]').boundingBox();
       for (const id of ids) {
@@ -685,6 +693,7 @@ test('ilan adımları klavyeyle doğrulanır, başlık duyurulur ve geri dönün
   await login(page, 'alumniMentor');
   await page.goto('/ilanlar/yeni');
   await waitForHydratedControl(page, 'Devam et');
+  await page.getByRole('radio', { name: /Başka bir sitede/ }).check();
   const tabTo = async (target: import('@playwright/test').Locator) => {
     for (let i = 0; i < 45; i++) {
       if (await target.evaluate((element) => element === document.activeElement)) return;
@@ -749,7 +758,7 @@ test('ilan adımları klavyeyle doğrulanır, başlık duyurulur ve geri dönün
   const department = page.getByRole('checkbox', { name: /Yönetim Bilişim Sistemleri/ }).first();
   await tabTo(department);
   await page.keyboard.press('Space');
-  const url = page.getByLabel('HTTPS başvuru bağlantısı', { exact: false });
+  const url = page.getByLabel('İlanın asıl sayfası', { exact: false });
   await tabTo(url);
   await page.keyboard.type('https://example.org/staj');
   await tabTo(next);
@@ -763,4 +772,114 @@ test('ilan adımları klavyeyle doğrulanır, başlık duyurulur ve geri dönün
     'Öğrenciler için gerçek projelerde öğrenme fırsatı sunan örnek bir staj.',
   );
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('4. sınıf öğrencinin kişisel projesi onaydan sonra yalnız rolüyle görünür', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const title = `Ekip projesi ${randomUUID().slice(0, 8)}`;
+  const author = await db.user.findUniqueOrThrow({
+    where: { email: TEST_PERSONAS.seniorMentor.email },
+    select: { id: true, name: true },
+  });
+  const contexts = await Promise.all(
+    [0, 1, 2].map(() => browser.newContext({ viewport: { width: 390, height: 844 } })),
+  );
+  const [student, admin, reader] = await Promise.all(contexts.map((context) => context.newPage()));
+  for (const context of contexts) context.setDefaultTimeout(10_000);
+  let postingId: string | undefined;
+  try {
+    await login(student!, 'seniorMentor');
+    await student!.goto('/ilanlar/yeni');
+    await waitForHydratedControl(student!, 'Devam et');
+    await student!.getByRole('radio', { name: /Kendi ilanım/ }).check();
+    await student!.getByLabel('İlan türü').selectOption('PROJECT');
+    await student!.getByLabel('Pozisyon adı').fill(title);
+    await student!.getByRole('button', { name: 'Devam et' }).click();
+    await student!
+      .getByLabel('Açıklama')
+      .fill('YBS öğrencileriyle birlikte geliştireceğimiz örnek bir ekip projesi.');
+    await student!.getByLabel('Konum', { exact: true }).fill('İstanbul');
+    const deadline = new Date();
+    deadline.setUTCDate(deadline.getUTCDate() + 20);
+    await student!.getByLabel('Son başvuru tarihi').fill(deadline.toISOString().slice(0, 10));
+    await student!
+      .getByRole('checkbox', { name: /Yönetim Bilişim Sistemleri/ })
+      .first()
+      .check();
+    await expect(student!.getByLabel(/İlanın asıl sayfası/)).toHaveCount(0);
+    await student!.getByRole('button', { name: 'Devam et' }).click();
+    await student!.getByRole('button', { name: 'İncelemeye gönder' }).click();
+    await student!.waitForURL('**/ilanlarim');
+    const record = await db.jobPosting.findFirstOrThrow({ where: { title, authorId: author.id } });
+    postingId = record.id;
+    expect(record).toMatchObject({
+      kind: 'PROJECT',
+      organizationName: null,
+      applyMethod: 'CONTACT_REQUEST',
+      applyUrl: null,
+      status: 'PENDING',
+    });
+    await login(admin!, 'systemAdmin');
+    await admin!.goto('/yonetim/ilanlar');
+    const queueCard = admin!.locator('li').filter({ hasText: title });
+    await queueCard.getByRole('button', { name: 'Yayımla' }).click();
+    await admin!.getByRole('dialog').getByRole('button', { name: 'Onayla' }).click();
+    await expect(queueCard).toHaveCount(0);
+    await login(reader!, 'alumniMentor');
+    await reader!.goto('/ilanlar?tur=kisisel');
+    await waitForHydratedForm(reader!, 'Ara');
+    await reader!.getByLabel('Pozisyon veya kurum ara').fill(title);
+    await reader!.getByRole('button', { name: 'Ara', exact: true }).click();
+    await expect(reader!).toHaveURL(/q=/);
+    const card = reader!.locator('article').filter({ hasText: title });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('Kişisel ilan · Öğrenci');
+    await expect(card).not.toContainText(author.name);
+    expect(await reader!.content()).not.toContain(author.id);
+    for (const [width, height] of [
+      [390, 844],
+      [1440, 900],
+    ] as const) {
+      await reader!.setViewportSize({ width, height });
+      expect(
+        await reader!.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      if (process.env.R1_SHOT_DIR)
+        await reader!.screenshot({
+          path: `${process.env.R1_SHOT_DIR}/kisisel-ilan-${width}.png`,
+          fullPage: true,
+        });
+    }
+    await reader!.goto('/ilanlar?tur=disaridan');
+    await waitForHydratedForm(reader!, 'Ara');
+    await reader!.getByLabel('Pozisyon veya kurum ara').fill(title);
+    await reader!.getByRole('button', { name: 'Ara', exact: true }).click();
+    await expect(reader!).toHaveURL(/q=/);
+    await expect(reader!.getByLabel('Pozisyon veya kurum ara')).toHaveValue(title);
+    await expect(reader!.getByRole('heading', { name: title })).toHaveCount(0);
+    await expect(reader!.getByRole('heading', { name: 'Henüz ilan bulunamadı' })).toBeVisible();
+    if (process.env.R1_SHOT_DIR) {
+      for (const [width, height] of [
+        [390, 844],
+        [1440, 900],
+      ] as const) {
+        await reader!.setViewportSize({ width, height });
+        await reader!.screenshot({
+          path: `${process.env.R1_SHOT_DIR}/bos-sekme-${width}.png`,
+          fullPage: true,
+        });
+      }
+    }
+  } finally {
+    await Promise.all(contexts.map((context) => context.close().catch(() => undefined)));
+    postingId ??= (
+      await db.jobPosting.findFirst({ where: { title, authorId: author.id }, select: { id: true } })
+    )?.id;
+    if (postingId) {
+      await db.pointEntry.deleteMany({ where: { sourceType: 'JOB_POSTING', sourceId: postingId } });
+      await db.jobPosting.deleteMany({ where: { id: postingId } });
+    }
+  }
 });

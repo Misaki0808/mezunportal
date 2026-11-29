@@ -4,6 +4,7 @@ import {
   jobPostingContentSchema,
   saveJobPostingDraftSchema,
   searchJobPostingsSchema,
+  type JobPostingSection,
   type SearchJobPostingsInput,
 } from '@/contracts/job-postings';
 
@@ -16,9 +17,36 @@ import {
 } from '@/server/rules/jobPosting';
 export { addDays } from '@/server/rules/jobPosting';
 
+/** Sekme adresi parametresi (`/ilanlar?tur=kisisel`): paylaşılabilir; yoksa sunucu bölümü seçer. */
+export const SECTION_PARAM = { PERSONAL: 'kisisel', EXTERNAL: 'disaridan' } as const;
+export function sectionFromParam(value: string | null): JobPostingSection | undefined {
+  return value === SECTION_PARAM.PERSONAL
+    ? 'PERSONAL'
+    : value === SECTION_PARAM.EXTERNAL
+      ? 'EXTERNAL'
+      : undefined;
+}
+/** Süzgeçleri koruyup yalnız bölümü değiştiren bağlantı (sayfa sıfırlanır). */
+export function sectionHref(filters: SearchJobPostingsInput, section: JobPostingSection): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (
+      key !== 'page' &&
+      key !== 'pageSize' &&
+      key !== 'section' &&
+      value !== undefined &&
+      value !== false &&
+      value !== ''
+    )
+      params.set(key, String(value));
+  }
+  params.set('tur', SECTION_PARAM[section]);
+  return `/ilanlar?${params}`;
+}
+
 /** Ekrandaki sıralama: ilk hataya odaklanmak ve sunucudan gelen yolu aynı adıma taşımak için. */
 export const postingStepFields = [
-  ['kind', 'title', 'organizationName', 'departmentId'],
+  ['section', 'applyMethod', 'kind', 'title', 'organizationName', 'departmentId'],
   [
     'description',
     'location',
@@ -27,7 +55,6 @@ export const postingStepFields = [
     'targetDepartmentIds',
     'tagIds',
     'targetGrades',
-    'applyMethod',
     'applyUrl',
   ],
 ] as const;
@@ -50,6 +77,12 @@ export function postingStepErrors(
   if (!parsed.success) for (const issue of parsed.error.issues) fields.add(String(issue.path[0]));
   if (!saveJobPostingDraftSchema.shape.departmentId.safeParse(departmentId).success)
     fields.add('departmentId');
+  // Ne paylaşıldığı seçilmediyse başvuru yolu da yoktur: hata ilk adımdaki seçime bağlanır, ikinci adımı kilitlemez.
+  if (!content.applyMethod) {
+    fields.add('section');
+    fields.delete('applyMethod');
+    fields.delete('applyUrl');
+  }
   if (
     typeof content.deadlineOn === 'string' &&
     content.deadlineOn &&
@@ -93,6 +126,9 @@ export function parseJobFilters(
           : {}),
     ...(params.get('location') ? { location: params.get('location') } : {}),
     ...(params.get('kind') ? { kind: params.get('kind') } : {}),
+    ...(sectionFromParam(params.get('tur'))
+      ? { section: sectionFromParam(params.get('tur')) }
+      : {}),
     ...(params.get('remote') === 'true' ? { remote: true } : {}),
     ...(params.get('withinDays') ? { withinDays: Number(params.get('withinDays')) } : {}),
     ...(params.get('page') ? { page: Number(params.get('page')) } : {}),

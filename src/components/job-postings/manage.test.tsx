@@ -93,7 +93,10 @@ describe('ilan inceleme kuyruğu: karar sonrası geri bildirim', () => {
   const queued = (id: string, title: string) => ({
     id,
     organizationName: 'Örnek Kurum',
-    author: { displayName: 'Deniz A.' },
+    kind: 'INTERNSHIP' as const,
+    applyMethod: 'CONTACT_REQUEST' as const,
+    applyUrl: null,
+    author: { displayName: 'Deniz A.', role: 'ALUMNI' as const },
     title,
     description: 'Staj ilanı açıklaması',
     targetDepartments: [{ name: 'Yönetim Bilişim Sistemleri' }],
