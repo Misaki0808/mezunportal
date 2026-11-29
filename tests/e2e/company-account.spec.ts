@@ -8,7 +8,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../src/generated/prisma/client';
 import { CURRENT_CONSENT_VERSIONS } from '../../src/contracts/privacy';
 
-const evidence = '/Users/efe_baydemir/Okul/Bitirme Projem/pm-handoff/kanit/584';
+const evidence = '/Users/efe_baydemir/Okul/Bitirme Projem/pm-handoff/kanit/584/b';
 
 test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır', async ({
   page,
