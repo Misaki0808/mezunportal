@@ -1,5 +1,6 @@
 import 'server-only';
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
+import { MESSAGE_REMINDER_TEMPLATE } from '../services/message-reminder';
 import { fromPrisma, type PgBoss } from 'pg-boss';
 import {
   EMAIL_QUEUE,
@@ -43,6 +44,11 @@ export function createEmailOutbox(
               select: { deletedAt: true },
             });
             recipientDeleted = !user || user.deletedAt !== null;
+          }
+          // Alıcı başına 24 saat sınırı olan şablonda farklı anahtarlı teslimler de sıraya girer: ikinci, birincinin SENT kaydını görür.
+          if (recipientUserId && recipient?.template === MESSAGE_REMINDER_TEMPLATE) {
+            const serial = `${MESSAGE_REMINDER_TEMPLATE}:${recipientUserId}`;
+            await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${serial}, 0))::text`;
           }
           // Aynı anahtarda hem eşzamanlı enqueue hem yinelenen worker teslimlerini sırala.
           await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;

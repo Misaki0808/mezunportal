@@ -227,6 +227,80 @@ describe('okunmamış mesaj hatırlatması', () => {
     expect((await logs(b))[1]?.errorCode).toBe('MESSAGE_REMINDER_STALE');
   });
 
+  it('farklı anahtarlı iki teslim aynı anda başlarsa yalnız biri gönderilir', async () => {
+    const { a, b, conversationId } = await unread(30 * HOUR);
+    await remindUnreadMessages(db);
+    const [first] = await logs(b);
+    await age(first!.id, 25 * HOUR, false);
+    await sendMessage(db, a, { conversationId, body: 'Bir daha' }, ago(10 * HOUR));
+    await remindUnreadMessages(db);
+    const [one, two] = jobsFor(b);
+
+    // Taşıyıcı yavaş: sıralama olmasa ikinci teslim, birincinin kaydı yazılmadan karar verirdi.
+    const send = transport.send.bind(transport);
+    vi.spyOn(transport, 'send').mockImplementation(async (mail) => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return send(mail);
+    });
+    await Promise.all([service.deliver(one!, 0, 2), service.deliver(two!, 0, 2)]);
+
+    expect(await sentTo(b)).toHaveLength(1);
+    expect((await logs(b)).map((row) => row.status).sort()).toEqual(['FAILED', 'SENT']);
+  });
+
+  it('tercihle gönderimden önce iptal edilen iş sayılmaz: tercih açılınca hatırlatma gider', async () => {
+    const { b } = await unread(30 * HOUR);
+    const toggle = (enabled: boolean) =>
+      setNotificationPreferences(db, b, { items: [{ type: 'MESSAGE_REMINDER', enabled }] });
+    await remindUnreadMessages(db);
+    await toggle(false);
+    await deliverFor(b);
+    const [cancelled] = await logs(b);
+    expect([cancelled!.status, cancelled!.attempts, cancelled!.sentAt]).toEqual([
+      'FAILED',
+      0,
+      null,
+    ]);
+
+    await toggle(true);
+    await age(cancelled!.id, 25 * HOUR, false);
+    jobs = [];
+    await remindUnreadMessages(db);
+    await deliverFor(b);
+    expect(await sentTo(b)).toHaveLength(1);
+  });
+
+  it('aday taraması alıcı sayısından bağımsız sayıda sorgu atar', async () => {
+    const due = [await unread(), await unread(), await unread()];
+    const reminded = await unread();
+    await remindUnreadMessages(db);
+    for (const { b } of due) await db.emailLog.deleteMany({ where: { recipientUserId: b } });
+    const muted = await unread();
+    await setNotificationPreferences(db, muted.b, {
+      items: [{ type: 'MESSAGE_REMINDER', enabled: false }],
+    });
+    const banned = await unread();
+    await db.user.update({ where: { id: banned.b }, data: { banned: true } });
+
+    let operations = 0;
+    const counted = db.$extends({
+      query: {
+        $allOperations({ args, query }) {
+          operations += 1;
+          return query(args);
+        },
+      },
+    }) as unknown as typeof db;
+    queue.enqueue.mockReset();
+    queue.enqueue.mockResolvedValue({ emailLogId: null });
+    await remindUnreadMessages(counted);
+
+    const asked = queue.enqueue.mock.calls.map(([input]) => (input as QueuedEmail).recipientUserId);
+    expect(asked).toEqual(expect.arrayContaining(due.map(({ b }) => b)));
+    for (const { b } of [reminded, muted, banned]) expect(asked).not.toContain(b);
+    expect(operations).toBe(1);
+  });
+
   it('aynı anda koşan iki iş tek kayıt üretir', async () => {
     const { b } = await unread();
     await Promise.all([remindUnreadMessages(db), remindUnreadMessages(db)]);

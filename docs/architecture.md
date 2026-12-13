@@ -253,7 +253,8 @@ karşı tarafa verilmez. Websocket/SSE yoktur. Yeni istek tercihe bağlı uygula
 Bir saati geçen okunmamış mesaj için `messages.remind` işi (10 dakikada bir) kişiye 24 saatte en çok bir hatırlatma e-postası
 kuyruğa alır (`src/server/services/message-reminder.ts`); yeniden hatırlatma yalnız son hatırlatmadan sonra yeni okunmamış mesaj
 geldiyse gider. E-posta mesaj içeriği ve gönderen adı taşımaz. Kuyruktayken mesaj okunur, silinir ya da sohbet uygunluğunu
-yitirirse gönderilmez; "Mesaj hatırlatmaları" tercihi kapatır.
+yitirirse gönderilmez; "Mesaj hatırlatmaları" tercihi kapatır. 24 saat sınırı gönderim anında alıcı başına sırayla denetlenir;
+hiç taşıma denemesi olmadan iptal edilen kayıt hatırlatma sayılmaz.
 İstek/mesaj/şikâyet günlük hakları İstanbul takvim gününde yenilenir. Yetki ve durum denetimi işlem içinde kullanıcı/ikili kilidiyle tekrar yapılır.
 
 Yönetici sohbeti açamaz; yalnız kapsamındaki şikâyet edilmiş tek mesajı inceler. Mesaj silme, açık şikâyet kopyası istisnası ve hesap silme

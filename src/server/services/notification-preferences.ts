@@ -12,7 +12,7 @@ import { notificationTypeForTemplate } from '@/server/rules/notification';
 import { addDays } from '@/server/rules/jobPosting';
 import { messageReminderDue } from '@/server/rules/messaging';
 import { visibleJobPostingIds } from '../repositories/job-postings';
-import { unreadReminderRecipients } from './message-reminder';
+import { hasUnreadToRemind } from './message-reminder';
 
 export async function getNotificationPreferences(
   db: PrismaClient,
@@ -151,9 +151,8 @@ export async function decideNotification(
       select: { sentAt: true },
     });
     const since = last?.sentAt ?? undefined;
-    const waiting = await unreadReminderRecipients(db, now, { userId, since, take: 1 });
-    if (!waiting.length || !messageReminderDue(since ?? null, now))
-      return stale('MESSAGE_REMINDER_STALE');
+    if (!messageReminderDue(since ?? null, now)) return stale('MESSAGE_REMINDER_STALE');
+    if (!(await hasUnreadToRemind(db, now, userId, since))) return stale('MESSAGE_REMINDER_STALE');
   }
   if (type === 'MONTHLY_DIGEST') {
     const { digestCycleOfKey } = await import('../rules/digest');

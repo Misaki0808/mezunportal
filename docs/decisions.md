@@ -1440,7 +1440,8 @@ Mesajlaşma yalnız uygulama açıkken yenilendiği için uygulamayı açmayan k
 Seçenekler: her mesaja e-posta (gürültü, kötüye kullanıma açık), hiç e-posta (29 Kasım kararı), gecikmeli ve seyrek hatırlatma.
 Üçüncüsü seçildi: bir saati geçen okunmamış mesaj için kişi başına 24 saatte en çok bir e-posta; içerik ve gönderen adı yok;
 ayrı tercih (varsayılan açık). Yeniden hatırlatma yalnız son hatırlatmadan sonra yeni okunmamış mesaj geldiyse gider; aynı mesaj
-her gün e-posta üretmez (PM kararı, 13 Aralık). Bekleyen mesaj isteği de sayılır, ama
+her gün e-posta üretmez (PM kararı, 13 Aralık). Hiç taşıma denemesi olmadan iptal edilen kayıt (tercih kapatıldı, mesaj okundu)
+hatırlatma sayılmaz. Bekleyen mesaj isteği de sayılır, ama
 alıcı "Mesaj istekleri" bildirimini kapattıysa sayılmaz. Sınır ayrı tabloda değil e-posta kayıtlarından okunur.
 
 Geri alma: `messages.remind` işi `notification-worker`'dan çıkarılır ve kalıcı zamanlaması silinir (`DELETE FROM pgboss.schedule WHERE name = 'messages.remind';`); enum değeri ve migration yerinde kalır. PR tümden geri alınacaksa önce `MESSAGE_REMINDER` tercih satırları silinir (eski istemci bu değeri tanımaz).
