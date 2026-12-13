@@ -90,7 +90,11 @@ export async function selectMonthlyAlumnus(input: MonthlySelectionInput) {
 export async function listPublishedStories() {
   try {
     const actor = await requireVerifiedMember();
-    return actionOk(await service.listPublishedStories({ db: getDb() }, actor.userId));
+    const stories = await service.listPublishedStories({ db: getDb() }, actor.userId);
+    const canWrite = actor.facts.memberships.some(
+      (m) => m.role === 'ALUMNI' && m.verificationStatus === 'VERIFIED' && m.endedAt === null,
+    );
+    return actionOk({ stories, canWrite });
   } catch (error) {
     return failAction(error, 'listPublishedStories');
   }

@@ -2,28 +2,32 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
+import type { ActionResult } from '@/contracts/result';
+import { safeClientAction } from '@/lib/safe-client-action';
+import { getInterviewQuestions } from '@/server/actions/interview-questions';
 import type { InterviewFilters, InterviewQuestionBank } from '@/contracts/interview-questions';
 import {
   Badge,
   Button,
   EmptyState,
+  ErrorState,
   Field,
   Input,
   PageHeader,
   Select,
+  SkeletonText,
   buttonClasses,
 } from '@/components/ui';
 
 type Group = InterviewQuestionBank['groups'][number];
-export function QuestionCards({
+function QuestionCards({
   groups,
-  insufficient,
   total = 0,
   filtered = false,
   firstPageHref = '/mulakat-tuyolari',
 }: {
   groups: Group[];
-  insufficient: boolean;
   /** Süzgece uyan toplam şirket: sayfa boşken bile > 0 ise sorun "kayıt yok" değil "bu sayfa boş"tur. */
   total?: number;
   /** Şirket, sektör ya da arama süzgeci var: boş sonuç "henüz yok" değil "eşleşme yok" demektir. */
@@ -45,14 +49,11 @@ export function QuestionCards({
           }
         />
       );
-    // Süzgeçle eşleşme yok: arama dili, tek eylem süzgeci temizlemek. Gizlilik eşiğinin altında kalan bir şirket de varsa
-    // (pilotta şirket başına 1-2 yazar olası) "eşleşen yok" demek fazla kesindir: soru var ama gösterilemiyor olabilir; başlık
-    // bunu söyler ("henüz gösterilebilecek soru yok") ve gerekçe altına yazılır. Hesap ve eşik değişmez, metin sayı vermez.
     if (filtered)
       return (
         <EmptyState
-          title={insufficient ? t('noMatchInsufficient') : t('noMatch')}
-          description={insufficient ? t('noMatchPrivacyHint') : t('noMatchHint')}
+          title={t('noMatch')}
+          description={t('noMatchHint')}
           action={
             <Link href="/mulakat-tuyolari" className={buttonClasses({ variant: 'secondary' })}>
               {t('clear')}
@@ -62,7 +63,7 @@ export function QuestionCards({
       );
     return (
       <EmptyState
-        title={insufficient ? t('insufficient') : t('empty')}
+        title={t('empty')}
         description={t('emptyHint')}
         action={
           <Link href="/deneyim/yeni" className={buttonClasses()}>
@@ -85,16 +86,15 @@ export function QuestionCards({
             </Link>
           </h2>
           <ul className="mt-2 grid gap-3">
-            {group.questions.map((question) => (
+            {group.questions.map((question, index) => (
               <li
-                key={`${question.category}-${question.text}`}
+                key={index}
                 className="rounded-card border border-border bg-surface p-5 shadow-card"
               >
                 <div className="flex flex-wrap gap-2">
                   <Badge tone="category">
                     {t(question.category === 'QUESTION' ? 'question' : 'process')}
                   </Badge>
-                  <Badge>{t('count', { count: question.count })}</Badge>
                 </div>
                 <p className="mt-3 break-words text-base">{question.text}</p>
               </li>
@@ -105,6 +105,31 @@ export function QuestionCards({
     </div>
   );
 }
+export function CompanyQuestionCards({ companyId }: { companyId: string }) {
+  const t = useTranslations('ui.button');
+  const [result, setResult] = useState<ActionResult<InterviewQuestionBank> | null>(null);
+  useEffect(() => {
+    // Şirketin yazarlı deneyimlerinden bağımsız olarak yalnız anonim tüyo izdüşümünü getir.
+    let active = true;
+    void safeClientAction(() => getInterviewQuestions({ companyId })).then((response) => {
+      if (active) setResult(response);
+    });
+    return () => {
+      active = false;
+    };
+  }, [companyId]);
+
+  if (!result)
+    return (
+      <div aria-busy="true" role="status">
+        <span className="sr-only">{t('loading')}</span>
+        <SkeletonText />
+      </div>
+    );
+  if (!result.ok) return <ErrorState errorCode={result.errorCode} />;
+  return <QuestionCards groups={result.data.groups} />;
+}
+
 export function QuestionBank({
   data,
   filters,
@@ -168,7 +193,6 @@ export function QuestionBank({
         )}
         <QuestionCards
           groups={data.groups}
-          insufficient={data.insufficient}
           total={data.total}
           filtered={Boolean(filters.companyId || filters.sectorId || filters.q)}
           firstPageHref={pageLink(1)}
