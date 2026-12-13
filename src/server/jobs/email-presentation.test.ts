@@ -104,6 +104,7 @@ const templates = [
   'jobPosting.published',
   'jobPosting.rejected',
   'jobPosting.expired',
+  'message.unreadReminder',
 ];
 it.each(templates)('%s için tek ana eylem, güvenli bağlantı ve kaçış', (template) => {
   const body =
@@ -265,6 +266,7 @@ it.each([
   ['faq.redirected', 'Talebi gör', '/hesap/sss'],
   ['faq.answerPublished', "SSS'yi gör", '/sss'],
   ['cv.invitation', 'Deneyimini paylaş', '/deneyimlerim'],
+  ['message.unreadReminder', 'Mesajlarını aç', '/mesajlar'],
 ])('%s eylemi hedefi doğru anlatır', (template, label, path) => {
   const result = decorateEmail(
     {

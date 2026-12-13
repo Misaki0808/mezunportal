@@ -20,6 +20,7 @@ export const NOTIFICATION_TYPES = [
   'APPLICATION_WINDOW',
   'MONTHLY_DIGEST',
   'MESSAGE_REQUEST',
+  'MESSAGE_REMINDER',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export const NOTIFICATION_CATALOG = {
@@ -40,6 +41,7 @@ export const NOTIFICATION_CATALOG = {
   APPLICATION_WINDOW: { mandatory: false },
   MONTHLY_DIGEST: { mandatory: false },
   MESSAGE_REQUEST: { mandatory: false },
+  MESSAGE_REMINDER: { mandatory: false },
 } as const satisfies Record<NotificationType, { mandatory: boolean }>;
 
 export const notificationPreferenceSchema = z

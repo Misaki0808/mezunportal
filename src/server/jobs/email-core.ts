@@ -41,6 +41,7 @@ export type EmailFailureCode =
   | 'DIGEST_STALE'
   | 'JOB_MATCH_STALE'
   | 'APPLICATION_WINDOW_STALE'
+  | 'MESSAGE_REMINDER_STALE'
   | 'EMAIL_DELIVERY_EXHAUSTED';
 /** Gönderim anı kararı. `boolean` eski çağıranlar içindir: `false` = `EMAIL_PREFERENCE_DISABLED`. */
 export type SendDecision = { send: true } | { send: false; errorCode: EmailFailureCode };
@@ -48,6 +49,7 @@ const STALE_CODES: ReadonlySet<EmailFailureCode> = new Set([
   'DIGEST_STALE',
   'JOB_MATCH_STALE',
   'APPLICATION_WINDOW_STALE',
+  'MESSAGE_REMINDER_STALE',
 ]);
 function toDecision(result: boolean | SendDecision): SendDecision {
   if (result === true) return { send: true };

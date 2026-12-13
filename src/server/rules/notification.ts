@@ -45,6 +45,8 @@ export function notificationTypeForTemplate(template: string): NotificationType 
       return 'FAQ';
     case 'referral.updated':
       return 'REFERRAL';
+    case 'message.unreadReminder':
+      return 'MESSAGE_REMINDER';
     case 'jobMatch.digest':
       return 'JOB_MATCH';
     case 'applicationWindow.reminder':

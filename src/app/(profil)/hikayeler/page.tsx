@@ -8,20 +8,21 @@ export default async function ArchivePage() {
   const t = await getTranslations('alumniStory');
   const result = await listPublishedStories();
   if (!result.ok) return <ErrorState errorCode={result.errorCode} />;
+  const { stories, canWrite } = result.data;
   return (
     <div className="w-full min-w-0 max-w-2xl space-y-6">
       <PageHeader title={t('archiveTitle')} description={t('intro')} />
-      {result.data.length ? (
-        result.data.map((story) => (
+      {stories.length ? (
+        stories.map((story) => (
           <StoryShowcase key={`${story.id}-${story.month}`} story={story} showMonth />
         ))
       ) : (
         <EmptyState
           title={t('archiveEmpty')}
-          description={t('archiveEmptyHint')}
+          description={t(canWrite ? 'archiveEmptyAlumniHint' : 'archiveEmptyHint')}
           action={
-            <Link href="/deneyimler" className={buttonClasses()}>
-              {t('archiveEmptyAction')}
+            <Link href={canWrite ? '/hesap/hikayem' : '/deneyimler'} className={buttonClasses()}>
+              {t(canWrite ? 'archiveWrite' : 'archiveEmptyAction')}
             </Link>
           }
         />

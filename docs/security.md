@@ -196,9 +196,10 @@ Gerekçeler `docs/decisions.md`'dedir (P2-01…P2-13 kayıtları); burada yalnı
   onayı başka kaynağın bekleyenini kapatmaz. İlan yazarı (`CONTACT_REQUEST`) ve aday (opak `seekerRef`) kullanıcı kimliğiyle anılmaz.
 - **Rıza sorgu anında denetlenir:** `JOB_SEEKER_VISIBILITY` geri alınınca kart aynı anda hiçbir yanıtta yoktur (son rıza satırı + güncel sürüm);
   ödül yayını ve hikâye yayını rızaları da geri alınca içeriği kapatır. İsteğe bağlı rıza yokken özellik çalışmaz, hesap kilitlenmez.
-- **k-anonimlik ve küçük sayı:** şirket sayfasında çalışan/geçmiş çalışan hücresi 3 kişinin altında gizli; soru grubu en az 3 farklı yazardan;
-  başvuru takvimi dağılımı en az 3 farklı yazarlı; ilan erişim ve yayın sayıları 3'ün altında gizli; girişsiz tanıtım sayısı ≥ 3.
-  Eşikler satıra değil **farklı yazara** bakar.
+- **k-anonimlik ve küçük sayı:** şirket sayfasındaki çalışan/geçmiş çalışan hücresi ve başvuru takvimi dağılımı en az 3 farklı yazarla
+  gösterilir. İlan erişim ve yayın sayıları ile girişsiz tanıtım sayıları 3'ün altında gizlenir.
+- **Mülakat tüyoları:** yayımlanmış deneyimlerden gelen tüyolar şirket bazında tek tek ve anonim gösterilir. Tüyo yanıtı yazar bilgisi
+  veya kaynak deneyim kimliği içermez. Metin içi ad süzgeci yardımcı denetimdir. Asıl güvence yayımdan önceki moderasyondur.
 - **Kesişim önlemi:** aynı üniversitede anonim deneyim varsa mentor/çalışan/dönem/takvim kesitleri birlikte bastırılır; kesişen kümelerin
   farkından anonim yazar çıkarılamaz. Popüler sıralama anonim deneyimden etkilenmez.
 - **Çift rol (aynı kişi hem öğrenci hem mezun/akademisyen):** arama yetkisi yalnız doğrulanmış etkin **mezun** üyelikten gelir (öğrenci üyeliği kapsamı
@@ -223,6 +224,10 @@ engel için tek genel erişilemezlik kodu kullanılır; istemci durumundan yetki
 Yöneticiler sohbetleri okuyamaz. Yalnız şikâyet edilen mesajın kopyası ve göndereni, gönderenin güncel doğrulanmış etkin bölüm üyeliği
 kapsamındaki yöneticiye açılır; sistem yöneticisi tüm şikâyetleri görür. Şikâyet edilmemiş mesaj ve konuşma geçmişi yönetim çıktısında yoktur.
 Karar gerekçesi ve işlem kaydı vardır; mesaj içeriği, şikâyet kopyası ve HTTP yanıt gövdesi loglanmaz.
+
+Okunmamış mesaj hatırlatması e-postası yalnız "Okunmamış mesajın var" ve uygulama bağlantısını taşır: mesaj içeriği, gönderen adı
+ve konuşma kimliği yoktur. Engel (iki yönde), silinmiş ya da askıdaki taraf, doğrulanmış üyeliği olmayan alıcı (firma hesabı
+dahil) ve reddedilmiş sohbet için gönderilmez.
 
 **Silme kabulünün açık istisnası (PM592):** kullanıcı mesajı silince `Message.body` NULL olur; sohbetten içerik kalkar.
 Mesaj daha önce şikâyet edilmişse `MessageReport.snapshot` yalnız açık şikâyet boyunca yönetici kararı için kalır. Yönetici kaldırma

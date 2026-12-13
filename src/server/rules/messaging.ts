@@ -98,3 +98,13 @@ export function viewOf(
   if (conversation.initiatedByMe) return 'OUTGOING_PENDING';
   return conversation.status === 'REQUESTED' ? 'INCOMING_REQUEST' : null;
 }
+
+/** Okunmamış mesaj hatırlatması (e-posta): mesaj en az bu kadar beklemiş olmalı. */
+export const MESSAGE_REMINDER_AFTER_MS = 60 * 60_000;
+/** Aynı kişiye iki hatırlatma arasındaki en kısa süre. */
+export const MESSAGE_REMINDER_INTERVAL_MS = DAY_MS;
+
+/** Kişinin sayılan son hatırlatmasından (kuyruğa alınma ya da gönderilme anı) bu yana süre doldu mu. */
+export function messageReminderDue(last: Date | null, now: Date): boolean {
+  return !last || now.getTime() - last.getTime() >= MESSAGE_REMINDER_INTERVAL_MS;
+}

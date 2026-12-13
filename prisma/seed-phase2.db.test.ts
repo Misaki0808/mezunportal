@@ -15,6 +15,8 @@ vi.mock('./seed-util', async (original) => {
 
 import { normalizeName } from '../src/server/rules/dictionary';
 import { listCourseGuide } from '../src/server/services/course-guide';
+import { getCurrentStory, listPublishedStories } from '../src/server/services/alumni-story';
+import { STORY_CONSENT_VERSION } from '../src/contracts/alumni-story';
 import { getApplicationCalendar } from '../src/server/services/application-window';
 import { getCompany, searchCompanies } from '../src/server/services/companies';
 import { getInterviewQuestions } from '../src/server/services/interview-questions';
@@ -57,6 +59,7 @@ const EXPERIENCES = ids('experience', [
   'kulup',
 ]);
 const COMPANIES = ids('company', ['yazilim', 'finans', 'perakende']);
+const STORY_ID = seedUuid('phase2', 'story:ilk-is');
 const SAMPLE_USERS = SAMPLE_ALUMNI.map((key) => seedUuid('phase2', `user:${key}`));
 const POSITIONS = ids('position', [
   'mert-yazilim',
@@ -76,6 +79,7 @@ let existingMarks: { userId: string; courseId: string }[] = [];
 let viewer = '';
 
 async function cleanup() {
+  await db.alumniStory.deleteMany({ where: { id: STORY_ID } });
   await db.jobPosting.deleteMany({ where: { id: { in: POSTINGS } } });
   await db.campusEvent.deleteMany({ where: { id: { in: EVENTS } } });
   await db.experience.deleteMany({ where: { id: { in: EXPERIENCES } } });
@@ -90,7 +94,9 @@ async function cleanup() {
   await db.company.deleteMany({ where: { id: { in: COMPANIES } } });
   // Görüntüleyen öğrenci kalır: rıza kayıtları yalnız eklenir (silinemez), diğer testler de kullanıcılarını bırakır.
   await db.membership.deleteMany({ where: { id: { in: ownedMembershipIds } } });
-  await db.user.deleteMany({ where: { id: { in: ownedUserIds } } });
+  await db.user.deleteMany({
+    where: { id: { in: ownedUserIds }, storyConsentDecisions: { none: {} } },
+  });
 }
 
 beforeAll(async () => {
@@ -174,6 +180,43 @@ describe('Faz 2 deneme verisi (P2-14)', () => {
     expect(states).toEqual(['DRAFT', 'PENDING', 'PUBLISHED', 'PUBLISHED', 'PUBLISHED']);
   });
 
+  it('rıza ve geçmiş ay seçimi olan örnek hikâye arşivde görünür; yeniden seed rızayı geri açmaz', async () => {
+    await seedPhase2(db, NOW);
+    const deps = { db, now: () => NOW };
+    const story = await db.alumniStory.findUniqueOrThrow({
+      where: { id: STORY_ID },
+      include: { consentDecisions: true, selections: true },
+    });
+    expect(story.status).toBe('PUBLISHED');
+    expect(story.moderatedAt).not.toBeNull();
+    expect(story.consentDecisions).toMatchObject([
+      { granted: true, version: STORY_CONSENT_VERSION, userId: SAMPLE_USERS[0] },
+    ]);
+    expect(story.selections).toMatchObject([{ month: '2030-02', active: false }]);
+    expect(await listPublishedStories(deps, viewer)).toMatchObject([
+      { id: STORY_ID, name: 'Örnek Mezun 1', month: '2030-02' },
+    ]);
+    expect(await getCurrentStory(deps, viewer)).toBeNull();
+    try {
+      await db.alumniStory.update({
+        where: { id: STORY_ID },
+        data: { publicConsentAt: null, publicConsentVersion: null },
+      });
+      await seedPhase2(db, new Date());
+      expect(await listPublishedStories(deps, viewer)).toEqual([]);
+      expect(await db.monthlyAlumnus.count({ where: { storyId: STORY_ID } })).toBe(1);
+      expect(await db.storyConsentDecision.count({ where: { storyId: STORY_ID } })).toBe(1);
+    } finally {
+      await db.alumniStory.update({
+        where: { id: STORY_ID },
+        data: {
+          publicConsentAt: story.publicConsentAt,
+          publicConsentVersion: story.publicConsentVersion,
+        },
+      });
+    }
+  });
+
   it('her şey sahte ve işaretli: şirket "Örnek", metinler "Örnek veri"; örnek mezunlar giriş yapamaz (oturum/hesap kaydı yok); anonim deneyim yok', async () => {
     await seedPhase2(db, NOW);
     const companies = await db.company.findMany({ where: { id: { in: COMPANIES } } });
@@ -183,6 +226,7 @@ describe('Faz 2 deneme verisi (P2-14)', () => {
       expect(e.organizationName?.startsWith('Örnek')).toBe(true);
       expect(e.whatLearned.startsWith('Örnek veri')).toBe(true);
       expect(e.isAnonymous).toBe(false);
+      for (const tip of e.interviewQuestions) expect(tip).not.toContain('?');
     }
     const allowed = new Set([
       ...SAMPLE_USERS,
@@ -219,6 +263,122 @@ describe('Faz 2 deneme verisi (P2-14)', () => {
     const refreshed = await db.jobPosting.findUniqueOrThrow({ where: { id: POSTINGS[0]! } });
     expect(refreshed.deadlineOn!.getTime()).toBeGreaterThan(later.getTime());
     expect(await db.jobPosting.count({ where: { id: { in: POSTINGS } } })).toBe(5);
+  });
+
+  it('kapatılan, süresi dolan ve reddedilen örnek ilanları yayın durumuna döndürür', async () => {
+    await seedPhase2(db, NOW);
+    const moderatorId = seedUserId('departmentAdmin');
+    const later = new Date(NOW.getTime() + 45 * DAY);
+    await db.$transaction([
+      db.jobPosting.update({
+        where: { id: POSTINGS[0]! },
+        data: { status: 'CLOSED', endedAt: later, endedById: moderatorId },
+      }),
+      db.jobPosting.update({
+        where: { id: POSTINGS[1]! },
+        data: { status: 'EXPIRED', endedAt: later },
+      }),
+      db.jobPosting.update({
+        where: { id: POSTINGS[2]! },
+        data: {
+          status: 'REJECTED',
+          moderatedById: moderatorId,
+          moderatedAt: later,
+          moderationNote: 'Örnek ret gerekçesi.',
+          publishedAt: null,
+        },
+      }),
+    ]);
+
+    await seedPhase2(db, later);
+
+    const published = await db.jobPosting.findMany({ where: { id: { in: POSTINGS.slice(0, 3) } } });
+    expect(published).toHaveLength(3);
+    for (const posting of published) {
+      expect(posting).toMatchObject({
+        status: 'PUBLISHED',
+        moderatedById: moderatorId,
+        endedAt: null,
+        endedById: null,
+        moderationNote: null,
+      });
+      expect(posting.publishedAt).not.toBeNull();
+    }
+  });
+
+  it('reddedilen örnek deneyimi yayın durumuna döndürür', async () => {
+    await seedPhase2(db, NOW);
+    await db.experience.update({
+      where: { id: EXPERIENCES[0]! },
+      data: {
+        status: 'REJECTED',
+        moderationNote: 'Örnek ret gerekçesi.',
+        publishedAt: null,
+      },
+    });
+    await seedPhase2(db, NOW);
+
+    expect(await db.experience.findUniqueOrThrow({ where: { id: EXPERIENCES[0]! } })).toMatchObject(
+      {
+        status: 'PUBLISHED',
+        moderationNote: null,
+      },
+    );
+  });
+
+  it('bitiş tarihi girilen örnek pozisyonu yeniden devam eden pozisyona döndürür', async () => {
+    await seedPhase2(db, NOW);
+    await db.position.update({
+      where: { id: POSITIONS[0]! },
+      data: { isCurrent: false, endYear: 2025, endMonth: 3 },
+    });
+
+    await seedPhase2(db, NOW);
+
+    expect(await db.position.findUniqueOrThrow({ where: { id: POSITIONS[0]! } })).toMatchObject({
+      isCurrent: true,
+      endYear: null,
+      endMonth: null,
+    });
+  });
+
+  it('iptal ve ret gerekçelerini temizleyip etkinlikleri örnek durumlarına döndürür', async () => {
+    await seedPhase2(db, NOW);
+    const reviewerId = seedUserId('systemAdmin');
+    await db.$transaction([
+      db.campusEvent.update({
+        where: { id: EVENTS[0]! },
+        data: {
+          status: 'CANCELLED',
+          reviewReason: 'Örnek iptal gerekçesi.',
+          reviewedById: reviewerId,
+          reviewedAt: NOW,
+        },
+      }),
+      db.campusEvent.update({
+        where: { id: EVENTS[1]! },
+        data: {
+          status: 'REJECTED',
+          reviewReason: 'Örnek ret gerekçesi.',
+          reviewedById: reviewerId,
+          reviewedAt: NOW,
+        },
+      }),
+    ]);
+
+    await seedPhase2(db, NOW);
+
+    expect(await db.campusEvent.findUniqueOrThrow({ where: { id: EVENTS[0]! } })).toMatchObject({
+      status: 'PUBLISHED',
+      reviewedById: reviewerId,
+      reviewReason: null,
+    });
+    expect(await db.campusEvent.findUniqueOrThrow({ where: { id: EVENTS[1]! } })).toMatchObject({
+      status: 'PENDING',
+      reviewedById: null,
+      reviewedAt: null,
+      reviewReason: null,
+    });
   });
 
   it('moderatör ekranı için incelemede ilan ve etkinlik, taslak ilan bırakır (karar izi yok)', async () => {
@@ -262,7 +422,7 @@ describe('eski sürümden geçiş (24 harfli kimlikler)', () => {
   });
 });
 
-describe('seed gerçekten GÖRÜNÜR içerik üretir (servisler k-anonimlik eşikleriyle birlikte)', () => {
+describe('seed gerçekten görünür içerik üretir (servislerin görünürlük kurallarıyla)', () => {
   // Seed saati gerçek saat olmalı: ilan görünürlüğü "son tarih ≥ bugün" ister.
   beforeAll(async () => {
     await seedPhase2(db, new Date());
@@ -286,13 +446,19 @@ describe('seed gerçekten GÖRÜNÜR içerik üretir (servisler k-anonimlik eşi
     expect(visible).not.toContain(POSTINGS[4]);
   });
 
-  it('mülakat tüyoları: her örnek şirket en az üç farklı yazardan ortak soru gösterir', async () => {
+  it('mülakat tüyoları: her örnek şirket tekil hazırlık tüyoları gösterir', async () => {
     const bank = await getInterviewQuestions(db, viewer, { q: '', companyId: '', sectorId: '' });
     for (const id of COMPANIES) {
       const group = bank.groups.find((g) => g.companyId === id);
       expect(group, id).toBeDefined();
-      expect(group!.questions.length).toBeGreaterThan(0);
+      expect(group!.questions.filter((tip) => tip.category === 'QUESTION').length).toBeGreaterThan(
+        0,
+      );
     }
+    expect(bank.groups.flatMap((group) => group.questions)).toContainEqual({
+      text: 'Vaka sorusunda önce varsayımlarını söyle.',
+      category: 'QUESTION',
+    });
   });
 
   it('başvuru takvimi: örnek şirketlerde en az üç yazarlı ay dilimi görünür (anonim deneyim yok)', async () => {

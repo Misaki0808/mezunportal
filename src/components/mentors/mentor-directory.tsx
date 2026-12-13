@@ -17,6 +17,8 @@ import {
   type SimilarMentors,
 } from '@/contracts/mentor-directory';
 import {
+  ActiveFilters,
+  type ActiveFilterItem,
   Button,
   ChevronDownIcon,
   buttonClasses,
@@ -31,8 +33,6 @@ import {
   Sheet,
   Skeleton,
 } from '@/components/ui';
-import type { ActiveFilter } from '@/components/directory/filter-shell';
-import { FilterChip } from '@/components/directory/filter-chip';
 import { SearchBar } from '@/components/directory/search-bar';
 
 import { MentorCard } from './mentor-card';
@@ -63,6 +63,7 @@ export function MentorDirectory({
   const t = useTranslations('mentors');
   const directory = useTranslations('directory');
   const experienceTypes = useTranslations('experiences.types');
+  const chips = useTranslations('ui.activeFilters');
   const router = useRouter();
   const [draft, setDraft] = useState<Filter>(filter);
   const [invalid, setInvalid] = useState(false);
@@ -106,12 +107,13 @@ export function MentorDirectory({
         ? t(`modes.${value as 'ONLINE'}`)
         : experienceTypes(value as 'INTERNSHIP');
 
-  const active: ActiveFilter[] = [
+  const named = (name: string, value: string) => chips('value', { name, value });
+  const active: ActiveFilterItem[] = [
     ...(filter.q
       ? [
           {
             key: 'q',
-            label: filter.q,
+            label: named(chips('search'), filter.q),
             onRemove: () => {
               setQuery('');
               go({ ...filter, q: undefined, page: 1 });
@@ -122,7 +124,10 @@ export function MentorDirectory({
     ...(['mentorTypes', 'experienceTypes', 'meetingModes'] as const).flatMap((key) =>
       ((filter[key] ?? []) as string[]).map((value) => ({
         key: `${key}-${value}`,
-        label: labelOf(key, value),
+        label:
+          key === 'experienceTypes'
+            ? named(t('filters.experienceTypes'), labelOf(key, value))
+            : labelOf(key, value),
         onRemove: () =>
           go({
             ...filter,
@@ -137,7 +142,10 @@ export function MentorDirectory({
       ? [
           {
             key: 'sector',
-            label: sectors.find((sector) => sector.id === filter.sectorId)?.name ?? filter.sectorId,
+            label: named(
+              t('filters.sector'),
+              sectors.find((sector) => sector.id === filter.sectorId)?.name ?? filter.sectorId,
+            ),
             onRemove: () => go({ ...filter, sectorId: undefined, page: 1 }),
           },
         ]
@@ -146,7 +154,7 @@ export function MentorDirectory({
       ? [
           {
             key: 'company',
-            label: filter.company,
+            label: named(t('filters.company'), filter.company),
             onRemove: () => go({ ...filter, company: undefined, page: 1 }),
           },
         ]
@@ -155,7 +163,7 @@ export function MentorDirectory({
       ? [
           {
             key: 'title',
-            label: filter.title,
+            label: named(t('filters.title'), filter.title),
             onRemove: () => go({ ...filter, title: undefined, page: 1 }),
           },
         ]
@@ -164,7 +172,7 @@ export function MentorDirectory({
       ? [
           {
             key: 'skill',
-            label: filter.skill,
+            label: named(t('filters.skill'), filter.skill),
             onRemove: () => go({ ...filter, skill: undefined, page: 1 }),
           },
         ]
@@ -330,7 +338,7 @@ export function MentorDirectory({
         <div
           className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-2 lg:flex-[2_1_38rem]"
           role="group"
-          aria-label={directory('filters')}
+          aria-label={t('filters.quick')}
         >
           <button
             type="button"
@@ -388,7 +396,7 @@ export function MentorDirectory({
           )}
         </div>
         <Button variant="secondary" className="shrink-0 lg:hidden" onClick={() => setOpen(true)}>
-          {directory('filters')}
+          {t('filters.button')}
         </Button>
       </div>
       <details className="mt-2 hidden lg:block">
@@ -413,7 +421,7 @@ export function MentorDirectory({
       <Sheet
         open={open}
         onClose={close}
-        title={directory('filters')}
+        title={t('filters.button')}
         footer={
           <>
             <Button
@@ -433,28 +441,15 @@ export function MentorDirectory({
       >
         {filters(true)}
       </Sheet>
-      <section aria-busy={pending} className="mt-6 min-w-0">
+      <section aria-busy={pending} className="mt-4 min-w-0">
         {similar && <SimilarSection data={similar} />}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {!hasFilter && results.total === 0 ? (
-            <span aria-live="polite" />
-          ) : (
-            <p className="font-semibold" aria-live="polite">
-              {directory('resultCount', { count: results.total })}
-            </p>
-          )}
-          {active.length > 0 && (
-            <Button variant="secondary" onClick={clear}>
-              {directory('clear')}
-            </Button>
-          )}
-        </div>
-        {active.length > 0 && (
-          <div aria-label={directory('active')} className="mt-4 flex flex-wrap gap-2">
-            {active.map((chip) => (
-              <FilterChip key={chip.key} label={chip.label} onRemove={chip.onRemove} />
-            ))}
-          </div>
+        <ActiveFilters items={active} clear={{ onClear: clear }} className="mb-3" />
+        {!hasFilter && results.total === 0 ? (
+          <span aria-live="polite" />
+        ) : (
+          <p className="font-semibold" aria-live="polite">
+            {directory('resultCount', { count: results.total })}
+          </p>
         )}
         {pending ? (
           <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3" role="status">
@@ -487,7 +482,7 @@ export function MentorDirectory({
             action={
               hasFilter ? (
                 <Button variant="secondary" onClick={() => go({})}>
-                  {directory('clear')}
+                  {chips('clear')}
                 </Button>
               ) : canOpenMentoring ? (
                 <Link href="/mentor/ayarlar" className={buttonClasses()}>

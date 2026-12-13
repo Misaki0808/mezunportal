@@ -325,7 +325,7 @@ describe('mentor dizini', () => {
     expect(results.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('sonuç sayısı, kartlar ve etkin filtre çipleri; çip kaldırınca URL güncellenir', async () => {
+  it('sonuç sayısı, kartlar ve seçili süzgeç etiketleri; etiket kaldırınca URL güncellenir', async () => {
     const { user } = renderUi(
       <MentorDirectory
         filter={{ onlyAvailable: true, mentorTypes: ['ALUMNI'], sectorId: 's1' }}
@@ -335,12 +335,29 @@ describe('mentor dizini', () => {
       />,
     );
     expect(screen.getByText('1 sonuç')).toBeInTheDocument();
-    const chips = screen.getByLabelText('Etkin filtreler');
+    const chips = screen.getByRole('group', { name: 'Etkin filtreler' });
     expect(within(chips).getByText('Yalnız müsait olanlar')).toBeInTheDocument();
     expect(within(chips).getByText('Mezun')).toBeInTheDocument();
-    expect(within(chips).getByText('Yazılım')).toBeInTheDocument();
-    await user.click(within(chips).getByRole('button', { name: /Yalnız müsait olanlar/ }));
+    // Serbest değer hangi süzgeç olduğunu söyler.
+    expect(within(chips).getByText('Sektör: Yazılım')).toBeInTheDocument();
+    expect(within(chips).getByRole('button', { name: 'Filtreleri temizle' })).toBeInTheDocument();
+    await user.click(
+      within(chips).getByRole('button', { name: 'Yalnız müsait olanlar filtresini kaldır' }),
+    );
     expect(router.push).toHaveBeenCalledWith('/mentorlar?sectorId=s1&mentorTypes=ALUMNI');
+  });
+
+  it('aynı gruptan iki seçim varken etiket yalnız kendisini kaldırır', async () => {
+    const { user } = renderUi(
+      <MentorDirectory
+        filter={{ mentorTypes: ['ALUMNI', 'ACADEMIC'] }}
+        results={page([mentor()], 1)}
+        sectors={sectors}
+        similar={null}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Mezun filtresini kaldır' }));
+    expect(router.push).toHaveBeenCalledWith('/mentorlar?mentorTypes=ACADEMIC');
   });
 
   it('hızlı tür ve müsaitlik yongaları filtreleri koruyup ilk sayfaya döner', async () => {
@@ -352,7 +369,7 @@ describe('mentor dizini', () => {
         similar={null}
       />,
     );
-    const quick = screen.getByRole('group', { name: 'Filtreler' });
+    const quick = screen.getByRole('group', { name: 'Hızlı filtreler' });
     const alumni = within(quick).getByRole('button', { name: 'Mezun' });
     expect(alumni).toHaveAttribute('aria-pressed', 'false');
     await user.click(alumni);
@@ -368,14 +385,17 @@ describe('mentor dizini', () => {
       />,
     );
     // Seçili yonga yazısı koyu temada da okunur: sabit beyaz değil, temaya duyarlı "birincil üstü" renk.
-    const selected = within(screen.getByRole('group', { name: 'Filtreler' })).getByRole('button', {
-      name: 'Mezun',
-    });
+    const selected = within(screen.getByRole('group', { name: 'Hızlı filtreler' })).getByRole(
+      'button',
+      {
+        name: 'Mezun',
+      },
+    );
     expect(selected).toHaveAttribute('aria-pressed', 'true');
     expect(selected.className).toContain('text-on-primary');
     expect(selected.className).not.toContain('text-white');
     await user.click(
-      within(screen.getByRole('group', { name: 'Filtreler' })).getByRole('button', {
+      within(screen.getByRole('group', { name: 'Hızlı filtreler' })).getByRole('button', {
         name: 'Yalnız müsait olanlar',
       }),
     );
@@ -393,7 +413,7 @@ describe('mentor dizini', () => {
     );
     await user.type(screen.getByRole('searchbox', { name: 'Mentor ara' }), 'Ayşe');
     await user.click(
-      within(screen.getByRole('group', { name: 'Filtreler' })).getByRole('button', {
+      within(screen.getByRole('group', { name: 'Hızlı filtreler' })).getByRole('button', {
         name: 'Mezun',
       }),
     );
@@ -414,8 +434,10 @@ describe('mentor dizini', () => {
     );
     const search = screen.getByRole('searchbox', { name: 'Mentor ara' });
     expect(search).toHaveValue('Ayşe');
-    expect(within(screen.getByLabelText('Etkin filtreler')).getByText('Ayşe')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Ayşe etiketini kaldır' }));
+    expect(
+      within(screen.getByRole('group', { name: 'Etkin filtreler' })).getByText('Arama: Ayşe'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Arama: Ayşe filtresini kaldır' }));
     expect(search).toHaveValue('');
     expect(router.push).toHaveBeenCalledWith('/mentorlar?mentorTypes=ALUMNI');
     router.push.mockClear();
@@ -527,7 +549,7 @@ describe('mentor dizini', () => {
     expect(screen.queryByRole('link', { name: 'Deneyimlere bak' })).not.toBeInTheDocument();
   });
 
-  it('filtre varken mentorluğu açabilen rol da "filtreleri temizle" görür, mentorluk çağrısı çıkmaz', () => {
+  it('süzgeç varken mentorluğu açabilen rol da "süzgeçleri temizle" görür, mentorluk çağrısı çıkmaz', () => {
     renderUi(
       <MentorDirectory
         filter={{ onlyAvailable: true }}
@@ -573,7 +595,7 @@ it('inceleyici: bekleyen gezinmede Uygula, çip kaldırma ve temizle ikinci gön
     />,
   );
   expect(screen.getByRole('button', { name: /^Uygula/ })).toBeDisabled();
-  await user.click(screen.getByRole('button', { name: 'Örnek etiketini kaldır' }));
+  await user.click(screen.getByRole('button', { name: 'Şirket: Örnek filtresini kaldır' }));
   await user.click(screen.getByRole('button', { name: 'Filtreleri temizle' }));
   expect(router.push).not.toHaveBeenCalled();
 });

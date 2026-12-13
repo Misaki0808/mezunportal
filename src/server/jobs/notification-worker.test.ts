@@ -73,6 +73,15 @@ describe('günlük bakım işlerinin kaydı', () => {
     expect(mocks.purgeFailed).toHaveBeenCalledWith(mocks.db);
     expect(mocks.detach).toHaveBeenCalledWith(mocks.db, expect.any(Date));
   });
+  it('okunmamış mesaj hatırlatmasını on dakikada bir zamanlar', async () => {
+    await createNotificationRuntime();
+    expect(mocks.schedule).toHaveBeenCalledWith(
+      'messages.remind',
+      '*/10 * * * *',
+      {},
+      { tz: 'Europe/Istanbul', missed: 'once' },
+    );
+  });
   it('ödül listesi dondurma işini her dakika zamanlar', async () => {
     await createNotificationRuntime();
     expect(mocks.schedule).toHaveBeenCalledWith(

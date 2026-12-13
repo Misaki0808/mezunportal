@@ -180,8 +180,10 @@ Hikâyemin incelendikten ve ayın mezunu seçildikten sonra adım ve bölümüml
   gider; yalnız puan hesabı ve kötüye kullanım kontrolü için işlenir. Hukuki sebep: meşru menfaat.
 - **Etkinlik katılımı:** katılım kodu/QR ile yapılan kayıt etkinlik puanı ve kötüye kullanım kontrolü (aynı ağdan çok katılım) için işlenir; ağ bilgisi etkinliğe bağlı özet olarak tutulur ve 30 gün sonra silinir, ham IP saklanmaz. Hukuki sebep: meşru menfaat.
 - **Aylık özet e-postası:** bölümün önceki aya ait toplu deneyim ve ilan özeti, kullanıcı bildirim tercihine göre gönderilir; her e-postada tek tıkla abonelikten çıkış bağlantısı vardır. Hukuki sebep: açık rıza (tercih).
+- **Okunmamış mesaj hatırlatması:** uygulama içi mesaj bir saatten uzun süre okunmazsa kişiye günde en çok bir e-posta gönderilir; e-postada mesaj içeriği ve gönderen adı yoktur, bildirim tercihinden kapatılabilir. Hukuki sebep: meşru menfaat.
 - **Takvim ve Meet daveti:** online randevuda Google Takvim davetine e-posta adresleri, etkinlik başlığındaki mentor ve öğrenci adları ile görüşme saati gider; bu `§2` yurt dışına aktarım rızasına bağlıdır; rıza yoksa davet oluşturulmaz, mentor bağlantıyı elle ekler.
-- **Şirket/mülakat tüyoları/başvuru takvimi:** yayınlanmış deneyimlerden türetilen toplu özetlerdir; üç farklı yazardan az olan gruplar gösterilmez, kişi bilgisi içermez.
+- **Şirket sayfası ve başvuru takvimi:** yayınlanmış deneyimlerden türetilen toplu özetler kişi bilgisi içermez. Üç farklı yazardan az olan gruplar gösterilmez.
+- **Mülakat tüyoları:** yayınlanmış deneyimlerden türetilen tüyolar şirket bazında tek tek ve anonim gösterilir. Tüyo yayını yazar bilgisi içermez.
 
 
 ## Profil fotoğrafı görünürlüğü açık rızası — taslak-1 (Faz 2 eki)

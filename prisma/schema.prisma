@@ -491,6 +491,7 @@ enum NotificationType {
   APPLICATION_WINDOW
   MONTHLY_DIGEST
   MESSAGE_REQUEST
+  MESSAGE_REMINDER
 }
 
 enum StillThereChoice {
