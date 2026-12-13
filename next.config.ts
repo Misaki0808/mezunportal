@@ -60,6 +60,9 @@ const nextConfig: NextConfig = {
       }
     : {}),
   output: 'standalone',
+  // ExcelJS'nin dolaylı unzipper paketi isteğe bağlı S3 okuyucusunu çağrı anında yükler.
+  // Sunucu ExcelJS'yi Node.js ile yükler, raporlar çalışma kitabını bellekte yazar.
+  serverExternalPackages: ['exceljs'],
   // `next dev` varsayılan olarak AGENTS.md'ye kendi bloğunu yazar; bu dosya yalnız kullanıcı onaylı
   // kartla değişir (prompts/README.md), bu yüzden kapalı.
   agentRules: false,
