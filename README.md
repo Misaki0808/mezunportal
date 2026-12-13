@@ -84,7 +84,9 @@ motoru ve hile önleme · Havuz soru-cevap · canlıya alım ve pilot hazırlı�
 
 Yılın Mezunu ve LinkedIn rozeti · ayın mezunu · referans akışı · mezun staj ilanları ve ilan
 eşleştirme · ters yönlü arama · beceri açığı analizi · seçmeli ders rehberi · şirket sayfaları
-(puansız) · mülakat tüyoları · staj başvuru takvimi · etkinlik modülü · aylık özet e-postası. Kapanış notu ve plan↔yapılan tablosu planın §12'sindedir; kullanıcı deneme turu `docs/engineering.md` “Faz 2 deneme rehberi”.
+(puansız) · şirket bazında tek tek gösterilen anonim mülakat tüyoları · staj başvuru takvimi · etkinlik
+modülü · aylık özet e-postası. Kapanış notu ve plan↔yapılan tablosu planın §12'sindedir. Kullanıcı deneme
+turu `docs/engineering.md` “Faz 2 deneme rehberi” bölümündedir.
 
 ### Faz 3 (fikir)
 

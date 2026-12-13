@@ -45,7 +45,6 @@ export const interviewQuestionBankSchema = z
             z
               .object({
                 text: z.string(),
-                count: z.number().int().min(3),
                 category: z.enum(['QUESTION', 'PROCESS']),
               })
               .strict(),
@@ -53,7 +52,6 @@ export const interviewQuestionBankSchema = z
         })
         .strict(),
     ),
-    insufficient: z.boolean(),
     total: z.number().int().min(0),
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),

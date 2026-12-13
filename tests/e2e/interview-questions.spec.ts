@@ -20,17 +20,12 @@ test('eski mülakat adresi filtreleri koruyarak 308 ile yeni adrese gider', asyn
   }
 });
 
-test('mobilde tüyo süz ve şirket sekmesinde anonim tüyoyu gör', async ({ page }) => {
+test('tek yazarlı tüyo, şirket sekmesi ve HTML/RSC gövdesi', async ({ page }, testInfo) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 390, height: 844 });
-  const [student, alumni, academic, moderator] = await Promise.all(
-    [
-      TEST_PERSONAS.student,
-      TEST_PERSONAS.alumniMentor,
-      TEST_PERSONAS.academic,
-      TEST_PERSONAS.systemAdmin,
-    ].map((persona) =>
-      db.user.findUniqueOrThrow({ where: { email: persona.email }, select: { id: true } }),
+  const [student, author, moderator] = await Promise.all(
+    [TEST_PERSONAS.student, TEST_PERSONAS.alumniMentor, TEST_PERSONAS.systemAdmin].map((persona) =>
+      db.user.findUniqueOrThrow({ where: { email: persona.email } }),
     ),
   );
   const membership = await db.membership.findFirstOrThrow({
@@ -38,52 +33,103 @@ test('mobilde tüyo süz ve şirket sekmesinde anonim tüyoyu gör', async ({ pa
   });
   const key = randomUUID().slice(0, 8);
   const company = await db.company.create({
-    data: { name: `Soru Şirketi ${key}`, normalizedName: `soru ${key}`, aliases: [] },
+    data: {
+      name: 'Örnek Veri Atölyesi',
+      normalizedName: `veri atölyesi ${key}`,
+      aliases: [],
+    },
     select: { id: true, name: true },
   });
+  // Tarayıcı ağ API'si Flight metninin kodlamasını farklı yorumlayabilir. Gövde bekçileri ASCII kullanır.
+  const tip = 'SQL sorgunu bir tablo ile anlat.';
+  const authorName = 'Kaan Demir';
+  const privateTip = 'SQL taslak verisini sonra tamamla.';
+  const image = 'https://images.example.invalid/tuyo-yazari-portre';
   try {
-    await db.experience.createMany({
-      data: [student!, alumni!, academic!].map((user) => ({
-        authorId: user.id,
-        departmentIdAtWrite: membership.departmentId,
-        companyId: company.id,
-        organizationName: company.name,
-        type: 'INTERNSHIP' as const,
+    await db.user.update({ where: { id: author!.id }, data: { image, name: authorName } });
+    const source = {
+      authorId: author!.id,
+      departmentIdAtWrite: membership.departmentId,
+      companyId: company.id,
+      organizationName: company.name,
+      type: 'INTERNSHIP' as const,
+      whatLearned: 'Öğrendim',
+      advice: 'Çalışın',
+      isAnonymous: false,
+    };
+    const published = await db.experience.create({
+      data: {
+        ...source,
         termYear: 2025,
-        termSeason: 'SUMMER' as const,
+        termSeason: 'SUMMER',
         durationWeeks: 8,
-        pay: 'PAID' as const,
-        applicationChannel: 'REFERRAL' as const,
-        status: 'PUBLISHED' as const,
+        pay: 'PAID',
+        applicationChannel: 'REFERRAL',
+        status: 'PUBLISHED',
         moderatedAt: new Date(),
         moderatedById: moderator!.id,
         publishedAt: new Date(),
-        whatLearned: 'Öğrendim',
-        advice: 'Çalışın',
-        isAnonymous: true,
-        interviewQuestions: ['SQL nedir?'],
-      })),
+        interviewQuestions: [tip, `Yazara ulaşmak için ${authorName} ile konuş.`, image],
+      },
     });
+    await db.experience.create({ data: { ...source, interviewQuestions: [privateTip] } });
     await loginAs(page, 'student');
     await page.goto('/mulakat-tuyolari');
     await expect(page.getByRole('heading', { level: 1, name: 'Mülakat tüyoları' })).toBeVisible();
     await page.getByLabel('Şirket', { exact: true }).selectOption(company.id);
     await page.getByLabel('Tüyolarda ara').fill('SQL');
     await page.getByRole('button', { name: 'Tüyoları göster' }).click();
-    await expect(page.getByText('SQL nedir?')).toBeVisible();
-    await expect(page.getByText('3 deneyimde geçti')).toBeVisible();
-    const response = await page.content();
-    expect(response).not.toContain(student!.id);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
-    );
-    await page.goto(`/sirketler/${company.id}`);
-    await page.getByRole('tab', { name: 'Mülakat tüyoları' }).click();
-    await expect(page.getByText('SQL nedir?')).toBeVisible();
+    await expect(page.getByText(tip)).toBeVisible();
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      await page.screenshot({ path: testInfo.outputPath(`tuyolar-${width}.png`), fullPage: true });
+    }
+    const assertPrivate = (body: string) => {
+      expect(body.includes(tip)).toBe(true);
+      for (const marker of [published.id, author!.id, authorName, author!.email, image, privateTip])
+        expect(body.includes(marker)).toBe(false);
+    };
+    for (const [headers, contentType] of [
+      [{}, 'text/html'],
+      [{ RSC: '1' }, 'text/x-component'],
+    ] as const) {
+      const response = await page.request.get(`/mulakat-tuyolari?companyId=${company.id}`, {
+        headers,
+      });
+      expect(response.ok()).toBe(true);
+      expect(response.headers()['content-type']).toContain(contentType);
+      assertPrivate(await response.text());
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const companyPage = await page.goto(`/sirketler/${company.id}`, { waitUntil: 'networkidle' });
+    expect((await companyPage!.text()).includes(tip)).toBe(false);
+    await expect(page.getByText(authorName, { exact: true })).toBeVisible();
+    const [tipsResponse] = await Promise.all([
+      page.waitForResponse((response) => {
+        const request = response.request();
+        return Boolean(
+          request.headers()['next-action'] && request.postData()?.includes(company.id),
+        );
+      }),
+      page.getByRole('tab', { name: 'Mülakat tüyoları' }).click(),
+    ]);
+    expect(tipsResponse.ok()).toBe(true);
+    expect(tipsResponse.headers()['content-type']).toContain('text/x-component');
+    await expect(page.getByText(tip)).toBeVisible();
+    assertPrivate(await tipsResponse.text());
+    await expect(page.getByText(authorName, { exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
   } finally {
+    await db.user.update({
+      where: { id: author!.id },
+      data: { image: author!.image, name: author!.name },
+    });
     await db.experience.deleteMany({ where: { companyId: company.id } });
     await db.company.deleteMany({ where: { id: company.id } });
   }

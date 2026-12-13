@@ -1454,3 +1454,15 @@ gezinmesi değişmez. Öğrenci ana sayfasının ilk ve birincil öğesi mentor 
 için öğrenci panosundan üç sayaç kutusu, ayrı randevu ve mentor panelleri, başlıktaki “CV’den profilini doldur / Mentor bul” düğmeleri ve
 “Mentor bul” kısayolu kaldırıldı; CV düğmesi profil kartına indi. Mentor panosu değişmedi.
 
+## 2026-12-13 · Anonim mülakat tüyoları ve örnek mezun hikâyesi (kart 608)
+
+**A seçeneği (PM kararı, kullanıcı onayı bekler).** Şirket bazında her güvenli tüyo ve süreç adımı, yayımlanmış
+deneyimlerden tek tek gösterilir. Üç yazar eşiği, benzer metin birleştirme ve tekrar sayacı kalkar. Tüyo yanıtında yazara
+ve kaynak deneyime ait alanlar bulunmaz. Şirket sekmesi açıldığında bu yanıt ayrı bir istekle alınır. Mevcut üniversite,
+moderasyon ve serbest metin kimlik denetimleri uygulanmaya devam eder. Şirketin çalışan sayısı ve başvuru dönemi gibi
+diğer türevlerde mevcut eşikler geçerlidir.
+
+Örnek veride şirket soruları yerine hazırlık önerileri vardır. Hikâyeler arşivinde yalnız bölüm üyelerine görünen,
+giriş yapılamayan örnek mezuna ait rızalı ve onaylı bir hikâye seçilir. Seçim önceki İstanbul takvim ayını kullanır ve
+seed tekrar çalışınca mevcut hikâyeyi, seçimi veya geri alınmış rızayı değiştirmez. Arşiv boşken doğrulanmış etkin
+mezunlar hikâye yazabilir, diğer üyeler deneyimlere gidebilir.

@@ -120,14 +120,6 @@ gerekçe `docs/decisions.md`'ye yazılır. Ücretli servis hiçbir satırda yokt
   Neden borç: uyarı pg@9'da hataya dönüşebilir; bütün ilişkili sorguların veya Prisma adaptörünün kesin çözümü henüz doğrulanmadı. Yukarı akış kaydı: https://github.com/prisma/orm/issues/29407.
   Kapanış ölçütü: kayıtlı ilişkili sorgu yeniden üretimi ve uygulamanın dev/e2e sunucuları uyarısız çalışır; e2e `--no-deprecation` istisnası kaldırılır, ilgili sonuç eşitliği ve kapılar geçer.
 
-- [ ] **TD-029** · P2 · Profil bağlantıları birim testi yük altında ara sıra kırmızı
-  Ne: `src/components/profile/profile.test.tsx` "bağlantılar: http ve izinsiz alan adı…" yalnız tam takım koşusunda ve işlemci çekişmesi altında
-  ara sıra düşer: adres alanı `htt` değerinde kalır, `submit()` yazılan adresin ilk üç karakterini görür; test tek başına koşunca yeşildir.
-  Kök bulunamadı: bileşende değeri önceden okuma yaması ve `waitFor` eklemek etkisiz, testin içine eşzamanlı günlük koymak sorunu gizliyor
-  (Git dışı ölçüm notu: `pm-handoff/515_R1_profil-dalga.sonuc.md`). Gerçek tarayıcıda aynı yarışın olup olmadığı ölçülmedi.
-  Neden borç: birleştirme kapısında sahte kırmızı; kapıyı baştan koşturur.
-  Kapanış ölçütü: kök bulunur ya da test `type` ile `click` arasında sağlamlaştırılır; eylem gecikmeli tarama düzeneğinde (8 koşu) kırmızı görülmez.
-
 ### Bilinçli kabul edilen sınırlar
 
 - Canlı ortam yok; imaj ve yedek geri yükleme yerelde sınandı, canlı kabul PILOT-DEPLOY kapsamında bekliyor.
