@@ -265,6 +265,122 @@ describe('Faz 2 deneme verisi (P2-14)', () => {
     expect(await db.jobPosting.count({ where: { id: { in: POSTINGS } } })).toBe(5);
   });
 
+  it('kapatılan, süresi dolan ve reddedilen örnek ilanları yayın durumuna döndürür', async () => {
+    await seedPhase2(db, NOW);
+    const moderatorId = seedUserId('departmentAdmin');
+    const later = new Date(NOW.getTime() + 45 * DAY);
+    await db.$transaction([
+      db.jobPosting.update({
+        where: { id: POSTINGS[0]! },
+        data: { status: 'CLOSED', endedAt: later, endedById: moderatorId },
+      }),
+      db.jobPosting.update({
+        where: { id: POSTINGS[1]! },
+        data: { status: 'EXPIRED', endedAt: later },
+      }),
+      db.jobPosting.update({
+        where: { id: POSTINGS[2]! },
+        data: {
+          status: 'REJECTED',
+          moderatedById: moderatorId,
+          moderatedAt: later,
+          moderationNote: 'Örnek ret gerekçesi.',
+          publishedAt: null,
+        },
+      }),
+    ]);
+
+    await seedPhase2(db, later);
+
+    const published = await db.jobPosting.findMany({ where: { id: { in: POSTINGS.slice(0, 3) } } });
+    expect(published).toHaveLength(3);
+    for (const posting of published) {
+      expect(posting).toMatchObject({
+        status: 'PUBLISHED',
+        moderatedById: moderatorId,
+        endedAt: null,
+        endedById: null,
+        moderationNote: null,
+      });
+      expect(posting.publishedAt).not.toBeNull();
+    }
+  });
+
+  it('reddedilen örnek deneyimi yayın durumuna döndürür', async () => {
+    await seedPhase2(db, NOW);
+    await db.experience.update({
+      where: { id: EXPERIENCES[0]! },
+      data: {
+        status: 'REJECTED',
+        moderationNote: 'Örnek ret gerekçesi.',
+        publishedAt: null,
+      },
+    });
+    await seedPhase2(db, NOW);
+
+    expect(await db.experience.findUniqueOrThrow({ where: { id: EXPERIENCES[0]! } })).toMatchObject(
+      {
+        status: 'PUBLISHED',
+        moderationNote: null,
+      },
+    );
+  });
+
+  it('bitiş tarihi girilen örnek pozisyonu yeniden devam eden pozisyona döndürür', async () => {
+    await seedPhase2(db, NOW);
+    await db.position.update({
+      where: { id: POSITIONS[0]! },
+      data: { isCurrent: false, endYear: 2025, endMonth: 3 },
+    });
+
+    await seedPhase2(db, NOW);
+
+    expect(await db.position.findUniqueOrThrow({ where: { id: POSITIONS[0]! } })).toMatchObject({
+      isCurrent: true,
+      endYear: null,
+      endMonth: null,
+    });
+  });
+
+  it('iptal ve ret gerekçelerini temizleyip etkinlikleri örnek durumlarına döndürür', async () => {
+    await seedPhase2(db, NOW);
+    const reviewerId = seedUserId('systemAdmin');
+    await db.$transaction([
+      db.campusEvent.update({
+        where: { id: EVENTS[0]! },
+        data: {
+          status: 'CANCELLED',
+          reviewReason: 'Örnek iptal gerekçesi.',
+          reviewedById: reviewerId,
+          reviewedAt: NOW,
+        },
+      }),
+      db.campusEvent.update({
+        where: { id: EVENTS[1]! },
+        data: {
+          status: 'REJECTED',
+          reviewReason: 'Örnek ret gerekçesi.',
+          reviewedById: reviewerId,
+          reviewedAt: NOW,
+        },
+      }),
+    ]);
+
+    await seedPhase2(db, NOW);
+
+    expect(await db.campusEvent.findUniqueOrThrow({ where: { id: EVENTS[0]! } })).toMatchObject({
+      status: 'PUBLISHED',
+      reviewedById: reviewerId,
+      reviewReason: null,
+    });
+    expect(await db.campusEvent.findUniqueOrThrow({ where: { id: EVENTS[1]! } })).toMatchObject({
+      status: 'PENDING',
+      reviewedById: null,
+      reviewedAt: null,
+      reviewReason: null,
+    });
+  });
+
   it('moderatör ekranı için incelemede ilan ve etkinlik, taslak ilan bırakır (karar izi yok)', async () => {
     await seedPhase2(db, NOW);
     const pending = await db.jobPosting.findUniqueOrThrow({ where: { id: POSTINGS[3]! } });
