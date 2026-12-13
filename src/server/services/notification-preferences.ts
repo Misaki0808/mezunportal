@@ -10,7 +10,9 @@ import {
 import type { QueuedEmail, SendDecision } from '@/server/jobs/email-core';
 import { notificationTypeForTemplate } from '@/server/rules/notification';
 import { addDays } from '@/server/rules/jobPosting';
+import { messageReminderDue } from '@/server/rules/messaging';
 import { visibleJobPostingIds } from '../repositories/job-postings';
+import { hasUnreadToRemind } from './message-reminder';
 
 export async function getNotificationPreferences(
   db: PrismaClient,
@@ -50,14 +52,16 @@ export async function setNotificationPreferences(
 }
 const SEND: SendDecision = { send: true };
 const INELIGIBLE: SendDecision = { send: false, errorCode: 'EMAIL_RECIPIENT_INELIGIBLE' };
-const stale = (errorCode: 'DIGEST_STALE' | 'JOB_MATCH_STALE' | 'APPLICATION_WINDOW_STALE') =>
-  ({ send: false, errorCode }) as const;
+const stale = (
+  errorCode:
+    'DIGEST_STALE' | 'JOB_MATCH_STALE' | 'APPLICATION_WINDOW_STALE' | 'MESSAGE_REMINDER_STALE',
+) => ({ send: false, errorCode }) as const;
 
 /**
  * Önce sınıflandır, sonra güncel kullanıcı/adres/tercihi kontrol et. Güvenlik e-postası zorunludur. Karar SEBEBİYLE döner
  * (çıkış kutusu satırının `errorCode`'u): `EMAIL_PREFERENCE_DISABLED` yalnız kullanıcı bildirimi gerçekten kapattığında;
  * alıcı artık uygun değilse `EMAIL_RECIPIENT_INELIGIBLE`; kuyruktaki içerik bayatsa `DIGEST_STALE` / `JOB_MATCH_STALE` /
- * `APPLICATION_WINDOW_STALE` (operatör "kullanıcı kapattı" sanmasın).
+ * `APPLICATION_WINDOW_STALE` / `MESSAGE_REMINDER_STALE` (operatör "kullanıcı kapattı" sanmasın).
  */
 export async function decideNotification(
   db: PrismaClient,
@@ -137,6 +141,18 @@ export async function decideNotification(
     const { hasCurrentApplicationWindow } = await import('./application-window');
     if (!(await hasCurrentApplicationWindow(db, message.recipientUserId, cycle, now)))
       return stale('APPLICATION_WINDOW_STALE');
+  }
+  if (type === 'MESSAGE_REMINDER') {
+    // Kuyrukta beklerken mesaj okunmuş/silinmiş olabilir; gecikmiş kuyrukta iki hatırlatma art arda da gitmez.
+    const userId = message.recipientUserId;
+    const last = await db.emailLog.findFirst({
+      where: { recipientUserId: userId, template: message.template, status: 'SENT' },
+      orderBy: { sentAt: 'desc' },
+      select: { sentAt: true },
+    });
+    const since = last?.sentAt ?? undefined;
+    if (!messageReminderDue(since ?? null, now)) return stale('MESSAGE_REMINDER_STALE');
+    if (!(await hasUnreadToRemind(db, now, userId, since))) return stale('MESSAGE_REMINDER_STALE');
   }
   if (type === 'MONTHLY_DIGEST') {
     const { digestCycleOfKey } = await import('../rules/digest');
