@@ -14,7 +14,7 @@ const SEEDED = {
   event: 'YBS Kariyer Sohbeti (deneme etkinliği)',
   pendingEvent: 'CV Atölyesi (inceleme bekliyor)',
   company: 'Örnek Yazılım A.Ş.',
-  sharedQuestion: 'Neden bu şirketi seçtin?',
+  interviewTip: 'Vaka sorusunda önce varsayımlarını söyle.',
 };
 
 const login = loginAs;
@@ -54,9 +54,9 @@ test('öğrenci: ilan, şirket, mülakat tüyoları, takvim ve etkinlik örnek i
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Örnek Yazılım');
   await noOverflow(page);
 
-  // Mülakat tüyoları: en az üç farklı yazardan ortak soru görünür (k-anonimlik eşiği).
+  // Mülakat tüyoları: yayımlanmış bir deneyimden gelen hazırlık önerisi tek başına görünür.
   await page.goto('/mulakat-tuyolari', { waitUntil: 'networkidle' });
-  await expect(page.getByText(SEEDED.sharedQuestion).first()).toBeVisible();
+  await expect(page.getByText(SEEDED.interviewTip).first()).toBeVisible();
   await noOverflow(page);
 
   // Başvuru takvimi sayfası hatasız açılır.

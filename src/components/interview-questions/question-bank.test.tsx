@@ -143,3 +143,14 @@ it('şirket sekmesi açıldığında şirketin anonim tüyolarını getirir', as
   expect(await screen.findByText('Önce varsayımını söyle.')).toBeVisible();
   expect(search).toHaveBeenCalledWith({ companyId: 'a' });
 });
+
+it('şirket sekmesinde geçici hata sonrası aynı şirketin tüyolarını yeniden ister', async () => {
+  search
+    .mockRejectedValueOnce(new Error('network failure'))
+    .mockResolvedValueOnce({ ok: true, data: bank() });
+  const { user } = renderUi(<CompanyQuestionCards companyId="a" />);
+  await user.click(await screen.findByRole('button', { name: 'Tekrar dene' }));
+  expect(await screen.findByText('Henüz gösterilebilecek tüyo yok.')).toBeVisible();
+  expect(search).toHaveBeenLastCalledWith({ companyId: 'a' });
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});

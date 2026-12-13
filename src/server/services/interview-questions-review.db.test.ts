@@ -83,6 +83,7 @@ it('başka kaynak yazarın Unicode adı, e-posta ve telefon türev soru ve süre
   const unsafe = [
     photo,
     'Néhirʼin görüşü nasıldı?',
+    'Nehire sor.', // Kesmesiz ek yalnız ad öneki uyarısı üretir.
     'Ｎｅｈｉｒ nasıl cevap verdi?',
     'N e h i r ne sordu?',
     'Nehir Akın sorusu nedir?',

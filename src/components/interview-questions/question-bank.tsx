@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import type { ActionResult } from '@/contracts/result';
 import { safeClientAction } from '@/lib/safe-client-action';
+import { isExpectedState } from '@/lib/expected-states';
 import { getInterviewQuestions } from '@/server/actions/interview-questions';
 import type { InterviewFilters, InterviewQuestionBank } from '@/contracts/interview-questions';
 import {
@@ -108,6 +109,12 @@ function QuestionCards({
 export function CompanyQuestionCards({ companyId }: { companyId: string }) {
   const t = useTranslations('ui.button');
   const [result, setResult] = useState<ActionResult<InterviewQuestionBank> | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  function retry() {
+    setResult(null);
+    setAttempt((previous) => previous + 1);
+  }
+
   useEffect(() => {
     // Şirketin yazarlı deneyimlerinden bağımsız olarak yalnız anonim tüyo izdüşümünü getir.
     let active = true;
@@ -117,7 +124,7 @@ export function CompanyQuestionCards({ companyId }: { companyId: string }) {
     return () => {
       active = false;
     };
-  }, [companyId]);
+  }, [companyId, attempt]);
 
   if (!result)
     return (
@@ -126,7 +133,13 @@ export function CompanyQuestionCards({ companyId }: { companyId: string }) {
         <SkeletonText />
       </div>
     );
-  if (!result.ok) return <ErrorState errorCode={result.errorCode} />;
+  if (!result.ok)
+    return (
+      <ErrorState
+        errorCode={result.errorCode}
+        onRetry={isExpectedState(result.errorCode) ? undefined : retry}
+      />
+    );
   return <QuestionCards groups={result.data.groups} />;
 }
 

@@ -196,9 +196,10 @@ Gerekçeler `docs/decisions.md`'dedir (P2-01…P2-13 kayıtları); burada yalnı
   onayı başka kaynağın bekleyenini kapatmaz. İlan yazarı (`CONTACT_REQUEST`) ve aday (opak `seekerRef`) kullanıcı kimliğiyle anılmaz.
 - **Rıza sorgu anında denetlenir:** `JOB_SEEKER_VISIBILITY` geri alınınca kart aynı anda hiçbir yanıtta yoktur (son rıza satırı + güncel sürüm);
   ödül yayını ve hikâye yayını rızaları da geri alınca içeriği kapatır. İsteğe bağlı rıza yokken özellik çalışmaz, hesap kilitlenmez.
-- **k-anonimlik ve küçük sayı:** şirket sayfasında çalışan/geçmiş çalışan hücresi 3 kişinin altında gizli; soru grubu en az 3 farklı yazardan;
-  başvuru takvimi dağılımı en az 3 farklı yazarlı; ilan erişim ve yayın sayıları 3'ün altında gizli; girişsiz tanıtım sayısı ≥ 3.
-  Eşikler satıra değil **farklı yazara** bakar.
+- **k-anonimlik ve küçük sayı:** şirket sayfasındaki çalışan/geçmiş çalışan hücresi ve başvuru takvimi dağılımı en az 3 farklı yazarla
+  gösterilir. İlan erişim ve yayın sayıları ile girişsiz tanıtım sayıları 3'ün altında gizlenir.
+- **Mülakat tüyoları:** yayımlanmış deneyimlerden gelen tüyolar şirket bazında tek tek ve anonim gösterilir. Tüyo yanıtı yazar bilgisi
+  veya kaynak deneyim kimliği içermez. Metin içi ad süzgeci yardımcı denetimdir. Asıl güvence yayımdan önceki moderasyondur.
 - **Kesişim önlemi:** aynı üniversitede anonim deneyim varsa mentor/çalışan/dönem/takvim kesitleri birlikte bastırılır; kesişen kümelerin
   farkından anonim yazar çıkarılamaz. Popüler sıralama anonim deneyimden etkilenmez.
 - **Çift rol (aynı kişi hem öğrenci hem mezun/akademisyen):** arama yetkisi yalnız doğrulanmış etkin **mezun** üyelikten gelir (öğrenci üyeliği kapsamı
