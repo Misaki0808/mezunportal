@@ -187,7 +187,12 @@ test('SSS arşivinde eski soran ve cevaplayan HTML ve RSC yanıtına girmez', as
     for (const secret of ['ARSIVSORAN575', 'ARSIVCEVAPLAYAN575', author.id, mentor.id])
       expect(body).not.toContain(secret);
   }
-  await page.goto(`/havuz/${old.id}`);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/havuz');
+  const archiveLink = page.getByRole('link', { name: old.question, exact: true });
+  await expect(archiveLink).toBeVisible();
+  expect((await archiveLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await archiveLink.click();
   await expect(page.getByText('SSS arşivi').first()).toBeVisible();
   const redirect = await page.request.get(`/sss/${old.id}`, { maxRedirects: 0 });
   expect(redirect.status()).toBe(308);

@@ -20,6 +20,17 @@ test('mentor bul: liste, mobil filtre alt sayfası, çip, boş durum ve geçersi
     expect.stringMatching(/@|\+90/),
   );
 
+  const quickFilters = page.getByRole('group', { name: 'Hızlı filtreler' });
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const fits = await quickFilters.evaluate((group) => group.scrollWidth <= group.clientWidth + 1);
+    expect(fits, `${width} px hızlı filtreler`).toBe(true);
+    for (const chip of await quickFilters.getByRole('button').all()) {
+      const box = await chip.boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+
   // Mobilde alt sayfa: geçersiz girdi alt sayfayı kapatmaz, hata alanın altında görünür.
   await page.getByRole('button', { name: 'Filtreler', exact: true }).click();
   const sheet = page.getByRole('dialog');

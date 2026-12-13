@@ -210,6 +210,31 @@ export function ConversationThread({
     void actions.markRead({ conversationId: thread.id, upTo: thread.lastPosition });
   }, [actions, gone, thread.id, thread.lastPosition, thread.view]);
 
+  // Klavye açılınca eylem çubuğu akışa döner. Odaklı mesaj alanını yeni görünümde tut.
+  useEffect(() => {
+    let frame = 0;
+    const viewport = window.visualViewport;
+    const reveal = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const field = bodyRef.current;
+        if (
+          field === document.activeElement &&
+          document.documentElement.dataset.keyboard === 'open'
+        ) {
+          field?.scrollIntoView?.({ block: 'nearest' });
+        }
+      });
+    };
+    window.addEventListener('resize', reveal);
+    viewport?.addEventListener('resize', reveal);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', reveal);
+      viewport?.removeEventListener('resize', reveal);
+    };
+  }, []);
+
   // Sayfanın altındaysa yeni mesajda en alta kay; kullanıcı yukarı kaydırdıysa yerinde bırak.
   useEffect(() => {
     const onScroll = () => {

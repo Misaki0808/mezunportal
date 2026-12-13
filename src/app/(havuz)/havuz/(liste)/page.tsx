@@ -1,6 +1,14 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Button, buttonClasses, EmptyState, ErrorState, Input, PageHeader } from '@/components/ui';
+import {
+  Button,
+  buttonClasses,
+  EmptyState,
+  ErrorState,
+  Input,
+  PageHeader,
+  Select,
+} from '@/components/ui';
 import { HavuzPagination } from '@/components/havuz/havuz-pagination';
 import { HAVUZ_CATEGORIES, searchHavuzSchema } from '@/contracts/havuz';
 import { havuzDepartmentOptions, searchHavuz } from '@/server/actions/havuz';
@@ -35,6 +43,9 @@ export default async function HavuzPage({ searchParams }: { searchParams: Promis
     for (const [key, value] of Object.entries(values)) if (value) params.set(key, value);
     return `/havuz${params.size ? `?${params}` : ''}`;
   };
+  const sortLinkClass =
+    buttonClasses({ variant: 'secondary' }) +
+    ' aria-[current=page]:border-primary aria-[current=page]:bg-primary-soft aria-[current=page]:text-on-primary-soft';
   return (
     <div className="flex w-full min-w-0 max-w-4xl flex-col gap-5">
       <PageHeader
@@ -50,16 +61,14 @@ export default async function HavuzPage({ searchParams }: { searchParams: Promis
         <Link
           aria-current={filter.sort === 'RECENT' ? 'page' : undefined}
           href={href({ sort: undefined, page: undefined })}
-          className={buttonClasses({ variant: filter.sort === 'RECENT' ? 'primary' : 'secondary' })}
+          className={sortLinkClass}
         >
           {t('latest')}
         </Link>
         <Link
           aria-current={filter.sort === 'POPULAR' ? 'page' : undefined}
           href={href({ sort: 'POPULAR', page: undefined })}
-          className={buttonClasses({
-            variant: filter.sort === 'POPULAR' ? 'primary' : 'secondary',
-          })}
+          className={sortLinkClass}
         >
           {t('popular')}
         </Link>
@@ -76,36 +85,30 @@ export default async function HavuzPage({ searchParams }: { searchParams: Promis
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           {t('category')}
-          <select
-            name="category"
-            defaultValue={filter.category ?? ''}
-            className="min-h-11 min-w-0 rounded-control border border-border bg-surface px-3 text-base"
-          >
+          <Select name="category" defaultValue={filter.category ?? ''}>
             <option value="">{t('categoryAll')}</option>
             {HAVUZ_CATEGORIES.map((category) => (
               <option value={category} key={category}>
                 {t(`categories.${category}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           {t('department')}
-          <select
-            name="departmentId"
-            defaultValue={filter.departmentId ?? ''}
-            className="min-h-11 min-w-0 rounded-control border border-border bg-surface px-3 text-base"
-          >
+          <Select name="departmentId" defaultValue={filter.departmentId ?? ''}>
             <option value="">{t('departmentAll')}</option>
             {departments.data.map((department) => (
               <option key={department.id} value={department.id}>
                 {department.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {filter.sort === 'POPULAR' && <input type="hidden" name="sort" value="POPULAR" />}
-        <Button type="submit">{t('searchAction')}</Button>
+        <Button type="submit" variant="secondary">
+          {t('searchAction')}
+        </Button>
       </form>
       {filter.departmentId && <p className="text-sm text-fg-muted">{t('archiveFilterNotice')}</p>}
       {result.data.items.length === 0 ? (
@@ -120,7 +123,7 @@ export default async function HavuzPage({ searchParams }: { searchParams: Promis
               <article className="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface p-4 shadow-card">
                 <Link
                   href={`/havuz/${item.id}`}
-                  className="text-lg font-semibold text-fg [overflow-wrap:anywhere]"
+                  className="flex min-h-11 items-center text-lg font-semibold text-fg [overflow-wrap:anywhere]"
                 >
                   {item.text}
                 </Link>

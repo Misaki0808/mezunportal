@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import { captureFocus, rescueFocus } from '@/components/ui/focus-rescue';
 import type { ActionResult } from '@/contracts/result';
 import { safeClientAction } from '@/lib/safe-client-action';
 import { isExpectedState } from '@/lib/expected-states';
@@ -111,8 +112,13 @@ export function CompanyQuestionCards({ companyId }: { companyId: string }) {
   const [result, setResult] = useState<ActionResult<InterviewQuestionBank> | null>(null);
   const [attempt, setAttempt] = useState(0);
   function retry() {
+    const trigger = captureFocus();
+    const panel = trigger?.closest<HTMLElement>('[role="tabpanel"]');
     setResult(null);
     setAttempt((previous) => previous + 1);
+    rescueFocus(trigger, {
+      target: () => (panel?.isConnected && !panel.hidden ? panel : null),
+    });
   }
 
   useEffect(() => {

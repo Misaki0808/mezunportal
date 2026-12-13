@@ -721,10 +721,10 @@
   "mentors": {
     "eyebrow": "MENTORLAR",
     "title": "Mentor bul",
-    "description": "Mezun, akademisyen ve öğrenci mentorlar burada. Müsait olanları süzüp randevu ya da iletişim isteyebilirsin.",
+    "description": "Müsait mentorları bul, randevu ya da iletişim iste.",
     "resultsHeading": "Mentorlar",
     "search": "Mentor ara",
-    "searchPlaceholder": "Ad, şirket veya unvan ara",
+    "searchPlaceholder": "Ad, şirket, unvan",
     "searchButton": "Ara",
     "filters": {
       "mentorTypes": "Mentor türü",
@@ -734,6 +734,7 @@
       "experienceTypes": "Deneyim türü",
       "meetingModes": "Görüşme biçimi",
       "onlyAvailable": "Yalnız müsait olanlar",
+      "onlyAvailableQuick": "Müsait olanlar",
       "onlyAvailableHint": "Ara vermiş ya da bu ay kapasitesi dolan mentorlar gizlenir.",
       "all": "Tümü",
       "noSectors": "Henüz seçilebilir sektör yok.",
@@ -3137,6 +3138,7 @@
       "browseExperiences": "Deneyimlere bak",
       "findMentor": "Mentor bul",
       "open": "Aç",
+      "openFor": "{name} ile {date} görüşmesini aç",
       "more": "Daha fazla göster",
       "settings": "Mentor ayarlarım",
       "expires": "Yanıt son tarihi: {date}",

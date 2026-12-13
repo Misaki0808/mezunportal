@@ -298,7 +298,7 @@ export function MentorDirectory({
     go(next);
   };
   const chipClass = (selected: boolean) =>
-    `press-control inline-flex min-h-11 shrink-0 items-center rounded-full border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'border-primary bg-primary text-on-primary' : 'border-border-control bg-surface text-fg'}`;
+    `press-control inline-flex min-h-11 shrink-0 items-center rounded-full border px-2 text-sm font-semibold lg:px-3 focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'border-primary bg-primary text-on-primary' : 'border-border-control bg-surface text-fg'}`;
   const close = () => {
     setDraft(filter);
     setOpen(false);
@@ -314,12 +314,22 @@ export function MentorDirectory({
   return (
     <div className="w-full">
       <PageHeader eyebrow={t('eyebrow')} title={t('title')} description={t('description')} />
-      <div className="mt-6 flex min-w-0 flex-wrap items-start gap-2">
+      <div className="mt-4 flex min-w-0 flex-wrap items-start gap-2 sm:mt-6">
         <SearchBar
           className="min-w-0 flex-[1_1_100%] !rounded-none !border-0 !bg-transparent !p-0 !shadow-none lg:flex-[1_1_15rem]"
           label={t('search')}
           hint={t('searchPlaceholder')}
           submitLabel={t('searchButton')}
+          submitVariant="secondary"
+          trailing={
+            <Button
+              variant="secondary"
+              className="shrink-0 lg:hidden"
+              onClick={() => setOpen(true)}
+            >
+              {t('filters.button')}
+            </Button>
+          }
           error={invalid && userTextLength(query) === 1 ? t('filters.invalid') : undefined}
           pendingReason={pending ? directory('loading') : undefined}
           onSubmit={(event) => {
@@ -336,18 +346,20 @@ export function MentorDirectory({
           }}
         />
         <div
-          className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-2 lg:flex-[2_1_38rem]"
+          className="flex min-w-0 flex-[1_1_100%] flex-wrap items-center gap-1.5 lg:flex-[2_1_38rem] lg:flex-nowrap lg:gap-2 lg:overflow-x-auto lg:pb-2"
           role="group"
           aria-label={t('filters.quick')}
         >
           <button
             type="button"
+            aria-label={t('filters.onlyAvailable')}
             aria-pressed={filter.onlyAvailable === true}
             disabled={pending}
             className={chipClass(filter.onlyAvailable === true)}
             onClick={() => quickToggle('onlyAvailable')}
           >
-            {t('filters.onlyAvailable')}
+            <span className="lg:hidden">{t('filters.onlyAvailableQuick')}</span>
+            <span className="hidden lg:inline">{t('filters.onlyAvailable')}</span>
           </button>
           {MENTOR_TYPES.map((value) => (
             <button
@@ -366,7 +378,7 @@ export function MentorDirectory({
               <span>{t('filters.sector')}</span>
               <span className="relative inline-flex">
                 <select
-                  className="min-h-11 max-w-40 appearance-none rounded-full border border-border-control bg-surface py-2 pr-8 pl-3 text-base text-fg"
+                  className="min-h-11 max-w-36 appearance-none rounded-full border border-border-control bg-surface py-2 pr-8 pl-3 text-base text-fg lg:max-w-40"
                   value={filter.sectorId ?? ''}
                   disabled={pending}
                   onChange={(event) => {
@@ -395,9 +407,6 @@ export function MentorDirectory({
             </label>
           )}
         </div>
-        <Button variant="secondary" className="shrink-0 lg:hidden" onClick={() => setOpen(true)}>
-          {t('filters.button')}
-        </Button>
       </div>
       <details className="mt-2 hidden lg:block">
         <summary className="press-control inline-flex min-h-11 cursor-pointer items-center font-semibold text-primary">

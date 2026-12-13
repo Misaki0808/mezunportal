@@ -888,7 +888,10 @@ describe('randevularım', () => {
     );
     expect(screen.getByText('Yanıt bekliyor')).toBeInTheDocument();
     expect(screen.getByText('10:00 – 10:30')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Aç' })).toHaveAttribute('href', '/randevular/a1');
+    expect(screen.getByRole('link', { name: /Deniz Aksoy ile .* görüşmesini aç/ })).toHaveAttribute(
+      'href',
+      '/randevular/a1',
+    );
     expect(screen.getByRole('link', { name: 'Mentor ayarlarım' })).toHaveAttribute(
       'href',
       '/mentor/ayarlar',
@@ -948,10 +951,9 @@ describe('randevularım', () => {
     expect(within(row).getByText('3')).toBeInTheDocument();
     expect(within(row).getByRole('heading', { level: 3 })).toBeInTheDocument();
     expect(within(row).getAllByRole('link')).toHaveLength(1);
-    expect(within(row).getByRole('link', { name: 'Aç' })).toHaveAttribute(
-      'href',
-      '/randevular/old',
-    );
+    expect(
+      within(row).getByRole('link', { name: /Deniz Aksoy ile 3 Mart 2020.* görüşmesini aç/i }),
+    ).toHaveAttribute('href', '/randevular/old');
   });
 
   it('boş durumlar yönlendirir', async () => {

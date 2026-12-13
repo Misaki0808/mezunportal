@@ -134,7 +134,6 @@ test('istek → kabul → mesaj → hafif yenileme → okundu ve silme;390/1440'
     await composer.focus();
     await page.setViewportSize({ width: 390, height: 500 });
     await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'open');
-    await composer.evaluate((node) => node.scrollIntoView({ block: 'nearest' }));
     // Odak/kaydırma sonrası aynı yerleşim ölçümünde alanın tamamı görünür olmalı.
     await expect
       .poll(async () => {

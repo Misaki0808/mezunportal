@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useId, useState } from 'react';
+import { useId, useState, type ComponentProps } from 'react';
 import type {
   JobPostingFilterOptions,
   JobPostingSection,
@@ -27,6 +27,7 @@ type Props = {
   section: JobPostingSection;
   options: JobPostingFilterOptions;
   sectors: readonly { id: string; name: string }[];
+  searchVariant?: ComponentProps<typeof SearchBar>['submitVariant'];
 };
 
 /** Geniş ekranda yonga kümelerinin görünen adı; kümeyi adlandıran metin yongaların kendisidir (telefonda yer kaplamaz). */
@@ -37,7 +38,7 @@ const GROUP_LABEL = 'hidden text-sm font-semibold text-fg-muted lg:inline';
  * "Diğer filtreler"de (telefonda alt sayfa, ≥ lg'de açılır bölüm). Seçili her süzgeç kartın altında etiket olur. Durum adrestedir
  * (GET parametreleri); kart yalnız sunumdur.
  */
-export function PostingFilters({ filters, section, options, sectors }: Props) {
+export function PostingFilters({ filters, section, options, sectors, searchVariant }: Props) {
   const t = useTranslations('jobs');
   const active = useTranslations('ui.activeFilters');
   const filterFormId = useId();
@@ -199,6 +200,7 @@ export function PostingFilters({ filters, section, options, sectors }: Props) {
         hint={t('searchPlaceholder')}
         error={queryError ? t('searchInvalid') : undefined}
         submitLabel={t('searchButton')}
+        submitVariant={searchVariant}
         pendingReason={navigating ? t('loading') : undefined}
         onSubmit={() => setNavigating(true)}
         input={{

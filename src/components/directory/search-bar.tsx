@@ -19,6 +19,7 @@ type Props = {
   /** Ne yazılabileceğinin ipucu: yer tutucuda görünür ve ekran okuyucuya açıklama olarak verilir (ayrı satır kaplamaz). */
   hint?: string;
   submitLabel: string;
+  submitVariant?: ComponentProps<typeof Button>['variant'];
   /** Alanın altında, alanla ilişkili (`aria-describedby`) ve canlı bölgede gösterilen hata. */
   error?: string;
   /** Satırın sonuna, "Ara"nın yanına girer (örn. telefonda "Filtreler" düğmesi). */
@@ -56,6 +57,7 @@ export function SearchBar({
   label,
   hint,
   submitLabel,
+  submitVariant,
   error,
   trailing,
   wideTrailing = false,
@@ -98,6 +100,7 @@ export function SearchBar({
         />
         <Button
           type="submit"
+          variant={submitVariant}
           className="shrink-0 whitespace-nowrap"
           loading={Boolean(pendingReason)}
           {...(pendingReason

@@ -29,7 +29,7 @@ export function PostingCard({ posting }: { posting: JobPostingCard }) {
     <Card
       as="article"
       padding="none"
-      className="group flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface p-2 shadow-sm sm:gap-5 transition hover:-translate-y-0.5 hover:shadow-md motion-reduce:transform-none sm:p-6"
+      className="group flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface p-2 shadow-sm transition-[translate,box-shadow] hover:-translate-y-0.5 sm:gap-5 hover:shadow-md motion-reduce:transform-none sm:p-6"
     >
       <div className="flex min-w-0 items-start gap-3 sm:gap-4">
         <IconChip
@@ -250,7 +250,13 @@ export function PostingList({
         )}
       </header>
       <SectionTabs filters={filters} page={page} />
-      <PostingFilters filters={filters} section={section} options={options} sectors={sectors} />
+      <PostingFilters
+        filters={filters}
+        section={section}
+        options={options}
+        sectors={sectors}
+        searchVariant={canPost ? 'secondary' : undefined}
+      />
       {(page.total > 0 || filtered) && (
         <p className="mb-2 font-semibold text-fg sm:mb-4">{t('results', { count: page.total })}</p>
       )}
