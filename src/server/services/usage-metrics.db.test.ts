@@ -24,6 +24,7 @@ import {
   settleEvents,
   type EventDb,
 } from './event';
+import { respondMessageRequest, startConversation } from './messaging';
 import { exportUsageMetrics, getUsageMetrics } from './usage-metrics';
 
 const db = createTestPrisma();
@@ -633,5 +634,395 @@ describe('Excel toplu aktarım', () => {
     expect(await db.adminAuditLog.count({ where: { actorId: admin, action: 'DATA_EXPORT' } })).toBe(
       10,
     );
+  });
+});
+
+describe('özellik kullanım toplamları', () => {
+  const visibleAt = new Date(IN.getTime() + 15 * 60_000);
+  const now = () => TO;
+  const featureTotals = async (
+    admin: string,
+    filters: Partial<Parameters<typeof getUsageMetrics>[2]> = {},
+  ) => (await getUsageMetrics({ db, now }, admin, { ...range, ...filters })).featureTotals;
+
+  function question(authorId: string, departmentIdAtWrite: string, createdAt = IN) {
+    return db.havuzQuestion.create({
+      data: {
+        authorId,
+        departmentIdAtWrite,
+        text: 'Sentetik soru içeriği',
+        status: 'PUBLISHED',
+        publishedAt: visibleAt,
+        visibleAt: new Date(createdAt.getTime() + 15 * 60_000),
+        createdAt,
+      },
+    });
+  }
+
+  it('özelliklerin sayıları doğru, Excel aynı sayıları ve yalnız toplu veriyi verir', async () => {
+    const inst = await createInstitution(db);
+    const admin = await adminOf('DEPARTMENT', inst);
+    const departmentId = inst.deptA1;
+    const company = await db.company.create({
+      data: { name: 'Sentetik firma', normalizedName: randomUUID() },
+    });
+    for (const ratingHalf of [7, 8, 9]) {
+      const student = await member(departmentId);
+      const mentor = await member(departmentId);
+      const other = await member(departmentId);
+      const { id: questionId } = await question(student, departmentId);
+      await db.havuzAnswer.createMany({
+        data: [mentor, other].map((authorId) => ({
+          authorId,
+          questionId,
+          departmentIdAtWrite: departmentId,
+          text: 'Sentetik cevap içeriği',
+          status: 'PUBLISHED',
+          isSelected: authorId === mentor,
+          visibleAt,
+          publishedAt: visibleAt,
+          createdAt: IN,
+        })),
+      });
+
+      for (const [target, status] of [
+        [mentor, 'ACCEPTED'],
+        [other, 'DECLINED'],
+      ] as const) {
+        const c = await db.conversation.create({
+          data: {
+            pairKey: [student, target].sort().join(':'),
+            initiatorId: student,
+            status,
+            createdAt: IN,
+            decidedAt: visibleAt,
+            members: { create: [{ userId: student }, { userId: target }] },
+          },
+        });
+        if (status === 'ACCEPTED') {
+          await db.message.createMany({
+            data: [
+              { position: 1, body: 'Sentetik mesaj içeriği', deletedAt: null },
+              { position: 2, body: null, deletedAt: IN },
+            ].map((message) => ({
+              ...message,
+              conversationId: c.id,
+              senderId: student,
+              createdAt: visibleAt,
+            })),
+          });
+        }
+      }
+
+      for (const status of ['PENDING', 'VERIFIED', 'REJECTED'] as const) {
+        const userId = await createUser(db);
+        const account = await db.companyAccount.create({
+          data: {
+            userId,
+            companyId: company.id,
+            departmentId,
+            contactTitle: 'Sentetik yetkili',
+            status,
+            createdAt: IN,
+            reviewedById: status === 'PENDING' ? null : admin,
+            reviewedAt: status === 'PENDING' ? null : visibleAt,
+            rejectReason: status === 'REJECTED' ? 'Sentetik ret gerekçesi' : null,
+          },
+        });
+        if (status !== 'VERIFIED') continue;
+        await db.contactRequest.create({
+          data: {
+            requesterCompanyId: account.id,
+            requesterId: userId,
+            targetId: student,
+            fields: ['EMAIL'],
+            createdAt: IN,
+          },
+        });
+        const posting = {
+          departmentIdAtWrite: departmentId,
+          title: 'Sentetik ilan',
+          organizationName: 'Sentetik firma',
+          description: 'Bu örnek ilan metni metrik testine aittir.',
+          isRemote: true,
+          deadlineOn: TO,
+          status: 'PUBLISHED',
+          createdAt: IN,
+          submittedAt: IN,
+          moderatedById: admin,
+          moderatedAt: IN,
+          publishedAt: IN,
+        } as const;
+        await db.jobPosting.createMany({
+          data: [
+            { ...posting, authorId: student, applyMethod: 'CONTACT_REQUEST' },
+            {
+              ...posting,
+              authorId: mentor,
+              applyMethod: 'URL',
+              applyUrl: 'https://example.invalid/ilan',
+            },
+            {
+              ...posting,
+              authorId: userId,
+              companyId: company.id,
+              companyAccountId: account.id,
+              applyMethod: 'URL',
+              applyUrl: 'https://example.invalid/firma-ilani',
+            },
+          ],
+        });
+      }
+
+      const appointment = await db.appointment.create({
+        data: {
+          mentorId: mentor,
+          menteeId: student,
+          startsAt: IN,
+          endsAt: visibleAt,
+          expiresAt: IN,
+          decidedAt: IN,
+          status: 'COMPLETED',
+          mode: 'ONLINE',
+        },
+      });
+      await db.sessionFeedback.create({
+        data: {
+          appointmentId: appointment.id,
+          authorId: student,
+          happened: true,
+          ratingHalf,
+          createdAt: new Date(visibleAt.getTime() + 3600_000),
+          note: 'Sentetik geri bildirim içeriği',
+        },
+      });
+    }
+
+    const report = await getUsageMetrics({ db, now }, admin, range);
+    expect(report.featureTotals).toEqual({
+      havuzQuestions: 3,
+      havuzAnswers: 6,
+      havuzSelectedAnswers: 3,
+      messageRequests: 6,
+      messageRequestsAccepted: 3,
+      messageRequestsDeclined: 3,
+      appointmentConversations: 0,
+      activeConversations: 3,
+      messages: 3,
+      companyApplications: 9,
+      companyApplicationsPending: 3,
+      companyApplicationsApproved: 3,
+      companyApplicationsRejected: 3,
+      companyContactRequests: 3,
+      companyExternalPostings: 3,
+      studentMentorMeetings: 3,
+      personalPostings: 3,
+      externalPostings: 6,
+      feedbackResponseRate: 0.5,
+      feedbackAverageRating: 4,
+    });
+    expect(await featureTotals(admin, { types: ['LOGIN'] })).toBeNull();
+    const { bytes } = await exportUsageMetrics({ db, now }, admin, range);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(bytes as unknown as ArrayBuffer);
+    const summary = workbook.getWorksheet('Özet')!;
+    const values = new Map<string, unknown>();
+    summary.eachRow((row) => values.set(row.getCell(1).text, row.getCell(2).value));
+    expect(values.get('Seçilen Havuz cevapları')).toBe(3);
+    expect(values.get('Randevu sonrası açılan sohbet')).toBe(0);
+    expect(values.get('Geri bildirim yanıt oranı')).toBe(0.5);
+    expect(values.get('Ortalama geri bildirim puanı')).toBe(4);
+    expect(JSON.stringify(summary.getSheetValues())).not.toMatch(/Sentetik|example\.invalid/);
+  });
+
+  it('randevulu açılışı istekten ayrı sayar ve kabul edilmiş gerçek isteği istek toplamına alır', async () => {
+    const inst = await createInstitution(db);
+    const admin = await adminOf('DEPARTMENT', inst);
+    const at = new Date();
+    const dates = {
+      from: new Date(at.getTime() - 3600_000),
+      to: new Date(at.getTime() + 3600_000),
+    };
+    const senders: string[] = [];
+    const addMember = async () => {
+      const userId = await member(inst.deptA1);
+      await grantRequiredConsents(db, userId);
+      return userId;
+    };
+    for (let index = 0; index < 3; index++) {
+      const student = await addMember();
+      const mentor = await addMember();
+      senders.push(student);
+      await db.appointment.create({
+        data: {
+          mentorId: mentor,
+          menteeId: student,
+          startsAt: at,
+          endsAt: new Date(at.getTime() + 30 * 60_000),
+          expiresAt: at,
+          decidedAt: at,
+          status: 'CONFIRMED',
+          mode: 'ONLINE',
+        },
+      });
+      const direct = await startConversation(
+        db,
+        student,
+        { targetUserId: mentor, body: 'Sentetik randevu mesajı' },
+        at,
+      );
+      expect(direct.mode).toBe('DIRECT');
+      const timing = await db.conversation.findUniqueOrThrow({
+        where: { id: direct.conversationId },
+        select: { createdAt: true, decidedAt: true },
+      });
+      expect(timing).toEqual({ createdAt: at, decidedAt: at });
+      if (index === 0) {
+        // Önceki sürümde DB'nin açılış saati, uygulamanın karar saatinden sonra yazılıyordu.
+        await db.conversation.update({
+          where: { id: direct.conversationId },
+          data: { createdAt: new Date(at.getTime() + 1) },
+        });
+      }
+    }
+    expect(await featureTotals(admin, dates)).toMatchObject({
+      appointmentConversations: 3,
+      messageRequests: 0,
+      messageRequestsAccepted: 0,
+    });
+
+    for (const student of senders) {
+      const target = await addMember();
+      const request = await startConversation(
+        db,
+        student,
+        { targetUserId: target, body: 'Sentetik mesaj isteği' },
+        at,
+      );
+      expect(request.mode).toBe('REQUEST');
+      const { createdAt } = await db.conversation.findUniqueOrThrow({
+        where: { id: request.conversationId },
+        select: { createdAt: true },
+      });
+      await respondMessageRequest(
+        db,
+        target,
+        { conversationId: request.conversationId, decision: 'ACCEPT' },
+        new Date(createdAt.getTime() + 1000),
+      );
+    }
+    expect(await featureTotals(admin, dates)).toMatchObject({
+      appointmentConversations: 3,
+      messageRequests: 3,
+      messageRequestsAccepted: 3,
+    });
+  });
+
+  it('öğrenci mentor mezun olduğunda tamamlanan görüşmeyi geçmiş dönemden çıkarmaz', async () => {
+    const inst = await createInstitution(db);
+    const admin = await adminOf('DEPARTMENT', inst);
+    const mentors = [];
+    for (let index = 0; index < 3; index++) {
+      const mentor = await member(inst.deptA1);
+      const menteeId = await member(inst.deptA1);
+      mentors.push(mentor);
+      await db.appointment.create({
+        data: {
+          mentorId: mentor,
+          menteeId,
+          startsAt: IN,
+          endsAt: visibleAt,
+          expiresAt: IN,
+          decidedAt: IN,
+          status: 'COMPLETED',
+          mode: 'ONLINE',
+        },
+      });
+    }
+
+    expect(await featureTotals(admin)).toMatchObject({ studentMentorMeetings: 3 });
+    await db.membership.updateMany({
+      where: { userId: { in: mentors }, role: 'STUDENT' },
+      data: { endedAt: TO },
+    });
+    for (const mentor of mentors) {
+      await addMembership(db, {
+        userId: mentor,
+        departmentId: inst.deptA1,
+        role: 'ALUMNI',
+        graduationYear: 2031,
+        verifiedById: admin,
+      });
+    }
+    expect(await featureTotals(admin)).toMatchObject({ studentMentorMeetings: 3 });
+  });
+
+  it('seçilen Havuz cevabı gizliyse cevap toplamını da gizler', async () => {
+    const inst = await createInstitution(db);
+    const admin = await adminOf('DEPARTMENT', inst);
+    const author = await member(inst.deptA1);
+    const { id: questionId } = await question(author, inst.deptA1);
+    for (let index = 0; index < 4; index++) {
+      await db.havuzAnswer.create({
+        data: {
+          questionId,
+          authorId: await member(inst.deptA1),
+          departmentIdAtWrite: inst.deptA1,
+          text: 'Sentetik cevap içeriği',
+          status: 'PUBLISHED',
+          isSelected: index === 0,
+          visibleAt,
+          publishedAt: visibleAt,
+          createdAt: IN,
+        },
+      });
+    }
+    expect(await featureTotals(admin)).toMatchObject({
+      havuzAnswers: null,
+      havuzSelectedAnswers: null,
+    });
+  });
+
+  it('yarı açık dönem, bölüm kapsamı, askı, silme ve küçük grup bastırması beraber uygulanır', async () => {
+    const inst = await createInstitution(db);
+    const admin = await adminOf('DEPARTMENT', inst);
+    const system = await adminOf('SYSTEM', inst);
+    const authors = await Promise.all(Array.from({ length: 3 }, () => member(inst.deptA1)));
+    for (const author of authors) await question(author, inst.deptA1);
+    const rejected = await question(authors[0]!, inst.deptA1);
+    await db.havuzQuestion.update({ where: { id: rejected.id }, data: { status: 'REJECTED' } });
+    const lateAuthor = await member(inst.deptA1);
+    await db.havuzQuestion.create({
+      data: {
+        authorId: lateAuthor,
+        departmentIdAtWrite: inst.deptA1,
+        text: 'Bitiş sınırındaki soru',
+        visibleAt: new Date(TO.getTime() + 15 * 60_000),
+        createdAt: TO,
+      },
+    });
+    const excluded = await member(inst.deptA1);
+    const suspended = await member(inst.deptA1);
+    const deleted = await member(inst.deptA1);
+    await question(excluded, inst.deptA1).then(({ id }) =>
+      db.havuzQuestion.update({ where: { id }, data: { status: 'DELETED' } }),
+    );
+    await question(suspended, inst.deptA1);
+    await question(deleted, inst.deptA1);
+    await db.user.update({ where: { id: suspended }, data: { banned: true } });
+    await db.user.update({ where: { id: deleted }, data: { deletedAt: IN } });
+    const outsider = await member(inst.deptB1);
+    await question(outsider, inst.deptB1);
+    await question(outsider, inst.deptB1);
+    await question(outsider, inst.deptB1);
+
+    expect(await featureTotals(admin)).toMatchObject({ havuzQuestions: 3 });
+    expect(await featureTotals(admin, { departmentId: inst.deptB1 })).toMatchObject({
+      havuzQuestions: 0,
+    });
+    expect(await featureTotals(system, { departmentId: inst.deptB1 })).toMatchObject({
+      havuzQuestions: null,
+    });
+    expect(await featureTotals(system)).toMatchObject({ havuzQuestions: null });
   });
 });
