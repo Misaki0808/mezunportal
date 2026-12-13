@@ -596,6 +596,13 @@
   },
   "ui": {
     "namedAction": "{action}: {target}",
+    "activeFilters": {
+      "label": "Etkin filtreler",
+      "remove": "{label} filtresini kaldır",
+      "clear": "Filtreleri temizle",
+      "value": "{name}: {value}",
+      "search": "Arama"
+    },
     "button": {
       "loading": "Yükleniyor"
     },
@@ -732,7 +739,9 @@
       "noSectors": "Henüz seçilebilir sektör yok.",
       "invalid": "En az 2 karakter yaz.",
       "skill": "Beceri",
-      "more": "Diğer filtreler"
+      "more": "Diğer filtreler",
+      "button": "Filtreler",
+      "quick": "Hızlı filtreler"
     },
     "types": {
       "ALUMNI": "Mezun",
@@ -3677,8 +3686,10 @@
     "teamName": "Girişim / ekip adı (isteğe bağlı)",
     "search": "Pozisyon veya kurum ara",
     "searchButton": "Ara",
-    "filters": "Filtreler",
-    "clear": "Filtreleri temizle",
+    "moreFilters": "Diğer filtreler",
+    "quickFilters": "Hızlı filtreler",
+    "workMode": "Çalışma biçimi",
+    "kindShort": "Tür",
     "department": "Hedef bölüm",
     "sector": "Sektör",
     "company": "Kurum",
@@ -3688,7 +3699,6 @@
     "INTERNSHIP": "Staj",
     "JOB": "İş",
     "PROJECT": "Proje / ekip arkadaşı",
-    "remote": "Uzaktan çalışma",
     "withinDays": "Kalan süre",
     "anyTime": "Her zaman",
     "sevenDays": "Son 7 gün",

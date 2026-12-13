@@ -118,27 +118,35 @@ test('arama adresi boş alan taşımaz: ilanlar, deneyimler, şirketler ve filtr
     );
   }
 
+  // Kartta tür yongası hemen uygulanır; az kullanılanlar alt sayfadan gelir, boş alanlar adrese girmez.
   await page.goto('/ilanlar?tur=disaridan');
   await waitForHydratedForm(page, 'Ara');
-  await page.getByRole('button', { name: /^Filtreler/ }).click();
+  await page.getByRole('button', { name: 'Staj', exact: true }).click();
+  await page.waitForURL(/kind=INTERNSHIP/);
+  expect(query()).toEqual({ tur: 'disaridan', kind: 'INTERNSHIP' });
+  await waitForHydratedForm(page, 'Ara');
+  await page.getByRole('button', { name: 'Diğer filtreler' }).click();
   const sheet = page.locator('dialog[open]');
-  const kind = sheet.locator('select[name="kind"]');
-  const [firstKind] = await kind
-    .locator('option')
-    .evaluateAll((options) =>
-      options.map((option) => (option as HTMLOptionElement).value).filter(Boolean),
-    );
-  await kind.selectOption(firstKind!);
+  await sheet.locator('select[name="withinDays"]').selectOption('14');
   await sheet.getByRole('button', { name: 'Filtreleri uygula' }).click();
-  await page.waitForURL(/kind=/);
-  expect(query()).toEqual({ tur: 'disaridan', kind: firstKind });
+  await page.waitForURL(/withinDays=14/);
+  expect(query()).toEqual({ tur: 'disaridan', kind: 'INTERNSHIP', withinDays: '14' });
 
-  // Süzgeç uygulanmışken arama da yalnız dolu alanları taşır: önceki süzgeç ve yeni arama.
+  // Süzgeç uygulanmışken arama da yalnız dolu alanları taşır: önceki süzgeçler ve yeni arama.
   await waitForHydratedForm(page, 'Ara');
   await page.getByRole('searchbox').fill('stajyer');
   await page.getByRole('button', { name: 'Ara', exact: true }).click();
   await page.waitForURL(/q=stajyer/);
-  expect(query()).toEqual({ tur: 'disaridan', kind: firstKind, q: 'stajyer' });
+  expect(query()).toEqual({ tur: 'disaridan', kind: 'INTERNSHIP', withinDays: '14', q: 'stajyer' });
+
+  // Etiket yalnız kendi filtresini kaldırır; "temizle" sekmeyi koruyup hepsini siler.
+  await page.getByRole('link', { name: 'Kalan süre: Son 14 gün filtresini kaldır' }).click();
+  await page.waitForURL((url) => !url.searchParams.has('withinDays'));
+  expect(query()).toEqual({ tur: 'disaridan', kind: 'INTERNSHIP', q: 'stajyer' });
+  await page.getByRole('link', { name: 'Filtreleri temizle' }).first().click();
+  await page.waitForURL((url) => !url.searchParams.has('kind'));
+  expect(query()).toEqual({ tur: 'disaridan' });
+  await expect(page.getByRole('group', { name: 'Etkin filtreler' })).toHaveCount(0);
 });
 
 test('320 pikselde arama girdisi okunur kalır, süzgeç düğmesi alt satıra iner; başlık düğmeleri hizalı sarar', async ({
