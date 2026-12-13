@@ -9,9 +9,9 @@ export const MESSAGE_REMINDER_TEMPLATE = 'message.unreadReminder';
 /**
  * Hatırlatılacak okunmamış mesajı olan kişiler (kimlik sırasıyla). Zamanlanmış iş ve gönderim anı denetimi aynı sorguyu kullanır.
  *
- * Sayılmayanlar: okunmuş ya da silinmiş mesaj, reddedilmiş sohbet, iki yönden birinde engel, silinmiş/askıdaki taraf, doğrulanmış
+ * Sayılmayanlar: okunmuş ya da silinmiş mesaj, reddedilmiş sohbet, iki yönden birinde engel, silinmiş/askıdaki gönderen, doğrulanmış
  * üyeliği olmayan alıcı (firma hesabı dahil), bekleyen istekte eski konuşmadan kalan mesaj ve "Mesaj istekleri" kapalıyken istek.
- * Alıcının hatırlatma tercihi burada DEĞİL, bütün e-postalarla aynı yerde (`decideNotification`) okunur.
+ * Alıcının hesap durumu ve hatırlatma tercihi burada DEĞİL, bütün e-postalarla aynı yerde (`decideNotification`) okunur.
  */
 export async function unreadReminderRecipients(
   db: Pick<PrismaClient, '$queryRaw'>,
@@ -25,7 +25,6 @@ export async function unreadReminderRecipients(
     FROM "ConversationMember" m
     JOIN "Conversation" c ON c."id" = m."conversationId" AND c."messageCount" > m."lastReadPosition"
     JOIN "Message" msg ON msg."conversationId" = c."id" AND msg."position" > m."lastReadPosition"
-    JOIN "User" u ON u."id" = m."userId"
     JOIN "User" s ON s."id" = msg."senderId"
     WHERE m."userId" > ${page.after ?? ''} ${only}
       AND msg."senderId" <> m."userId"
@@ -35,7 +34,6 @@ export async function unreadReminderRecipients(
         c."status" = 'REQUESTED' AND msg."position" = c."messageCount" AND NOT EXISTS (
           SELECT 1 FROM "NotificationPreference" p
           WHERE p."userId" = m."userId" AND p."type" = 'MESSAGE_REQUEST' AND NOT p."enabled")))
-      AND u."deletedAt" IS NULL AND (NOT u."banned" OR u."banExpires" <= ${now})
       AND s."deletedAt" IS NULL AND (NOT s."banned" OR s."banExpires" <= ${now})
       AND EXISTS (
         SELECT 1 FROM "Membership" ms

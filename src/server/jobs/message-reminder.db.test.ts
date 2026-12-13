@@ -146,13 +146,15 @@ describe('okunmamış mesaj hatırlatması', () => {
   });
 
   it('bir saati doldurmamış ve okunmuş mesaja e-posta gitmez', async () => {
+    // Saat baştan sabitlenir: koşu yavaşlasa (ya da makine uyusa) da 59 dakikalık mesaj 59 dakikalık kalır.
+    const now = new Date();
     const fresh = await unread(HOUR - 60_000);
     const read = await unread();
     await markConversationRead(db, read.b, {
       conversationId: read.conversationId,
       upTo: 2,
     });
-    await remindUnreadMessages(db);
+    await remindUnreadMessages(db, now);
     expect(jobsFor(fresh.b)).toHaveLength(0);
     expect(jobsFor(read.b)).toHaveLength(0);
   });
@@ -175,6 +177,21 @@ describe('okunmamış mesaj hatırlatması', () => {
     jobs = jobs.slice(-1);
     await deliverFor(b);
     expect(await sentTo(b)).toHaveLength(2);
+  });
+
+  it.each([
+    ['henüz gönderilmemiş (kuyrukta)', false],
+    ['taşıma hatasıyla düşmüş', true],
+  ])('%s hatırlatma da 24 saat sınırına sayılır', async (_label, failed) => {
+    const { a, b, conversationId } = await unread();
+    await remindUnreadMessages(db);
+    if (failed) {
+      transport = new FakeEmailTransport(['permanent']);
+      await expect(deliverFor(b)).rejects.toThrow();
+    }
+    await sendMessage(db, a, { conversationId, body: 'Bir daha' }, ago(2 * HOUR));
+    await remindUnreadMessages(db);
+    expect((await logs(b)).map((row) => row.status)).toEqual([failed ? 'FAILED' : 'QUEUED']);
   });
 
   it('aynı anda koşan iki iş tek kayıt üretir', async () => {

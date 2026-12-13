@@ -224,6 +224,10 @@ Yöneticiler sohbetleri okuyamaz. Yalnız şikâyet edilen mesajın kopyası ve 
 kapsamındaki yöneticiye açılır; sistem yöneticisi tüm şikâyetleri görür. Şikâyet edilmemiş mesaj ve konuşma geçmişi yönetim çıktısında yoktur.
 Karar gerekçesi ve işlem kaydı vardır; mesaj içeriği, şikâyet kopyası ve HTTP yanıt gövdesi loglanmaz.
 
+Okunmamış mesaj hatırlatması e-postası yalnız "Okunmamış mesajın var" ve uygulama bağlantısını taşır: mesaj içeriği, gönderen adı
+ve konuşma kimliği yoktur. Engel (iki yönde), silinmiş ya da askıdaki taraf, doğrulanmış üyeliği olmayan alıcı (firma hesabı
+dahil) ve reddedilmiş sohbet için gönderilmez.
+
 **Silme kabulünün açık istisnası (PM592):** kullanıcı mesajı silince `Message.body` NULL olur; sohbetten içerik kalkar.
 Mesaj daha önce şikâyet edilmişse `MessageReport.snapshot` yalnız açık şikâyet boyunca yönetici kararı için kalır. Yönetici kaldırma
 veya ret kararı verdiğinde kopya kişisel veri içermeyen yer tutucuya çevrilir. Kaldırma mesajı da siler, aynı mesajın diğer açık şikâyetlerini

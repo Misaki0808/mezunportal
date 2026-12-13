@@ -1401,7 +1401,8 @@ Websocket/anlık sohbet kapsam dışı kalır; görünür sekmede 12 saniye, oku
 Doğrulanmış etkin üyeler bölüm sınırı olmadan ilk 500 karakterlik istek gönderebilir; kabul veya alıcının yanıtı sohbeti açar.
 Onaylı/gerçekleşmiş randevu ikilisi doğrudan yazışır. Retten sonra 30 gün tekrar isteği yoktur; ret/engel tek genel erişilemezlik kodudur.
 Engel iki yönde yazmayı durdurur ve engelleyende sohbeti gizler. Tek mesaj 2000 karakter; yalnız HTTPS bağlantısı, dosya ve düzenleme yoktur.
-Günlük 10 istek / 300 mesaj / 10 şikâyet İstanbul takvim günüdür. Yeni istek yalnız tercihe bağlı uygulama içi bildirimdir, mesaj e-postası yoktur.
+Günlük 10 istek / 300 mesaj / 10 şikâyet İstanbul takvim günüdür. Yeni istek yalnız tercihe bağlı uygulama içi bildirimdir, mesaj e-postası yoktur
+(13 Aralık'ta değişti: aşağıda “Okunmamış mesaj hatırlatması”).
 
 Mevcut rapor tablosu deneyime bağlı olduğu için mesaj şikâyeti ayrı `MessageReport` kaydıdır. Konuşmaya ait benzersiz sıra konumu
 incremental imleçtir; iki taraf/hesap silme yarışları aynı kullanıcı ve ikili kilitleriyle sıralanır. Yönetici sohbeti açamaz, yalnız kapsamındaki
@@ -1432,3 +1433,13 @@ rıza da güncelse opak aday kartı ve en az iki farklı mentora dayanan destek 
 kartı ve bekleyen firma taleplerini kapatır. Firmadan gelen talepte alıcı yetkilinin kişi adı ve
 kimliği yerine firma adını görür. Firma iletişim talepleri İstanbul takvim gününde 20 ile sınırlıdır.
 Firma ilanları yalnız URL başvurulu dışarıdan ilandır ve puan üretmez.
+
+## 2026-12-13 · Okunmamış mesaj hatırlatması
+
+Mesajlaşma yalnız uygulama açıkken yenilendiği için uygulamayı açmayan kişi mesajı hiç görmeyebiliyordu (PM kartı 609).
+Seçenekler: her mesaja e-posta (gürültü, kötüye kullanıma açık), hiç e-posta (29 Kasım kararı), gecikmeli ve seyrek hatırlatma.
+Üçüncüsü seçildi: bir saati geçen okunmamış mesaj için kişi başına 24 saatte en çok bir e-posta; içerik ve gönderen adı yok;
+ayrı tercih (varsayılan açık). Mesaj okunmadığı sürece ertesi gün yeniden hatırlatılır. Bekleyen mesaj isteği de sayılır, ama
+alıcı "Mesaj istekleri" bildirimini kapattıysa sayılmaz. Sınır ayrı tabloda değil e-posta kayıtlarından okunur.
+
+Geri alma: `messages.remind` işi `notification-worker`'dan çıkarılır; eklenen enum değeri şemada kalır (zararsız).
