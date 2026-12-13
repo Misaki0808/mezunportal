@@ -10,7 +10,7 @@ import {
 import type { QueuedEmail, SendDecision } from '@/server/jobs/email-core';
 import { notificationTypeForTemplate } from '@/server/rules/notification';
 import { addDays } from '@/server/rules/jobPosting';
-import { MESSAGE_REMINDER_INTERVAL_MS } from '@/server/rules/messaging';
+import { messageReminderDue } from '@/server/rules/messaging';
 import { visibleJobPostingIds } from '../repositories/job-postings';
 import { unreadReminderRecipients } from './message-reminder';
 
@@ -145,17 +145,15 @@ export async function decideNotification(
   if (type === 'MESSAGE_REMINDER') {
     // Kuyrukta beklerken mesaj okunmuş/silinmiş olabilir; gecikmiş kuyrukta iki hatırlatma art arda da gitmez.
     const userId = message.recipientUserId;
-    const waiting = await unreadReminderRecipients(db, now, { userId, take: 1 });
-    const recent = await db.emailLog.findFirst({
-      where: {
-        recipientUserId: userId,
-        template: message.template,
-        status: 'SENT',
-        sentAt: { gt: new Date(now.getTime() - MESSAGE_REMINDER_INTERVAL_MS) },
-      },
-      select: { id: true },
+    const last = await db.emailLog.findFirst({
+      where: { recipientUserId: userId, template: message.template, status: 'SENT' },
+      orderBy: { sentAt: 'desc' },
+      select: { sentAt: true },
     });
-    if (!waiting.length || recent) return stale('MESSAGE_REMINDER_STALE');
+    const since = last?.sentAt ?? undefined;
+    const waiting = await unreadReminderRecipients(db, now, { userId, since, take: 1 });
+    if (!waiting.length || !messageReminderDue(since ?? null, now))
+      return stale('MESSAGE_REMINDER_STALE');
   }
   if (type === 'MONTHLY_DIGEST') {
     const { digestCycleOfKey } = await import('../rules/digest');

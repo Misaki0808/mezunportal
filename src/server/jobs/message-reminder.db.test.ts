@@ -82,9 +82,9 @@ async function member(name = 'Deneme Üye') {
 }
 
 /** İki üye arasında kabul edilmiş sohbet; `b`, `a`'nın `age` önce yazdığı mesajı henüz okumadı. */
-async function unread(age = 2 * HOUR, body = 'Gizli mesaj metni') {
+async function unread(age = 2 * HOUR, body = 'Gizli mesaj metni', recipient?: string) {
   const a = await member('Gönderen Kişiadı');
-  const b = await member();
+  const b = recipient ?? (await member());
   const { conversationId } = await startConversation(
     db,
     a,
@@ -159,14 +159,17 @@ describe('okunmamış mesaj hatırlatması', () => {
     expect(jobsFor(read.b)).toHaveLength(0);
   });
 
-  it('24 saat içinde ikinci e-posta gitmez; süre dolunca yeniden gider', async () => {
-    const { a, b, conversationId } = await unread();
+  it('yeni mesaj yoksa ertesi gün hatırlatılmaz; yeni mesaj gelince 24 saat dolunca gider', async () => {
+    const { a, b, conversationId } = await unread(30 * HOUR);
     await remindUnreadMessages(db);
     await deliverFor(b);
     const [first] = await logs(b);
 
-    await sendMessage(db, a, { conversationId, body: 'Bir daha' }, ago(2 * HOUR));
+    await age(first!.id, 25 * HOUR);
     await remindUnreadMessages(db);
+    expect(await logs(b)).toHaveLength(1);
+
+    await sendMessage(db, a, { conversationId, body: 'Bir daha' }, ago(2 * HOUR));
     await age(first!.id, 23 * HOUR);
     await remindUnreadMessages(db);
     expect(await logs(b)).toHaveLength(1);
@@ -183,15 +186,45 @@ describe('okunmamış mesaj hatırlatması', () => {
     ['henüz gönderilmemiş (kuyrukta)', false],
     ['taşıma hatasıyla düşmüş', true],
   ])('%s hatırlatma da 24 saat sınırına sayılır', async (_label, failed) => {
-    const { a, b, conversationId } = await unread();
+    const { a, b, conversationId } = await unread(5 * HOUR);
     await remindUnreadMessages(db);
     if (failed) {
       transport = new FakeEmailTransport(['permanent']);
       await expect(deliverFor(b)).rejects.toThrow();
     }
+    const [first] = await logs(b);
+    await age(first!.id, 3 * HOUR, false);
     await sendMessage(db, a, { conversationId, body: 'Bir daha' }, ago(2 * HOUR));
     await remindUnreadMessages(db);
     expect((await logs(b)).map((row) => row.status)).toEqual([failed ? 'FAILED' : 'QUEUED']);
+  });
+
+  it('gönderilemeyen hatırlatma da mesajı kapsar: yeni mesaj yoksa ertesi gün denenmez', async () => {
+    const { b } = await unread(30 * HOUR);
+    await remindUnreadMessages(db);
+    transport = new FakeEmailTransport(['permanent']);
+    await expect(deliverFor(b)).rejects.toThrow();
+    const [first] = await logs(b);
+    await age(first!.id, 25 * HOUR, false);
+    await remindUnreadMessages(db);
+    expect(await logs(b)).toHaveLength(1);
+  });
+
+  it('kuyruktayken yeni mesaj okunur, hatırlatılmış eskisi kalırsa gönderilmez', async () => {
+    const { b } = await unread(30 * HOUR);
+    await remindUnreadMessages(db);
+    await deliverFor(b);
+    const [first] = await logs(b);
+    await age(first!.id, 25 * HOUR);
+
+    const second = await unread(2 * HOUR, 'Başka sohbet', b);
+    jobs = [];
+    await remindUnreadMessages(db);
+    expect(jobsFor(b)).toHaveLength(1);
+    await markConversationRead(db, b, { conversationId: second.conversationId, upTo: 2 });
+    await deliverFor(b);
+    expect(await sentTo(b)).toHaveLength(1);
+    expect((await logs(b))[1]?.errorCode).toBe('MESSAGE_REMINDER_STALE');
   });
 
   it('aynı anda koşan iki iş tek kayıt üretir', async () => {
@@ -200,14 +233,21 @@ describe('okunmamış mesaj hatırlatması', () => {
     expect(await logs(b)).toHaveLength(1);
   });
 
-  it('gecikmiş kuyrukta iki hatırlatmadan yalnız biri gönderilir', async () => {
-    const { b } = await unread();
+  it('gecikmiş kuyrukta iki hatırlatmadan yalnız biri gönderilir: 24 saat sınırı gönderimde de tutar', async () => {
+    const { a, b, conversationId } = await unread(30 * HOUR);
     await remindUnreadMessages(db);
     const [first] = await logs(b);
     await age(first!.id, 25 * HOUR, false);
+    await sendMessage(db, a, { conversationId, body: 'Bir daha' }, ago(10 * HOUR));
     await remindUnreadMessages(db);
     expect(jobsFor(b)).toHaveLength(2);
-    await deliverFor(b);
+
+    const [one, two] = jobsFor(b);
+    await service.deliver(one!, 0, 2);
+    // İlki 3 saat önce gitmiş sayılır ve ardından yeni mesaj var: ikinciyi yalnız 24 saat sınırı durdurur.
+    await age(first!.id, 3 * HOUR);
+    await sendMessage(db, a, { conversationId, body: 'Üçüncü' }, ago(2 * HOUR));
+    await service.deliver(two!, 0, 2);
     expect(await sentTo(b)).toHaveLength(1);
     expect((await logs(b)).map((row) => [row.status, row.errorCode])).toEqual([
       ['SENT', null],

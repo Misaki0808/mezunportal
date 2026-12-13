@@ -12,14 +12,16 @@ export const MESSAGE_REMINDER_TEMPLATE = 'message.unreadReminder';
  * Sayılmayanlar: okunmuş ya da silinmiş mesaj, reddedilmiş sohbet, iki yönden birinde engel, silinmiş/askıdaki gönderen, doğrulanmış
  * üyeliği olmayan alıcı (firma hesabı dahil), bekleyen istekte eski konuşmadan kalan mesaj ve "Mesaj istekleri" kapalıyken istek.
  * Alıcının hesap durumu ve hatırlatma tercihi burada DEĞİL, bütün e-postalarla aynı yerde (`decideNotification`) okunur.
+ * `since` (son hatırlatmanın anı) verilirse yalnız ondan sonra yazılmış okunmamış mesaj sayılır: aynı mesaj ikinci kez hatırlatılmaz.
  */
 export async function unreadReminderRecipients(
   db: Pick<PrismaClient, '$queryRaw'>,
   now: Date,
-  page: { userId?: string; after?: string; take: number },
+  page: { userId?: string; after?: string; since?: Date; take: number },
 ): Promise<string[]> {
   const cutoff = new Date(now.getTime() - MESSAGE_REMINDER_AFTER_MS);
   const only = page.userId ? Prisma.sql`AND m."userId" = ${page.userId}` : Prisma.empty;
+  const newer = page.since ? Prisma.sql`AND msg."createdAt" > ${page.since}` : Prisma.empty;
   const rows = await db.$queryRaw<{ userId: string }[]>`
     SELECT DISTINCT m."userId"
     FROM "ConversationMember" m
@@ -29,7 +31,7 @@ export async function unreadReminderRecipients(
     WHERE m."userId" > ${page.after ?? ''} ${only}
       AND msg."senderId" <> m."userId"
       AND msg."deletedAt" IS NULL
-      AND msg."createdAt" <= ${cutoff}
+      AND msg."createdAt" <= ${cutoff} ${newer}
       AND (c."status" = 'ACCEPTED' OR (
         c."status" = 'REQUESTED' AND msg."position" = c."messageCount" AND NOT EXISTS (
           SELECT 1 FROM "NotificationPreference" p

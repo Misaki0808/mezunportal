@@ -251,8 +251,9 @@ imlecin gerisinde kalmaz. Moderasyon ve hesap silme satırları aynı sırayla k
 çoklu satırlar kimlik sırasıyla alınır. Mobilde CSS ile gizlenen yan liste yenileme zamanlayıcısı kurmaz. Okundu bilgisi
 karşı tarafa verilmez. Websocket/SSE yoktur. Yeni istek tercihe bağlı uygulama içi bildirim üretir; mesaj başına e-posta yoktur.
 Bir saati geçen okunmamış mesaj için `messages.remind` işi (10 dakikada bir) kişiye 24 saatte en çok bir hatırlatma e-postası
-kuyruğa alır (`src/server/services/message-reminder.ts`). E-posta mesaj içeriği ve gönderen adı taşımaz. Kuyruktayken mesaj
-okunur, silinir ya da sohbet uygunluğunu yitirirse gönderilmez; "Mesaj hatırlatmaları" tercihi kapatır.
+kuyruğa alır (`src/server/services/message-reminder.ts`); yeniden hatırlatma yalnız son hatırlatmadan sonra yeni okunmamış mesaj
+geldiyse gider. E-posta mesaj içeriği ve gönderen adı taşımaz. Kuyruktayken mesaj okunur, silinir ya da sohbet uygunluğunu
+yitirirse gönderilmez; "Mesaj hatırlatmaları" tercihi kapatır.
 İstek/mesaj/şikâyet günlük hakları İstanbul takvim gününde yenilenir. Yetki ve durum denetimi işlem içinde kullanıcı/ikili kilidiyle tekrar yapılır.
 
 Yönetici sohbeti açamaz; yalnız kapsamındaki şikâyet edilmiş tek mesajı inceler. Mesaj silme, açık şikâyet kopyası istisnası ve hesap silme
@@ -265,7 +266,7 @@ kuralları `docs/security.md` “Mesajlaşma” bölümündedir; kanonik sözle�
 | `email.send` | Giden kutusu; her e-posta idempotent anahtarla |
 | `cv.parse` / `cv.parse.failed` | CV yüklenince / ayrıştırma denemeleri tükenince |
 | `havuz.publish` | Dakikada bir, süresi dolan ve onay engeli olmayan Havuz gönderilerini yayımlar |
-| `messages.remind` | 10 dakikada bir; bir saati geçen okunmamış mesaj için kişiye 24 saatte en çok bir e-posta |
+| `messages.remind` | 10 dakikada bir; bir saati geçen yeni okunmamış mesaj için kişiye 24 saatte en çok bir e-posta |
 | `appointment.sweep` | Dakikada bir, bekleyen randevu işlerini yeniden tarar |
 | `appointment.expire` | 72 saat ya da başlangıçtan 12 saat önce, erken olan |
 | `appointment.remind` | Başlangıçtan 24 saat önce |
