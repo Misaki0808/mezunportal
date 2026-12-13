@@ -13,6 +13,7 @@ const hidden: UsageMetrics = {
   activeUsers: null,
   totalsByType: [{ type: 'LOGIN', events: null }],
   cells: [],
+  featureTotals: null,
 };
 describe('kullanım paneli', () => {
   it('gizli toplam ve etkin kullanıcıya sayı veya grafik atamaz', () => {

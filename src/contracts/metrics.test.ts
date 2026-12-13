@@ -150,7 +150,14 @@ describe('çıktı şemaları', () => {
     expect(usageCellSchema.safeParse({ ...cell, userId: 'x' }).success).toBe(false);
   });
   it('etkin kullanıcı sayısı eşiğin altında null olmak zorundadır', () => {
-    const base = { from: new Date(), to: new Date(), minGroupSize: 3, totalsByType: [], cells: [] };
+    const base = {
+      from: new Date(),
+      to: new Date(),
+      minGroupSize: 3,
+      totalsByType: [],
+      cells: [],
+      featureTotals: null,
+    };
     expect(usageMetricsSchema.safeParse({ ...base, activeUsers: null }).success).toBe(true);
     expect(usageMetricsSchema.safeParse({ ...base, activeUsers: 2 }).success).toBe(false);
     expect(usageMetricsSchema.safeParse({ ...base, activeUsers: 3 }).success).toBe(true);

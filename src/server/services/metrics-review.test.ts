@@ -31,6 +31,7 @@ describe('bağımsız kişisel veri ve Excel denemeleri', () => {
         minGroupSize: 3,
         totalsByType: [{ type: 'LOGIN', events: 3 }],
         activeUsers: 3,
+        featureTotals: null,
         cells: [
           {
             kind: 'NAMED',

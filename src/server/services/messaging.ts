@@ -310,6 +310,8 @@ export async function startConversation(
             initiatorId: userId,
             status: direct ? 'ACCEPTED' : 'REQUESTED',
             decidedAt: direct ? now : null,
+            // Rapor ilk açılışta verilen kararı sonradan kabul edilen istekten ayırır.
+            ...(direct ? { createdAt: now } : {}),
             members: { create: [{ userId }, { userId: target.id }] },
           },
           select: { id: true, messageCount: true },

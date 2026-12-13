@@ -2,7 +2,7 @@
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useRef, useState } from 'react';
 import { AdminFrame } from '@/components/admin/frame';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { Badge, Button, EmptyState, Field, Input, Select } from '@/components/ui';
 import {
   EVENT_TYPES,
@@ -26,6 +26,7 @@ type Props = {
 export function MetricsPanel({ initial, initialFilter, departments }: Props) {
   const hydrated = useHydrated();
   const t = useTranslations('admin.metrics');
+  const format = useFormatter();
   const errors = useTranslations('errors.codes');
   const [report, setReport] = useState(initial);
   const [applied, setApplied] = useState<UsageMetricsFilter>(initialFilter);
@@ -101,7 +102,14 @@ export function MetricsPanel({ initial, initialFilter, departments }: Props) {
       exportLock.current = false;
     }
   }
-  const isEmpty = report.totalsByType.every((item) => item.events === 0);
+  const featureTotals = report.featureTotals;
+  const hasFeatures =
+    featureTotals !== null &&
+    (typeof featureTotals.feedbackResponseRate === 'number' ||
+      Object.values(featureTotals).some(
+        (value) => value === null || (typeof value === 'number' && value !== 0),
+      ));
+  const isEmpty = !hasFeatures && report.totalsByType.every((item) => item.events === 0);
   const hiddenTypes = report.totalsByType.filter((item) => item.events === null);
   return (
     <AdminFrame title={t('title')} description={t('description')}>
@@ -227,6 +235,42 @@ export function MetricsPanel({ initial, initialFilter, departments }: Props) {
             </p>
           )}
           <p className="mt-6 text-base text-fg-muted">{t('privacy')}</p>
+          {featureTotals && (
+            <section className="mt-8">
+              <h2 className="text-xl font-semibold">{t('featuresTitle')}</h2>
+              <dl className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {(Object.keys(featureTotals) as (keyof typeof featureTotals)[]).map((key) => {
+                  const value = featureTotals[key];
+                  return (
+                    <div
+                      key={key}
+                      className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-card border border-border p-4"
+                    >
+                      <dt>{t(`features.${key}`)}</dt>
+                      <dd>
+                        {value === null ? (
+                          <Badge tone="neutral" className="text-base">
+                            {t('hidden')}
+                          </Badge>
+                        ) : value === 'NO_DATA' ? (
+                          <span className="text-fg-muted">{t('noFeatureData')}</span>
+                        ) : (
+                          <span className="font-semibold">
+                            {format.number(
+                              value,
+                              key === 'feedbackResponseRate'
+                                ? { style: 'percent', maximumFractionDigits: 1 }
+                                : { maximumFractionDigits: 1 },
+                            )}
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            </section>
+          )}
           <section className="mt-8">
             <h2 className="text-xl font-semibold">{t('totals')}</h2>
             <ul className="mt-4 grid gap-3 sm:grid-cols-2">
