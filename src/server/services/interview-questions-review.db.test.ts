@@ -78,8 +78,12 @@ it('başka kaynak yazarın Unicode adı, e-posta ve telefon türev soru ve süre
   // Telefon öneki tek başına kişisel veri değildir; rastgele kimlik/sözlükte bulunabilir.
   await db.company.update({ where: { id: w.company.id }, data: { name: 'Örnek 532 Kurumu' } });
   await w.add(w.context, []);
+  const photo = 'https://images.example.invalid/ozel-portre';
+  await db.user.update({ where: { id: w.context }, data: { image: photo } });
   const unsafe = [
+    photo,
     'Néhirʼin görüşü nasıldı?',
+    'Nehire sor.', // Kesmesiz ek yalnız ad öneki uyarısı üretir.
     'Ｎｅｈｉｒ nasıl cevap verdi?',
     'N e h i r ne sordu?',
     'Nehir Akın sorusu nedir?',
@@ -100,7 +104,7 @@ it('başka kaynak yazarın Unicode adı, e-posta ve telefon türev soru ve süre
   }
   const result = await getInterviewQuestions(db, w.viewer, w.query);
   expect(result.groups.flatMap((g) => g.questions)).toEqual([
-    { text: 'SQL nedir?', count: 3, category: 'QUESTION' },
+    ...w.authors.map(() => ({ text: 'SQL nedir?', category: 'QUESTION' })),
   ]);
   expect(result.companies.find((company) => company.id === w.company.id)?.name).toBe(
     'Örnek 532 Kurumu',
@@ -111,6 +115,7 @@ it('başka kaynak yazarın Unicode adı, e-posta ve telefon türev soru ve süre
   );
   for (const id of [w.context, ...w.authors]) expect(JSON.stringify(result)).not.toContain(id);
   expect(JSON.stringify(result)).not.toContain('authorId');
+  expect(JSON.stringify(result)).not.toContain(photo);
 });
 it('kimlik kapısı başka kaynak yazar askıya alınınca adını sorularda açmaz', async () => {
   const w = await fixture();
@@ -135,33 +140,30 @@ it('kimlik kapısı bağlamdaki deneyim geri çekilince başka yazarların sorus
   expect(await getInterviewQuestions(db, w.viewer, w.query)).toEqual(before);
 });
 
-it('k=2→3 soru eşiği ve şirket kesitleri birlikte anonim yazarı ayırt ettirmez; kaynak silinince soru düşer', async () => {
+it('tek yazarlı tüyo ve şirket kesitleri yazarı ifşa etmez; kaynak silinince tüyo düşer', async () => {
   const w = await fixture();
-  const rows = [];
-  for (const userId of w.authors.slice(0, 2)) rows.push(await w.add(userId, ['SQL nedir?']));
-  expect((await getInterviewQuestions(db, w.viewer, w.query)).groups).toEqual([]);
-  rows.push(await w.add(w.authors[2]!, ['SQL nedir?']));
+  const row = await w.add(w.authors[0]!, ['Bir SQL sorgusunu adım adım anlat.']);
   const slug = companySlug(w.company.name, w.company.id);
   const before = {
     bank: await getInterviewQuestions(db, w.viewer, w.query),
     company: await getCompany({ db }, w.viewer, slug),
   };
   expect(before.bank.groups[0]?.questions).toEqual([
-    { text: 'SQL nedir?', category: 'QUESTION', count: 3 },
+    { text: 'Bir SQL sorgusunu adım adım anlat.', category: 'QUESTION' },
   ]);
   expect(before.company.alumni).toEqual({ current: null, former: null });
   expect(before.company.mentors).toEqual([]);
   expect(before.company.periods).toEqual([]);
   const alternative = await createUser(db, { name: 'Hakan Sezer' });
-  await db.experience.update({ where: { id: rows[2]!.id }, data: { authorId: alternative } });
+  await db.experience.update({ where: { id: row.id }, data: { authorId: alternative } });
   expect({
     bank: await getInterviewQuestions(db, w.viewer, w.query),
     company: await getCompany({ db }, w.viewer, slug),
   }).toEqual(before);
-  await db.experience.delete({ where: { id: rows[2]!.id } });
+  await db.experience.delete({ where: { id: row.id } });
   const after = await getInterviewQuestions(db, w.viewer, w.query);
   expect(after.groups).toEqual([]);
-  expect(after.insufficient).toBe(true);
+  expect(after.total).toBe(0);
 });
 
 it('hiç yayımlanmamış özel taslak kimlik bağlamını zehirleyip diğer soruları bastıramaz', async () => {

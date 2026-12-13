@@ -3,6 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { expect, test } from './fixture';
 import { PrismaClient } from '../../src/generated/prisma/client';
 import { TEST_PERSONAS } from '../../prisma/seed-data';
+import { seedUuid } from '../../prisma/seed-util';
 
 const db = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
@@ -99,14 +100,73 @@ test('390 px: mezun hikâye gönderir, yönetici seçer, bölüm görür ve rız
       month: 'long',
       timeZone: 'Europe/Istanbul',
     }).format(new Date());
-    await expect(student!.getByRole('region', { name: 'Ayın mezunu' })).toContainText(monthLabel);
+    const currentStory = student!.getByRole('region', { name: 'Ayın mezunu' }).filter({
+      hasText: TEST_PERSONAS.alumniMentor.name,
+    });
+    await expect(currentStory).toContainText(monthLabel);
     await alumni!.reload({ waitUntil: 'networkidle' });
     await alumni!.getByRole('switch', { name: /Hikâyemin bölümümün üyeleriyle/ }).uncheck();
     await expect(alumni!.getByText('Yayın tercihin kaydedildi.')).toBeVisible();
     await student!.goto('/hikayeler');
-    await expect(student!.getByText('Henüz paylaşılmış bir hikâye yok.')).toBeVisible();
+    await expect(currentStory).toHaveCount(0);
+    await expect(student!.getByText(/Örnek hikâye: İlk stajımda/)).toBeVisible();
   } finally {
     if (storyId) await db.alumniStory.deleteMany({ where: { id: storyId, userId: author.id } });
     await Promise.all(contexts.map((c) => c.close()));
+  }
+});
+
+test('örnek hikâye arşivde, boş durumda yazma çağrısı yalnız mezuna', async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const studentContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const alumniContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const student = await studentContext.newPage();
+  const alumni = await alumniContext.newPage();
+  const id = seedUuid('phase2', 'story:ilk-is');
+  const { publicConsentAt, publicConsentVersion } = await db.alumniStory.findUniqueOrThrow({
+    where: { id },
+    select: { publicConsentAt: true, publicConsentVersion: true },
+  });
+  try {
+    await login(student, 'student');
+    await student.goto('/hikayeler');
+    await expect(student.getByText(/Örnek hikâye: İlk stajımda/)).toBeVisible();
+    await expect(student.getByRole('link', { name: 'Hikâyeyi oku' })).toHaveAttribute(
+      'href',
+      `/hikayeler/${id}`,
+    );
+    for (const width of [390, 1440]) {
+      await student.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+      expect(await student.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      await student.screenshot({
+        path: testInfo.outputPath(`hikayeler-${width}.png`),
+        fullPage: true,
+      });
+    }
+    await db.alumniStory.update({
+      where: { id },
+      data: { publicConsentAt: null, publicConsentVersion: null },
+    });
+    await student.setViewportSize({ width: 390, height: 844 });
+    await student.reload();
+    await expect(student.getByText('Henüz paylaşılmış bir hikâye yok.')).toBeVisible();
+    await expect(student.getByRole('link', { name: 'Deneyimlere git' })).toHaveAttribute(
+      'href',
+      '/deneyimler',
+    );
+    await expect(student.getByRole('link', { name: 'Hikâyeni yaz' })).toHaveCount(0);
+    await login(alumni, 'alumniMentor');
+    await alumni.goto('/hikayeler');
+    const write = alumni.getByRole('link', { name: 'Hikâyeni yaz' });
+    await expect(write).toBeVisible();
+    await write.click();
+    await expect(alumni).toHaveURL(/\/hesap\/hikayem$/);
+  } finally {
+    await db.alumniStory.update({ where: { id }, data: { publicConsentAt, publicConsentVersion } });
+    await Promise.all([studentContext.close(), alumniContext.close()]);
   }
 });

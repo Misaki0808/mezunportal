@@ -24,8 +24,7 @@ import {
 import { SearchBar } from '@/components/directory/search-bar';
 import { MentorCard } from '@/components/mentors/mentor-card';
 import { mergeCompanies, searchCompanies } from '@/server/actions/companies';
-import type { InterviewQuestionBank } from '@/contracts/interview-questions';
-import { QuestionCards } from '@/components/interview-questions/question-bank';
+import { CompanyQuestionCards } from '@/components/interview-questions/question-bank';
 import { CalendarView } from '@/components/application-window/calendar';
 import type { ApplicationCalendar } from '@/contracts/application-window';
 
@@ -130,11 +129,9 @@ export function CompaniesIndex({ data, query }: { data: CompaniesPage; query: st
 }
 export function CompanyScreen({
   company,
-  questions,
   calendar,
 }: {
   company: CompanyDetail;
-  questions: InterviewQuestionBank;
   calendar: ApplicationCalendar;
 }) {
   const t = useTranslations('companies');
@@ -192,7 +189,7 @@ export function CompanyScreen({
     {
       id: 'interviews',
       label: interviews('tab'),
-      content: <QuestionCards groups={questions.groups} insufficient={questions.insufficient} />,
+      content: <CompanyQuestionCards key={company.id} companyId={company.id} />,
     },
     {
       id: 'periods',

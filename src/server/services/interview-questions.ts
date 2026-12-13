@@ -12,13 +12,9 @@ import { viewerUniversityIds } from './search';
 import { notSuspended } from './mentor-directory';
 import { companySlug } from './companies';
 import { analyzeIdentity, foldTr } from '../rules/faq';
-import {
-  groupQuestions,
-  QUESTION_MIN_AUTHORS,
-  type QuestionCandidate,
-} from '../rules/questionDedupe';
 
 const PAGE_SIZE = 10;
+type InterviewTip = InterviewQuestionBank['groups'][number]['questions'][number];
 
 export async function getInterviewQuestions(
   db: PrismaClient,
@@ -57,16 +53,14 @@ export async function getInterviewQuestions(
           author: { is: { deletedAt: null, ...notSuspended(now) } },
         },
         select: {
-          id: true,
           companyId: true,
           interviewQuestions: true,
           processSteps: true,
-          author: { select: { id: true, name: true, email: true } },
         },
         orderBy: { id: 'asc' },
       });
       // Bir kaynağın geri çekilmesi veya yazarın askıya alınması, diğer metinlerdeki adını açmaz.
-      // Kimlik bağlamı yalnız engelleme içindir; sorular ve sayımlar yukarıdaki görünür kaynaklardan gelir.
+      // Kimlik bağlamı yalnız engelleme içindir; tüyolar yukarıdaki görünür kaynaklardan gelir.
       const identityContext = await tx.experience.findMany({
         where: {
           companyId: { in: companies.map((c) => c.id) },
@@ -76,7 +70,7 @@ export async function getInterviewQuestions(
           id: true,
           companyId: true,
           status: true,
-          author: { select: { id: true, name: true, email: true } },
+          author: { select: { id: true, name: true, email: true, image: true } },
         },
       });
       // Yayımlanmamış özel bir taslak diğer yazarların sorularını bastıramaz.
@@ -95,8 +89,7 @@ export async function getInterviewQuestions(
           })
         : [];
       const previouslyPublished = new Set(pastPublications.map((row) => row.targetId));
-      const candidates = new Map<string, QuestionCandidate[]>();
-      const authors = new Map<string, Set<string>>();
+      const candidates = new Map<string, InterviewTip[]>();
       const companyNames = new Map<string, Set<string>>();
       const companyIdentifiers = new Map<string, Set<string>>();
       for (const exp of identityContext) {
@@ -108,24 +101,16 @@ export async function getInterviewQuestions(
         const identifiers = companyIdentifiers.get(exp.companyId) ?? new Set<string>();
         identifiers.add(exp.author.id);
         identifiers.add(exp.author.email);
+        if (exp.author.image) identifiers.add(exp.author.image);
         identifiers.add(exp.id);
         companyIdentifiers.set(exp.companyId, identifiers);
       }
       for (const exp of experiences) {
-        if (!exp.companyId || !exp.author) continue;
+        if (!exp.companyId) continue;
         const companyCandidates = candidates.get(exp.companyId) ?? [];
-        const companyAuthors = authors.get(exp.companyId) ?? new Set<string>();
-        companyAuthors.add(exp.author.id);
-        authors.set(exp.companyId, companyAuthors);
-        const add = (text: unknown, category: QuestionCandidate['category']) => {
-          if (typeof text !== 'string' || !text.trim()) return;
-          const clean = text.trim();
-          companyCandidates.push({
-            text: clean,
-            category,
-            experienceId: exp.id,
-            authorId: exp.author!.id,
-          });
+        const add = (text: unknown, category: InterviewTip['category']) => {
+          if (typeof text === 'string' && text.trim())
+            companyCandidates.push({ text: text.trim(), category });
         };
         for (const question of exp.interviewQuestions) add(question, 'QUESTION');
         if (Array.isArray(exp.processSteps))
@@ -137,10 +122,9 @@ export async function getInterviewQuestions(
       }
       const needle = foldTr(filters.q);
       const groups = companies.flatMap((company) => {
-        if ((authors.get(company.id)?.size ?? 0) < QUESTION_MIN_AUTHORS) return [];
         const names = [...(companyNames.get(company.id) ?? [])];
         const identifiers = [...(companyIdentifiers.get(company.id) ?? [])];
-        // Aynı soru çok sayıda deneyimde tekrarlanabilir; kimlik sonucu bu istek/şirket içinde aynıdır.
+        // Tekrarlanan bir metin için kimlik denetimini istek ve şirket başına bir kez yap.
         const safeTexts = new Map<string, boolean>();
         const safeCandidates = (candidates.get(company.id) ?? []).filter((candidate) => {
           const cached = safeTexts.get(candidate.text);
@@ -157,12 +141,12 @@ export async function getInterviewQuestions(
           safeTexts.set(candidate.text, safe);
           return safe;
         });
-        const questions = groupQuestions(safeCandidates).filter(
-          (question) =>
-            !needle ||
-            foldTr(question.text).includes(needle) ||
-            foldTr(company.name).includes(needle),
-        );
+        const companyMatches = foldTr(company.name).includes(needle);
+        const questions = safeCandidates
+          .filter((tip) => companyMatches || foldTr(tip.text).includes(needle))
+          .sort(
+            (a, b) => a.text.localeCompare(b.text, 'tr-TR') || a.category.localeCompare(b.category),
+          );
         return questions.length
           ? [
               {
@@ -175,7 +159,7 @@ export async function getInterviewQuestions(
             ]
           : [];
       });
-      // Gizlilik denetiminden önce saymak veya sayfalamak küçük grupları sızdırabilir.
+      // Toplam ve sayfalama yalnız yayımlanabilir tüyo bulunan şirketleri kapsar.
       const total = groups.length;
       const page = Math.min(filters.page ?? 1, Math.max(1, Math.ceil(total / PAGE_SIZE)));
       return interviewQuestionBankSchema.parse({
@@ -185,10 +169,6 @@ export async function getInterviewQuestions(
         total,
         page,
         pageSize: PAGE_SIZE,
-        insufficient: companies.some((c) => {
-          const count = authors.get(c.id)?.size ?? 0;
-          return count > 0 && count < QUESTION_MIN_AUTHORS;
-        }),
       });
     },
     { isolationLevel: 'RepeatableRead', timeout: 20000, maxWait: 10000 },

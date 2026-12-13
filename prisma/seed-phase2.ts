@@ -1,4 +1,6 @@
 import type { PrismaClient } from '../src/generated/prisma/client';
+import { STORY_CONSENT_VERSION } from '../src/contracts/alumni-story';
+import { istanbulMonth } from '../src/server/rules/alumniStory';
 import { normalizeName } from '../src/server/rules/dictionary';
 import { seedUserId } from './seed-accounts';
 import { INSTITUTION_SEED } from './seed-data';
@@ -9,12 +11,9 @@ import { seedId, seedUuid } from './seed-util';
  * adları "Örnek …" ile başlar (gerçek bir şirketi gösterdiği sanılmaz), yazarlar test hesaplarıdır, metinler örnektir.
  * Zamanlar ÇALIŞMA ANINA göredir (son başvuru tarihi gelecekte, yayın tarihi yakın geçmişte); bu yüzden yalnız bu modül saate bağlıdır
  * ve `now` verilebilir (test). İdempotenttir: kayıtlar sabit kimlikle upsert edilir, tekrar koşunca çoğalmaz, tarihler tazelenir.
- * K-anonimlik: şirket sayfası, mülakat tüyoları ve başvuru takvimi en az 3 FARKLI yazar ister; bu yüzden 4 örnek mezun (giriş yapılamayan sahte
- * hesaplar) ve ortak sorular/başvuru ayları eklenir; anonim deneyim eklenmez (anonim deneyim kapsamdaki kesitleri bastırır: deneme turunda
- * kullanıcı kendisi anonim bir deneyim yazarak bu kuralı canlı görebilir).
- * Kapsam: örnek mezunlar, şirket, yayınlanmış deneyim (arama, şirket sayfası, mülakat tüyoları, başvuru takvimi, beceri analizi buradan beslenir),
- * ilan (yayında/incelemede/taslak), etkinlik. Ders rehberi (P2-08) ve ay mezunu yayınları ana akışlarında (rıza + seçim)
- * yönetici ekranından denenir; seed rıza uydurmaz. Yılın Mezunu için donmuş dönem ve verilmiş ödül ayrı modüldedir (`seed-awards.ts`).
+ * Şirket ve başvuru takvimi kesitleri için dört örnek mezun ve ortak başvuru ayları kullanılır.
+ * Mülakat tüyoları her deneyimden tek tek gelir. Ayın Mezunu arşivinde geçmiş ayın sahte, rızalı ve onaylı hikâyesi bulunur.
+ * Yılın Mezunu için donmuş dönem ve verilmiş ödül ayrı modüldedir (`seed-awards.ts`).
  */
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
@@ -76,17 +75,11 @@ type SeedExperience = {
     | 'CAREER_FAIR'
     | 'UNIVERSITY_ANNOUNCEMENT';
   steps: { title: string; description: string }[];
-  questions: string[];
+  tips: string[];
   learned: string;
   advice: string;
   publishedDaysAgo: number;
 };
-
-const SHARED = {
-  yazilim: ['Neden bu şirketi seçtin?', 'SQL ile iki tabloyu nasıl birleştirirsin?'],
-  finans: ['Excel’de hangi işlevleri kullanırsın?', 'Bir süreci nasıl modellersin?'],
-  perakende: ['Neden perakende?', 'Haftada kaç gün çalışabilirsin?'],
-} as const;
 
 const base = {
   country: 'Türkiye',
@@ -112,7 +105,10 @@ const EXPERIENCES: SeedExperience[] = [
       { title: 'Teknik görüşme', description: 'SQL ve algoritma soruları, otuz dakika.' },
       { title: 'İK görüşmesi', description: 'Motivasyon ve takvim konuşuldu.' },
     ],
-    questions: [...SHARED.yazilim, 'Bir veri hatasını nasıl bulursun?'],
+    tips: [
+      'Kendini tanıtırken projeni hangi sonuçla bitirdiğini anlat.',
+      'SQL çalışırken birleştirme türlerinin farkını küçük bir veri kümesiyle dene.',
+    ],
     learned: 'Örnek veri: gerçek bir ekiple sprint planlamayı ve raporlama panolarını öğrendim.',
     advice: 'Örnek veri: SQL’i önceden çalış, görüşmede düşünme sürecini yüksek sesle anlat.',
     publishedDaysAgo: 40,
@@ -134,7 +130,7 @@ const EXPERIENCES: SeedExperience[] = [
       { title: 'Çevrimiçi test', description: 'Mantık ve temel programlama, kırk dakika.' },
       { title: 'Ekip görüşmesi', description: 'Proje deneyimi ve ekip çalışması.' },
     ],
-    questions: [...SHARED.yazilim, 'Python mu Java mı, neden?'],
+    tips: ['Kod örneği anlatırken hangi seçeneği neden tercih ettiğini açıkla.'],
     learned: 'Örnek veri: test otomasyonuna ve kod incelemesine giriş.',
     advice: 'Örnek veri: başvuruyu son güne bırakma, test linki geç açılıyor.',
     publishedDaysAgo: 25,
@@ -158,7 +154,7 @@ const EXPERIENCES: SeedExperience[] = [
         description: 'Bir tanıdık CV’mi ekibe iletti, görüşme bir hafta sürdü.',
       },
     ],
-    questions: [...SHARED.yazilim],
+    tips: ['Veri hatasını incelerken kontrol sırasını somut bir örnek üzerinden anlat.'],
     learned: 'Örnek veri: veri ambarı ve raporlama araçlarını tanıdım.',
     advice: 'Örnek veri: mezunlarla önceden konuşmak görüşmeyi rahatlattı.',
     publishedDaysAgo: 80,
@@ -177,7 +173,7 @@ const EXPERIENCES: SeedExperience[] = [
     pay: 'PAID',
     channel: 'COMPANY_SITE',
     steps: [{ title: 'Başvuru formu', description: 'Şirket sitesindeki forma başvuruldu.' }],
-    questions: ['Neden bu şirketi seçtin?', 'Takım içinde anlaşmazlığı nasıl çözersin?'],
+    tips: ['Ekip içi anlaşmazlık örneğinde kendi katkını ve vardığınız sonucu belirt.'],
     learned: 'Örnek veri: iş analizi ve gereksinim toplantıları.',
     advice: 'Örnek veri: kendi projelerinden kısa bir örnek hazırla.',
     publishedDaysAgo: 20,
@@ -200,7 +196,10 @@ const EXPERIENCES: SeedExperience[] = [
       { title: 'Vaka çalışması', description: 'Küçük bir iş analizi vakası, bir hafta süre.' },
       { title: 'Panel görüşmesi', description: 'Üç kişilik panel, kırk beş dakika.' },
     ],
-    questions: [...SHARED.finans, 'Zor bir müşteriyle nasıl çalışırsın?'],
+    tips: [
+      'Vaka sorusunda önce varsayımlarını söyle.',
+      'Kullandığın Excel işlevini gerçek bir iş ihtiyacıyla ilişkilendir.',
+    ],
     learned: 'Örnek veri: iş analizi belgeleri ve paydaş toplantıları.',
     advice: 'Örnek veri: vaka çalışmasını sunum gibi hazırla, rakamları kendi cümlenle anlat.',
     publishedDaysAgo: 60,
@@ -219,7 +218,7 @@ const EXPERIENCES: SeedExperience[] = [
     pay: 'PAID',
     channel: 'CAREER_FAIR',
     steps: [{ title: 'Fuar görüşmesi', description: 'Fuarda ekip yöneticisiyle kısa görüşme.' }],
-    questions: [...SHARED.finans],
+    tips: ['Bir süreci çizerken başlangıç ve bitiş noktalarını önce belirle.'],
     learned: 'Örnek veri: ödeme sistemleri ve süreç haritalama.',
     advice: 'Örnek veri: finans terimlerine kısa bir çalışma yeter, merak göster.',
     publishedDaysAgo: 100,
@@ -243,7 +242,7 @@ const EXPERIENCES: SeedExperience[] = [
         description: 'LinkedIn ilanından başvuruldu, iki hafta sonra dönüş geldi.',
       },
     ],
-    questions: [...SHARED.finans],
+    tips: ['Veriyi doğrulamak için kullandığın iki kontrolü kısa bir örnekle anlat.'],
     learned: 'Örnek veri: raporlama panoları ve veri doğrulama.',
     advice: 'Örnek veri: Excel’de özet tablo ve düşey ara iyi gider.',
     publishedDaysAgo: 35,
@@ -262,7 +261,7 @@ const EXPERIENCES: SeedExperience[] = [
     pay: 'UNPAID',
     channel: 'UNIVERSITY_ANNOUNCEMENT',
     steps: [{ title: 'Başvuru formu', description: 'Okulun duyurusundaki forma başvuruldu.' }],
-    questions: [...SHARED.perakende],
+    tips: ['Mülakata gitmeden önce bir mağaza deneyimini müşteri gözünden değerlendir.'],
     learned: 'Örnek veri: stok ve satış raporlarına bakmayı öğrendim.',
     advice: 'Örnek veri: ücretsiz stajda süreyi baştan netleştir.',
     publishedDaysAgo: 90,
@@ -281,7 +280,7 @@ const EXPERIENCES: SeedExperience[] = [
     pay: 'PAID',
     channel: 'UNIVERSITY_ANNOUNCEMENT',
     steps: [{ title: 'Mülakat', description: 'Kısa bir tanışma görüşmesi, yirmi dakika.' }],
-    questions: [...SHARED.perakende],
+    tips: ['Yoğun bir günde işleri nasıl sıraladığını somut bir örnekle anlat.'],
     learned: 'Örnek veri: kampanya takvimi ve satış analizi.',
     advice: 'Örnek veri: gelişi güzel değil, örneklerle konuş.',
     publishedDaysAgo: 45,
@@ -300,7 +299,7 @@ const EXPERIENCES: SeedExperience[] = [
     pay: 'PAID',
     channel: 'CAREER_PLATFORM',
     steps: [{ title: 'Çevrimiçi form', description: 'Kariyer sitesi üzerinden başvuru.' }],
-    questions: [...SHARED.perakende],
+    tips: ['Görüşmeden önce hangi günler çalışabileceğini takviminden kontrol et.'],
     learned: 'Örnek veri: müşteri verisi ve segmentasyon.',
     advice: 'Örnek veri: başvuru döneminde erken ol, kontenjan sınırlı.',
     publishedDaysAgo: 30,
@@ -320,7 +319,7 @@ const EXPERIENCES: SeedExperience[] = [
       { title: 'Okul içi başvuru', description: 'Dil belgesi ve not ortalaması istendi.' },
       { title: 'Mülakat', description: 'Kısa İngilizce görüşme.' },
     ],
-    questions: [],
+    tips: [],
     learned: 'Örnek veri: farklı bir eğitim sistemi ve bütçe planlama.',
     advice:
       'Örnek veri: dil belgesini erken al, ders eşleştirmeyi başvuru öncesi danışmanla netleştir.',
@@ -334,7 +333,7 @@ const EXPERIENCES: SeedExperience[] = [
     termYear: 2024,
     termSeason: 'AUTUMN',
     steps: [],
-    questions: [],
+    tips: [],
     learned: 'Örnek veri: etkinlik organizasyonu ve sponsor yazışmaları.',
     advice: 'Örnek veri: küçük bir göreve gönüllü ol, sorumluluk sonradan büyür.',
     publishedDaysAgo: 15,
@@ -475,6 +474,74 @@ async function removeLegacyRows(prisma: PrismaClient) {
   await prisma.company.deleteMany({ where: { id: { in: legacy('company') } } });
 }
 
+async function seedArchiveStory(prisma: PrismaClient, departmentId: string, now: Date) {
+  const userId = sampleAlumnusId(SAMPLE_ALUMNI[0]);
+  const monthStart = new Date(`${istanbulMonth(now)}-01T00:00:00+03:00`);
+  const chosenAt = new Date(monthStart.getTime() - DAY);
+  const month = istanbulMonth(chosenAt);
+  const submittedAt = new Date(chosenAt.getTime() - DAY);
+  const storyId = seedUuid(NS, 'story:ilk-is');
+  const selectionId = seedUuid(NS, 'story-selection:ilk-is');
+  await prisma.$transaction(async (tx) => {
+    // Birleşik anahtarlar, var olan hikâyeleri/seçimleri ve geri alınmış rızayı korur.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`seed-story:${departmentId}`}, 0))::text`;
+    const [story, selection] = await Promise.all([
+      tx.alumniStory.findUnique({
+        where: { userId_departmentId: { userId, departmentId } },
+        select: { id: true },
+      }),
+      tx.monthlyAlumnus.findUnique({
+        where: { departmentId_month: { departmentId, month } },
+        select: { id: true },
+      }),
+    ]);
+    if (story || selection) return;
+    await tx.alumniStory.create({
+      data: {
+        id: storyId,
+        userId,
+        departmentId,
+        body: 'Örnek hikâye: İlk stajımda haftalık raporu hazırlarken aynı veriyi her gün elle topluyordum. Küçük bir otomasyon önerdim ve ekip arkadaşlarımla birlikte denedim. İlk iş görüşmemde de bu deneyimi, ekibin kazandığı zamanı anlatarak paylaştım.',
+        status: 'PUBLISHED',
+        publicConsentAt: submittedAt,
+        publicConsentVersion: STORY_CONSENT_VERSION,
+        submittedAt,
+        moderatedAt: chosenAt,
+        createdAt: submittedAt,
+        consentDecisions: {
+          create: {
+            userId,
+            version: STORY_CONSENT_VERSION,
+            granted: true,
+            createdAt: submittedAt,
+          },
+        },
+        selections: { create: { id: selectionId, month, chosenAt } },
+      },
+    });
+    const actorId = seedUserId('departmentAdmin');
+    await tx.adminAuditLog.createMany({
+      data: [
+        {
+          actorId,
+          action: 'STORY_PUBLISH',
+          targetType: 'ALUMNI_STORY',
+          targetId: storyId,
+          createdAt: chosenAt,
+        },
+        {
+          actorId,
+          action: 'MONTHLY_ALUMNUS_SELECT',
+          targetType: 'MONTHLY_ALUMNUS',
+          targetId: selectionId,
+          reason: 'Hikâyeler arşivi için örnek seçim.',
+          createdAt: chosenAt,
+        },
+      ],
+    });
+  });
+}
+
 export async function seedPhase2(prisma: PrismaClient, now: Date = new Date()) {
   const department = await prisma.department.findFirstOrThrow({
     where: { code: INSTITUTION_SEED.department.code },
@@ -541,6 +608,8 @@ export async function seedPhase2(prisma: PrismaClient, now: Date = new Date()) {
       update: membership,
     });
   }
+
+  await seedArchiveStory(prisma, department.id, now);
 
   // Şirket sayfasındaki "çalışan/geçmiş çalışan" hücresi en az 3 doğrulanmış mezun ister: örnek pozisyonlar.
   const POSITIONS: {
@@ -617,7 +686,7 @@ export async function seedPhase2(prisma: PrismaClient, now: Date = new Date()) {
       pay: e.pay ?? null,
       applicationChannel: e.channel ?? null,
       processSteps: e.steps,
-      interviewQuestions: e.questions,
+      interviewQuestions: e.tips,
       whatLearned: e.learned,
       advice: e.advice,
       isAnonymous: false,
