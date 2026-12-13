@@ -582,23 +582,23 @@ describe('kendi profilim: işlemden sonra odak ve ipucu', () => {
     expect(await screen.findByRole('button', { name: 'Python becerisini kaldır' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Excel becerisini kaldır' })).not.toHaveFocus();
   });
+  const withEdu: MyProfileData = {
+    ...base,
+    education: [
+      {
+        id: 'e1',
+        source: 'MANUAL',
+        manuallyEdited: false,
+        institution: 'İstanbul Üniversitesi',
+        level: 'BACHELOR',
+        fieldOfStudy: 'YBS',
+        startDate: '2022-09',
+        endDate: null,
+        isCurrent: true,
+      },
+    ],
+  };
   it('kalem silinince odak o bölümün başlığına geçer', async () => {
-    const withEdu: MyProfileData = {
-      ...base,
-      education: [
-        {
-          id: 'e1',
-          source: 'MANUAL',
-          manuallyEdited: false,
-          institution: 'İstanbul Üniversitesi',
-          level: 'BACHELOR',
-          fieldOfStudy: 'YBS',
-          startDate: '2022-09',
-          endDate: null,
-          isCurrent: true,
-        },
-      ],
-    };
     const { user } = renderWithToasts(
       <MyProfile initial={withEdu} actions={actions({ deleteEntry: ok(base) })} />,
     );
@@ -611,6 +611,31 @@ describe('kendi profilim: işlemden sonra odak ve ipucu', () => {
     await waitFor(() =>
       expect(within(block).getByRole('button', { name: 'Eğitim' })).toHaveFocus(),
     );
+  });
+  it('silme ardından ekran sökülürse bekleyen odaklama sonraki ekranda odağı çalmaz', async () => {
+    // Kareler elle işletilir: yük altında geç gelen kare, sonraki testin ekranında aynı kimlikli düğmeyi buluyordu.
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => frames.push(run));
+    try {
+      const first = renderWithToasts(
+        <MyProfile initial={withEdu} actions={actions({ deleteEntry: ok(base) })} />,
+      );
+      const block = screen.getByRole('heading', { name: 'Eğitim' }).closest('section')!;
+      await first.user.click(within(block).getByRole('button', { name: 'Eğitim' }));
+      await first.user.click(within(block).getByRole('button', { name: 'Sil' }));
+      await first.user.click(
+        within(await screen.findByRole('dialog')).getByRole('button', { name: 'Evet, sil' }),
+      );
+      first.unmount();
+
+      renderWithToasts(<MyProfile initial={base} actions={actions()} />);
+      const other = screen.getByRole('button', { name: 'Beceriler' });
+      other.focus();
+      act(() => frames.splice(0).forEach((run) => run(0)));
+      expect(other).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   it('özet ve hedef alanı telefon ya da e-posta yazılmamasını söyler', async () => {
     const { user } = renderWithToasts(<MyProfile initial={base} actions={actions()} />);

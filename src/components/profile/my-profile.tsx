@@ -117,6 +117,16 @@ export function MyProfile({ initial, actions, beforeCompletion, afterSections }:
     });
   const reveal = (id: string) => setOpenSections((current) => new Set(current).add(id));
 
+  // Silinen kalemin düğmesi yok olur; odak, pencere kapandıktan sonra o bölümün başlığına gelir (sayfa başına düşmez).
+  // Efektle yapılır: ekran sökülürse bekleyen odaklama da düşer, sonraki ekranda odak çalınmaz.
+  const focusAfterDelete = useRef<string | null>(null);
+  useEffect(() => {
+    const key = focusAfterDelete.current;
+    if (deleting || !key) return;
+    focusAfterDelete.current = null;
+    document.querySelector<HTMLElement>(`#profile-${key} h2 button`)?.focus();
+  }, [deleting]);
+
   /** Eylemi çalıştırır; başarıda profili günceller. Alan/sunucu hatası çağırana `false` + kodla döner. */
   async function run(operation: () => Result, after?: () => void): Promise<ErrorCode | null> {
     let failure: ErrorCode | null = null;
@@ -586,14 +596,9 @@ export function MyProfile({ initial, actions, beforeCompletion, afterSections }:
                 void run(
                   () => actions.deleteEntry(deleting),
                   () => {
+                    focusAfterDelete.current =
+                      ENTRY_SECTIONS.find((item) => item.section === deleting.section)?.key ?? null;
                     setDeleting(undefined);
-                    // Silinen kalemin düğmesi yok olur; odak, o bölümün başlığına gelir (sayfa başına düşmez).
-                    const key = ENTRY_SECTIONS.find(
-                      (item) => item.section === deleting.section,
-                    )?.key;
-                    requestAnimationFrame(() =>
-                      document.querySelector<HTMLElement>(`#profile-${key} h2 button`)?.focus(),
-                    );
                   },
                 )
               }
