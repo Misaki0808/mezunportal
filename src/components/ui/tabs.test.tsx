@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderUi } from '@/test/render';
@@ -20,18 +20,6 @@ describe('Tabs', () => {
     const selected = screen.getByRole('tab', { name: 'Hakkında' });
     expect(selected).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel', { name: 'Hakkında' })).toHaveTextContent('A içeriği');
-  });
-
-  it("bleed: telefonda şerit kabuk dolgusunu aşar ve başlangıç dolgusunu geri verir, lg'de kapanır; varsayılan değişmez", () => {
-    const { unmount } = renderUi(<Tabs label="Şirket" items={items} bleed />);
-    const strip = screen.getByRole('tablist', { name: 'Şirket' });
-    expect(strip).toHaveClass('px-4', 'lg:px-0');
-    expect(strip.parentElement).toHaveClass('-mx-4', 'lg:mx-0');
-    unmount();
-    renderUi(<Tabs label="Şirket" items={items} />);
-    const plain = screen.getByRole('tablist', { name: 'Şirket' });
-    expect(plain).not.toHaveClass('px-4');
-    expect(plain.parentElement).not.toHaveClass('-mx-4');
   });
 
   it('yalnız seçili sekme sekme sırasındadır (roving tabindex)', () => {
@@ -61,38 +49,68 @@ describe('Tabs', () => {
     expect(screen.getByRole('tab', { name: 'Hakkında' })).toHaveFocus();
   });
 
-  it('şerit sığmayınca kenar ipucu çizilir; seçilen sekme yalnız şeritte yatay kaydırılır, sayfa kaymaz', async () => {
-    const strip: unknown[] = [];
-    const page: string[] = [];
-    Object.defineProperty(Element.prototype, 'scrollTo', {
-      value: (options: unknown) => strip.push(options),
-      configurable: true,
-      writable: true,
-    });
-    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
-      page.push(this.textContent ?? '');
-    };
-    const { user } = renderUi(<Tabs label="Profil" items={items} />);
+  it('dar şeritte üç sekmeye kadar sekmeler eşit genişler, daha fazlası kaydırma durakları kullanır', () => {
+    const more = [...items, { id: 'd', label: 'Mentorlar', content: <p>D içeriği</p> }];
+    const { rerender } = renderUi(<Tabs label="Profil" items={items} />);
     const list = screen.getByRole('tablist');
-    // jsdom'da ölçü yok: taşan şerit taklidi (içerik 400, görünen 200, başta).
-    Object.defineProperty(list, 'scrollWidth', { value: 400, configurable: true });
-    Object.defineProperty(list, 'clientWidth', { value: 200, configurable: true });
-    list.dispatchEvent(new Event('scroll'));
-    expect(await screen.findByText('', { selector: '[data-tabs-fade="end"]' })).toBeInTheDocument();
-    expect(document.querySelector('[data-tabs-fade="start"]')).toBeNull();
-    const tab = screen.getByRole('tab', { name: 'Eğitim' });
-    Object.defineProperty(tab, 'offsetLeft', { value: 300, configurable: true });
-    Object.defineProperty(tab, 'offsetWidth', { value: 100, configurable: true });
-    strip.length = 0;
-    await user.click(tab);
-    // 300 − (200 − 100) / 2: sekme şeridin ortasına gelir.
-    expect(strip).toContainEqual({ left: 250 });
-    expect(page).toEqual([]);
-    Reflect.deleteProperty(Element.prototype, 'scrollTo');
-    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    expect(list).not.toHaveClass('snap-x');
+    expect(screen.getByRole('tab', { name: 'Eğitim' })).toHaveClass('flex-1');
+
+    rerender(<Tabs label="Profil" items={more} />);
+    expect(list).toHaveClass('snap-x', 'snap-mandatory');
+    expect(screen.getByRole('tab', { name: 'Mentorlar' })).toHaveClass('snap-start');
   });
 
-  it('genişlik değişince seçim değişmeden etkin sekmeyi yeniden görünür alana alır', () => {
+  it('kaydırma ipucu şeridi ilerletir; klavyeyle seçim gizli sekmeyi odağıyla birlikte gösterir', async () => {
+    const more = [...items, { id: 'd', label: 'Mentorlar', content: <p>D içeriği</p> }];
+    const { user } = renderUi(<Tabs label="Profil" items={more} />);
+    const list = screen.getByRole('tablist');
+    const selected = screen.getByRole('tab', { name: 'Hakkında' });
+    const last = screen.getByRole('tab', { name: 'Mentorlar' });
+    const scrollTo = vi.fn();
+    Object.defineProperties(list, {
+      scrollTo: { value: scrollTo },
+      clientWidth: { value: 200 },
+      scrollWidth: { value: 400 },
+    });
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 120, 200, 44));
+    vi.spyOn(last, 'getBoundingClientRect').mockReturnValue(new DOMRect(320, 120, 100, 44));
+
+    fireEvent.scroll(list);
+    expect(list.parentElement?.querySelector('[data-tabs-fade=end]')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Önceki' })).toHaveAttribute('aria-disabled', 'true');
+    const next = screen.getByRole('button', { name: 'Sonraki' });
+    expect(next).toHaveAttribute('aria-controls', list.id);
+    await user.click(next);
+    expect(scrollTo).toHaveBeenCalledWith({ left: 200 });
+    expect(selected).toHaveAttribute('aria-selected', 'true');
+
+    scrollTo.mockClear();
+    const focus = vi.spyOn(last, 'focus');
+    selected.focus();
+    await user.keyboard('{End}');
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(scrollTo).toHaveBeenCalledWith({ left: 200 });
+    expect(last).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: 'Mentorlar' })).toHaveTextContent('D içeriği');
+  });
+
+  it('dışarıdan değişen seçim soldaki sekmeyi görünür alana alır', () => {
+    const { rerender } = renderUi(<Tabs label="Profil" items={items} value="c" />);
+    const list = screen.getByRole('tablist');
+    const first = screen.getByRole('tab', { name: 'Hakkında' });
+    const scrollTo = vi.fn();
+    Object.defineProperty(list, 'scrollTo', { value: scrollTo });
+    list.scrollLeft = 180;
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 120, 200, 44));
+    vi.spyOn(first, 'getBoundingClientRect').mockReturnValue(new DOMRect(-160, 120, 100, 44));
+
+    rerender(<Tabs label="Profil" items={items} value="a" />);
+    expect(scrollTo).toHaveBeenCalledWith({ left: 0 });
+    expect(first).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('şerit daralınca seçili sekmeyi yeniden görünür alana alır', () => {
     let resize: ResizeObserverCallback | undefined;
     vi.stubGlobal(
       'ResizeObserver',
@@ -104,27 +122,20 @@ describe('Tabs', () => {
         disconnect() {}
       },
     );
-    const visible: unknown[] = [];
-    const page: string[] = [];
-    Object.defineProperty(Element.prototype, 'scrollTo', {
-      value: (options: unknown) => visible.push(options),
-      configurable: true,
-      writable: true,
-    });
-    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
-      page.push(this.textContent ?? '');
-    };
     try {
       renderUi(<Tabs label="Profil" items={items} defaultId="c" />);
-      visible.length = 0;
+      const list = screen.getByRole('tablist');
+      const selected = screen.getByRole('tab', { name: 'Eğitim' });
+      const scrollTo = vi.fn();
+      Object.defineProperty(list, 'scrollTo', { value: scrollTo });
+      vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 120, 210, 44));
+      vi.spyOn(selected, 'getBoundingClientRect').mockReturnValue(new DOMRect(160, 120, 100, 44));
+
       act(() => resize?.([], {} as ResizeObserver));
-      expect(visible).toHaveLength(1);
-      expect(page).toEqual([]);
-      expect(screen.getByRole('tab', { name: 'Eğitim' })).toHaveAttribute('aria-selected', 'true');
+      expect(scrollTo).toHaveBeenCalledWith({ left: 50 });
+      expect(selected).toHaveAttribute('aria-selected', 'true');
     } finally {
       vi.unstubAllGlobals();
-      Reflect.deleteProperty(Element.prototype, 'scrollTo');
-      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     }
   });
 });

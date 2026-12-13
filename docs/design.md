@@ -42,8 +42,9 @@ kısa aralıklarla girer: hızlı tarama, az metin, net tek eylem.
   Tabloda tek tek soluk görünen sayaç/"yeterli veri yok" satırları kısa metin ve rozetle (`Badge`) gösterilir.
 - **Listede satır eylemleri** ortak bir koşula (ör. gerekçe yazma) bağlıysa düğmeler sessizce kapalı kalmaz: tıklanınca sebep
   alanın altında söylenir ve odak o alana gider. Tek düğmede `Button disabled` sebebiyle birlikte kullanılır.
-- **Sekmeler** seçili sekmeyi yalnız şerit içinde yatay kaydırır; sayfa dikey kaymaz (`scrollIntoView` kullanılmaz, sayfa açılışta
-  başlığı kesmesin).
+- **Sekmeler** dar şeritte üçe kadar eşit genişlikte yerleşir. Daha çok sekme varsa üç tam hedef görünür. Yatay kaydırma tam
+  sekmeye oturur. Kalan tarafta kenar solması ve kaydırma düğmesi görünür. Sol/sağ oklar ile Home/End odağı ve seçimi taşır.
+  Seçili sekme yalnız şerit içinde görünür alana alınır. Sayfanın dikey konumu korunur.
 - Tema belirteci olmayan sınıf (`text-muted`, `bg-background`, `bg-surface-subtle`…) yazılmaz: stilsiz kalır. Köşe yalnız
   `rounded-control` / `rounded-card` / `rounded-sheet` ölçeğindendir.
 
@@ -72,8 +73,7 @@ Mercan, Nane, yazı tipleri). Ölçü ilkeleri (değerler `globals.css`'te):
   (`max-w-2xl/3xl/4xl`) kendi genişliğinde ortada durur, geniş liste sayfaları dolu kalır; sayfa kendi `mx-auto max-w-* px-* py-*` kabını kurmaz, yalnız okuma
   ölçüsünü (`max-w-*`) tutar. İstisna: hem kabukta hem oturumsuz (kabuksuz) açılabilen sayfalar (hukuki metinler, ödül doğrulama, bildirim bağlantı ekranları,
   hata sınırı, yükleme iskeleti) kendi ortalanmış kapsayıcısını taşır ve kabukta yalnız dolgusunu `[.app-content_&]:p-0` ile sıfırlar (kabuk içeriğinin
-  `app-content` sınıfı bu yüzden durur); giriş ekranları ve `global-error` kabuk dışıdır. Sekme şeridi sayfa dolgusunda kullanılırken `Tabs bleed` telefonda
-  şeridi ekran kenarına kadar uzatır (taşan son sekme kesik değil kayan görünür).
+  `app-content` sınıfı bu yüzden durur); giriş ekranları ve `global-error` kabuk dışıdır.
 - **Sayfa başlığı** (`PageHeader`): üst etiket (12 px, büyük harf, ana renk), `h1` (telefonda 26, bilgisayarda 34 px, Plus Jakarta 800), kısa açıklama;
   eylemler bilgisayarda aynı satırda sağda (`actions`), telefonda başlığın altında. Tek birincil eylem.
 - **Yönetim:** pano gerçek sayısı sıfırdan büyük kuyrukları üstte gösterir; sıfır kuyruklar araç bağlantılarında kalır, bütün görünür kuyruklar

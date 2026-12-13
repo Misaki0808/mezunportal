@@ -190,7 +190,7 @@ export function MyExperiences({ initial, list }: Props) {
         }
       />
       <Tabs
-        className="mt-6 [&_[role=tablist]]:flex-wrap [&_[role=tablist]]:overflow-visible"
+        className="mt-6"
         label={t('mine.tabs.label')}
         value={filter}
         onValueChange={(id) => {
