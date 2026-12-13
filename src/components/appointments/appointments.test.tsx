@@ -84,14 +84,14 @@ describe('slot seçici', () => {
     expect(note).not.toHaveAttribute('maxlength');
     const tooLong = 'İ'.repeat(501);
     fireEvent.change(note, { target: { value: tooLong } });
-    await user.click(screen.getByRole('button', { name: 'Randevu talep et' }));
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
     expect(note).toHaveValue(tooLong);
     expect(note).toHaveFocus();
     expect(note).toBeInvalid();
     expect(note).toHaveAccessibleDescription(/En fazla 500 karakter yaz/);
     expect(request).not.toHaveBeenCalled();
     fireEvent.change(note, { target: { value: 'İ'.normalize('NFD').repeat(251) } });
-    await user.click(screen.getByRole('button', { name: 'Randevu talep et' }));
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
     expect(request).toHaveBeenCalledWith(expect.objectContaining({ note: 'İ'.repeat(251) }));
   });
   it('çift gönderim tek istektir; ağ hatasında not korunur', async () => {
@@ -101,7 +101,7 @@ describe('slot seçici', () => {
     await user.click(screen.getByRole('radio', { name: '11:00 saatini seç' }));
     const note = screen.getByLabelText(/Mentora not/);
     await user.type(note, 'Deneme notu');
-    const button = screen.getByRole('button', { name: 'Randevu talep et' });
+    const button = screen.getByRole('button', { name: 'İsteği gönder' });
     fireEvent.submit(button.closest('form')!);
     fireEvent.submit(button.closest('form')!);
     expect(request).toHaveBeenCalledTimes(1);
@@ -119,7 +119,7 @@ describe('slot seçici', () => {
     await user.click(screen.getByRole('radio', { name: 'Yüz yüze' }));
     expect(screen.getByText('Buluşma yeri: Kampüs kütüphane girişi')).toBeInTheDocument();
     await user.type(screen.getByLabelText(/Mentora not/), 'Staj hakkında soru');
-    await user.click(screen.getByRole('button', { name: 'Randevu talep et' }));
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
     expect(request).toHaveBeenCalledWith({
       mentorId: 'm1',
       startsAt: new Date('2026-11-12T07:00:00Z'),
@@ -136,7 +136,7 @@ describe('slot seçici', () => {
   it('saat seçilmeden gönderilmez; tek biçimli slotta biçim otomatik seçilir', async () => {
     const request = vi.fn().mockResolvedValue({ ok: true, data: {} });
     const { user } = renderWithToasts(<SlotPicker list={slotList()} request={request} />);
-    await user.click(screen.getByRole('button', { name: 'Randevu talep et' }));
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
     expect(request).not.toHaveBeenCalled();
     expect(screen.getByText('Önce bir saat seç.')).toBeInTheDocument();
     const timeGroup = screen.getByRole('radiogroup', { name: 'Saat seç' });
@@ -144,24 +144,91 @@ describe('slot seçici', () => {
     expect(timeGroup).toHaveAccessibleDescription('Önce bir saat seç.');
     expect(screen.getByRole('radio', { name: '10:00 saatini seç' })).toHaveFocus();
     await user.click(screen.getByRole('radio', { name: '11:00 saatini seç' }));
-    await user.click(screen.getByRole('button', { name: 'Randevu talep et' }));
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
     expect(request.mock.calls[0]![0]).toMatchObject({ mode: 'ONLINE' });
   });
 
-  it('iki biçimli saatte seçim eksikse alan hatası ve odak gösterilir, not korunur', async () => {
-    const request = vi.fn();
+  it('en kısa yol saat → gönder: gün ve biçim hazır gelir, ikisi de sunuluyorsa çevrimiçi seçilidir', async () => {
+    const request = vi.fn().mockResolvedValue({ ok: true, data: {} });
     const { user } = renderWithToasts(<SlotPicker list={slotList()} request={request} />);
     await user.click(screen.getByRole('radio', { name: '10:00 saatini seç' }));
-    const note = screen.getByLabelText(/Mentora not/);
-    await user.type(note, 'Korunan not');
-    await user.click(screen.getByRole('button', { name: 'Randevu talep et' }));
-    expect(request).not.toHaveBeenCalled();
-    expect(screen.getByRole('radio', { name: 'Çevrimiçi' })).toHaveFocus();
-    const group = screen.getByRole('group', { name: /Görüşme biçimi/ });
-    expect(group).toHaveAttribute('aria-invalid', 'true');
-    expect(group).toHaveAccessibleDescription();
-    expect(note).toHaveValue('Korunan not');
+    expect(screen.getByRole('radio', { name: 'Çevrimiçi' })).toBeChecked();
+    expect(screen.getByText('12 Kasım Perşembe · 10:00 · Çevrimiçi')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
+    expect(request).toHaveBeenCalledWith({
+      mentorId: 'm1',
+      startsAt: new Date('2026-11-12T07:00:00Z'),
+      mode: 'ONLINE',
+    });
   });
+
+  it('konu yongası notun ilk satırı olur, sayaç sınırı ona göre daralır; ikinci dokunuş kaldırır', async () => {
+    const request = vi.fn().mockResolvedValue({ ok: true, data: {} });
+    const { user } = renderWithToasts(<SlotPicker list={slotList()} request={request} />);
+    await user.click(screen.getByRole('radio', { name: '11:00 saatini seç' }));
+    const staj = screen.getByRole('button', { name: 'Staj' });
+    await user.click(screen.getByRole('button', { name: 'CV' }));
+    await user.click(staj);
+    expect(staj).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'CV' })).toHaveAttribute('aria-pressed', 'false');
+    const note = screen.getByLabelText(/Mentora not/);
+    expect(note).toHaveAccessibleDescription(/0 \/ 489 karakter/);
+    fireEvent.change(note, { target: { value: 'a'.repeat(490) } });
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
+    expect(request).not.toHaveBeenCalled();
+    expect(note).toHaveAccessibleDescription(/En fazla 489 karakter yaz/);
+    fireEvent.change(note, { target: { value: 'Dönemi sormak istiyorum' } });
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
+    expect(request).toHaveBeenLastCalledWith(
+      expect.objectContaining({ note: 'Konu: Staj\nDönemi sormak istiyorum' }),
+    );
+  });
+
+  it('yalnız konu seçilince not tek satırdır; konu kaldırılınca not gitmez', async () => {
+    const request = vi.fn().mockResolvedValue({ ok: false, errorCode: 'SERVER_UNEXPECTED' });
+    const { user } = renderWithToasts(<SlotPicker list={slotList()} request={request} />);
+    await user.click(screen.getByRole('radio', { name: '11:00 saatini seç' }));
+    const topic = screen.getByRole('button', { name: 'Mülakat' });
+    await user.click(topic);
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
+    expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ note: 'Konu: Mülakat' }));
+    await user.click(topic);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'İsteği gönder' })).toBeEnabled(),
+    );
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
+    expect(request.mock.calls[1]![0]).not.toHaveProperty('note');
+  });
+
+  it('açık talep varsa form yerinde kalır ve randevulara bağlantı verilir', async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValue({ ok: false, errorCode: 'APPOINTMENT_OPEN_REQUEST_EXISTS' });
+    const { user } = renderWithToasts(<SlotPicker list={slotList()} request={request} />);
+    await user.click(screen.getByRole('radio', { name: '11:00 saatini seç' }));
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
+    expect(await screen.findByRole('link', { name: 'Randevularıma git' })).toHaveAttribute(
+      'href',
+      '/randevular',
+    );
+    expect(screen.getByRole('button', { name: 'İsteği gönder' })).toBeInTheDocument();
+  });
+
+  it.each([null, 'DIRECT'] as const)(
+    'başarı ekranında mesaj bağlantısı yalnız izin varsa görünür (%s)',
+    async (messageMode) => {
+      const request = vi.fn().mockResolvedValue({ ok: true, data: {} });
+      const { user } = renderWithToasts(
+        <SlotPicker list={slotList()} request={request} messageMode={messageMode} />,
+      );
+      await user.click(screen.getByRole('radio', { name: '11:00 saatini seç' }));
+      await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
+      expect(await screen.findByText(/onaylayınca bildirim ve e-posta alırsın/)).toBeVisible();
+      const link = screen.queryByRole('link', { name: 'Mesaj gönder' });
+      if (messageMode) expect(link).toHaveAttribute('href', '/mesajlar/yeni?kime=m1');
+      else expect(link).toBeNull();
+    },
+  );
 
   it('gün değişince saatler değişir ve seçim sıfırlanır', async () => {
     const { user } = renderWithToasts(<SlotPicker list={slotList()} request={vi.fn()} />);
@@ -177,7 +244,7 @@ describe('slot seçici', () => {
     const request = vi.fn().mockResolvedValue({ ok: false, errorCode: 'APPOINTMENT_SLOT_TAKEN' });
     const { user } = renderWithToasts(<SlotPicker list={slotList()} request={request} />);
     await user.click(screen.getByRole('radio', { name: '11:00 saatini seç' }));
-    await user.click(screen.getByRole('button', { name: 'Randevu talep et' }));
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
     expect(await screen.findByText(/başkası tarafından alındı/)).toBeInTheDocument();
   });
 
@@ -190,10 +257,26 @@ describe('slot seçici', () => {
       <SlotPicker list={slotList({ slots: [], unavailableReason: reason })} request={vi.fn()} />,
     );
     expect(screen.getByText(text)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Randevu talep et' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'İsteği gönder' })).not.toBeInTheDocument();
   });
 
-  it('boş durumda tek eylem "Mentor bul"dur ve mentor listesine gider', () => {
+  it.each([
+    ['REQUEST', 'Mesaj isteği gönder'],
+    ['EXISTING', 'Mesaj gönder'],
+  ] as const)('boş durumda yazılabiliyorsa birincil eylem mesajdır (%s)', (messageMode, label) => {
+    renderWithToasts(
+      <SlotPicker
+        list={slotList({ slots: [], unavailableReason: 'NO_AVAILABILITY' })}
+        request={vi.fn()}
+        messageMode={messageMode}
+      />,
+    );
+    const links = screen.getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([label, 'Mentor bul']);
+    expect(links[0]).toHaveAttribute('href', '/mesajlar/yeni?kime=m1');
+  });
+
+  it('boş durumda yazılamıyorsa tek eylem "Mentor bul"dur ve mentor listesine gider', () => {
     renderWithToasts(
       <SlotPicker
         list={slotList({ slots: [], unavailableReason: 'NO_AVAILABILITY' })}
@@ -1003,14 +1086,12 @@ it('inceleyici: SLOT_TAKEN sonrası eski seçimi bırakır ve sunucunun slot lis
   const request = vi.fn().mockResolvedValue({ ok: false, errorCode: 'APPOINTMENT_SLOT_TAKEN' });
   const { user } = renderWithToasts(<SlotPicker list={slotList()} request={request} />);
   await user.click(screen.getByRole('radio', { name: '11:00 saatini seç' }));
-  await user.click(screen.getByRole('button', { name: 'Randevu talep et' }));
+  await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
   expect(await screen.findByText(/başkası tarafından alındı/)).toBeInTheDocument();
   expect(router.refresh).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('radio', { name: '11:00 saatini seç' })).not.toBeInTheDocument();
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Randevu talep et' })).toBeEnabled(),
-  );
-  await user.click(screen.getByRole('button', { name: 'Randevu talep et' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'İsteği gönder' })).toBeEnabled());
+  await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
   expect(request).toHaveBeenCalledTimes(1);
   expect(screen.getByText('Önce bir saat seç.')).toBeVisible();
 });

@@ -570,7 +570,7 @@ test.describe('WebKit iPhone: etkileşimli akışlar', () => {
       const m2 = await st.evaluate(MEASURE, { minFont: MIN_CONTROL_FONT_PX, minTap: MIN_TAP_PX });
       expect(m2.overlap, 'slot seçiciyi saran çubuk alt gezinmeyle çakışıyor').toEqual([]);
       expect(m2.smallFont, '16 px altı alan').toEqual([]);
-      await st.getByRole('button', { name: 'Randevu talep et' }).click();
+      await st.getByRole('button', { name: 'İsteği gönder' }).click();
       await expect(st.getByRole('heading', { name: 'Talebin gönderildi' })).toBeVisible();
       expect(
         await db.appointment.count({ where: { mentorId: mentor.id, status: 'REQUESTED' } }),

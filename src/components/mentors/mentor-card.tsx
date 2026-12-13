@@ -135,8 +135,19 @@ export function MentorCard({
         if (compact)
           return (
             <div className="mt-4 flex flex-wrap gap-2">
+              {availability.available && (
+                <Link
+                  className={buttonClasses({})}
+                  href={`/randevu-al/${mentor.userId}`}
+                  aria-label={named('card.appointment')}
+                >
+                  {t('card.appointment')}
+                </Link>
+              )}
               <Link
-                className={buttonClasses({})}
+                className={buttonClasses({
+                  variant: availability.available ? 'secondary' : 'primary',
+                })}
                 href={profileHref}
                 aria-label={named('card.profile')}
               >

@@ -151,9 +151,24 @@ describe('mentor kartı', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('link', { name: /^Randevu iste/ })).not.toBeInTheDocument();
     unmount();
-    renderUi(<MentorCard mentor={mentor()} compact />);
+    renderUi(
+      <MentorCard
+        mentor={mentor({
+          availability: { available: false, reason: 'CAPACITY_FULL', pausedUntil: null },
+        })}
+        compact
+      />,
+    );
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByRole('link', { name: /^Profili gör/ })).toHaveClass('bg-primary');
+  });
+
+  it('kompakt kartta müsait mentora tek dokunuşla randevu istenir', () => {
+    renderUi(<MentorCard mentor={mentor()} compact />);
+    const appointment = screen.getByRole('link', { name: /^Randevu iste/ });
+    expect(appointment).toHaveAttribute('href', '/randevu-al/m1');
+    expect(appointment).toHaveClass('bg-primary');
+    expect(screen.getByRole('link', { name: /^Profili gör/ })).not.toHaveClass('bg-primary');
   });
 
   it('başlık, şirket/unvan, konular, müsaitlik ve kapasite; e-posta/telefon yok', () => {

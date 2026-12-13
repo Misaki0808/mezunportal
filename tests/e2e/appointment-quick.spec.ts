@@ -1,0 +1,112 @@
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../../src/generated/prisma/client';
+import { expect, test } from './fixture';
+import { waitForFormReady } from './hydration';
+import { loginAs } from './login';
+
+const db = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+});
+test.afterAll(() => db.$disconnect());
+
+test('mentor kartından görüşme isteği üç dokunuşta gider (390)', async ({ page }) => {
+  test.setTimeout(90_000);
+  const mentor = await db.user.findUniqueOrThrow({
+    where: { email: 'alumni-mentor@test.mezunportal.local' },
+  });
+  const student = await db.user.findUniqueOrThrow({
+    where: { email: 'student@test.mezunportal.local' },
+  });
+  const profile = await db.mentorProfile.findUniqueOrThrow({ where: { userId: mentor.id } });
+  const rules = await db.availabilityRule.findMany({ where: { mentorId: mentor.id } });
+  const pair = { mentorId: mentor.id, menteeId: student.id };
+  try {
+    await db.appointment.deleteMany({ where: pair });
+    await db.rateLimit.deleteMany({});
+    // İki biçim sunulur: biçim seçimi fazladan dokunuş istememeli.
+    await db.mentorProfile.update({
+      where: { userId: mentor.id },
+      data: {
+        isActive: true,
+        pausedUntil: null,
+        monthlyCapacity: 40,
+        sessionMinutes: 30,
+        meetingModes: ['ONLINE', 'IN_PERSON'],
+        inPersonNote: 'Merkez kütüphane girişi',
+      },
+    });
+    await db.availabilityRule.deleteMany({ where: { mentorId: mentor.id } });
+    await db.availabilityRule.createMany({
+      data: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+        mentorId: mentor.id,
+        weekday,
+        startMinute: 600,
+        endMinute: 720,
+      })),
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await loginAs(page, 'student');
+    await page.goto('/mentorlar', { waitUntil: 'networkidle' });
+    const card = page
+      .locator('article')
+      .filter({ has: page.getByRole('heading', { name: mentor.name, exact: true }) })
+      .first();
+    // Dokunuş 1: karttan forma.
+    await card.getByRole('link', { name: /^Randevu iste: / }).click();
+    await expect(page).toHaveURL(new RegExp(`/randevu-al/${mentor.id}$`));
+    const time = page.getByRole('radio', { name: /saatini seç/ }).first();
+    await waitForFormReady(time);
+    // Gün hazır seçili: saatler kaydırmadan görünür.
+    await expect(time).toBeInViewport();
+    const send = page.getByRole('button', { name: 'İsteği gönder' });
+    await expect(send).toBeInViewport();
+    // Konu yongaları 360'ta da tek satırda durur, dokunma hedefi korunur, sayfa yatay kaymaz.
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const boxes = await Promise.all(
+        ['CV', 'Mülakat', 'Staj', 'Kariyer yolu'].map(async (name) =>
+          page.getByRole('button', { name, exact: true }).boundingBox(),
+        ),
+      );
+      expect(new Set(boxes.map((box) => box!.y)).size).toBe(1);
+      for (const box of boxes) expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+    // Dokunuş 2 ve 3: saat, gönder.
+    await time.click();
+    await expect(page.getByRole('radio', { name: 'Çevrimiçi' })).toBeChecked();
+    await send.click();
+    await expect(page.getByRole('heading', { name: 'Talebin gönderildi' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Randevularıma git' })).toHaveAttribute(
+      'href',
+      '/randevular',
+    );
+    await expect(page.getByRole('link', { name: 'Mesaj gönder' })).toBeVisible();
+    const row = await db.appointment.findFirstOrThrow({ where: pair });
+    expect([row.status, row.mode, row.menteeNote]).toEqual(['REQUESTED', 'ONLINE', null]);
+  } finally {
+    await db.appointment.deleteMany({ where: pair });
+    await db.availabilityRule.deleteMany({ where: { mentorId: mentor.id } });
+    if (rules.length)
+      await db.availabilityRule.createMany({
+        data: rules.map(({ mentorId, weekday, startMinute, endMinute, mode }) => ({
+          mentorId,
+          weekday,
+          startMinute,
+          endMinute,
+          mode,
+        })),
+      });
+    await db.mentorProfile.update({
+      where: { userId: mentor.id },
+      data: {
+        isActive: profile.isActive,
+        pausedUntil: profile.pausedUntil,
+        monthlyCapacity: profile.monthlyCapacity,
+        sessionMinutes: profile.sessionMinutes,
+        meetingModes: profile.meetingModes,
+        inPersonNote: profile.inPersonNote,
+      },
+    });
+  }
+});
