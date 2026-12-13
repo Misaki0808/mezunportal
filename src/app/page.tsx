@@ -7,7 +7,7 @@ import { getHomeSummary, getSuggestedJobs } from '@/server/actions/home';
 import { HomeDashboard } from '@/components/home/dashboard';
 import { HomeStoryBand } from '@/components/home/widgets';
 import { getMyMentorSettings, listMyAppointments } from '@/server/actions/appointment';
-import { getSimilarMentors } from '@/server/actions/mentor-directory';
+import { getSuggestedMentors } from '@/server/actions/mentor-directory';
 import { Landing } from '@/components/landing/landing';
 import { getLandingStats } from '@/server/services/landing';
 import { getCurrentStory } from '@/server/actions/alumni-story';
@@ -81,17 +81,30 @@ export default async function HomePage() {
     ) : null;
   // Sabit sayıda toplu çağrı: her ilan/mentor için ayrı istek yapılmaz. Randevu görünümü mevcut
   // randevular sayfasıyla aynı sunucu uygunluk kararını kullanır. Başvuru sayısı üretilmez.
-  const [suggestedJobs, mentors, appointments] = summary?.ok
+  const student = summary?.ok && summary.data.role === 'STUDENT';
+  const canMentor = Boolean(settings?.ok && settings.data.eligible);
+  const [suggestedJobs, mentors, mine, appointments] = summary?.ok
     ? await Promise.all([
-        summary.data.role === 'STUDENT' ? getSuggestedJobs().catch(() => null) : null,
-        summary.data.role === 'STUDENT' ? getSimilarMentors().catch(() => null) : null,
-        listMyAppointments({
-          role: settings?.ok && settings.data.eligible ? 'MENTOR' : 'MENTEE',
-          statuses: ['CONFIRMED'],
-          limit: 2,
-        }).catch(() => null),
+        student ? getSuggestedJobs().catch(() => null) : null,
+        student ? getSuggestedMentors().catch(() => null) : null,
+        // Öğrencinin kendi istediği randevular "Bir mentorla konuş" kartını besler.
+        student
+          ? listMyAppointments({
+              role: 'MENTEE',
+              statuses: ['CONFIRMED', 'REQUESTED'],
+              limit: 20,
+            }).catch(() => null)
+          : null,
+        // Mentor olmayan öğrencide ayrı randevu paneli yoktur; ikinci kez sorulmaz.
+        student && !canMentor
+          ? null
+          : listMyAppointments({
+              role: canMentor ? 'MENTOR' : 'MENTEE',
+              statuses: ['CONFIRMED'],
+              limit: 2,
+            }).catch(() => null),
       ])
-    : [null, null, null];
+    : [null, null, null, null];
   const onboardingBanner = showOnboarding ? (
     <Link
       href="/baslangic"
@@ -142,6 +155,7 @@ export default async function HomePage() {
             appointments,
             jobs: suggestedJobs,
             mentors,
+            mine,
             settings,
             continueOnboarding: Boolean(showOnboarding),
           }}

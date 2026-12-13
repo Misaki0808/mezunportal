@@ -111,7 +111,12 @@ test('randevu: mentor müsaitlik açar → öğrenci slot seçip talep eder → 
     expect(row.menteeNote).toBe('İ'.repeat(251));
     await s.goto('/randevular');
     await expect(s.getByText('Yanıt bekliyor').first()).toBeVisible();
-    await expect(s.locator('a[href="/randevular"][aria-current="page"]:visible')).toHaveCount(1);
+    // Öğrencinin telefon çubuğunda "Randevular" sekmesi yoktur; ekran "Daha fazla"dadır (kart 618).
+    await expect(
+      s
+        .getByRole('navigation', { name: 'Ana gezinme' })
+        .getByRole('button', { name: 'Daha fazla' }),
+    ).toHaveAttribute('aria-current', 'true');
 
     // 3) Mentor gelen talebi açıp onaylar.
     await m.goto('/randevular');

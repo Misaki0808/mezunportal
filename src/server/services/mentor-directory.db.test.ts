@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   MENTOR_PAGE_SIZE_DEFAULT,
   SIMILAR_MENTORS_MAX,
+  SUGGESTED_MENTORS_MAX,
   mentorPageSchema,
   searchMentorsSchema,
   type SearchMentorsInput,
@@ -15,9 +16,11 @@ import { addMembership, createInstitution, createUser, type Institution } from '
 import { letterMarker } from '@/test/markers';
 
 import { loadActor } from '../permissions/actor';
+import { settleEvents } from './event';
 import {
   getMentorEntryPoints,
   getSimilarMentors,
+  getSuggestedMentors,
   searchMentors,
   type MentorDirectoryDeps,
 } from './mentor-directory';
@@ -1007,6 +1010,57 @@ describe('getSimilarMentors', () => {
     expect((await similar(empty)).items).toEqual([]);
     const unverified = await member(inst.deptA1, 'STUDENT', { status: 'PENDING' });
     await expectCode(similar(unverified), 'AUTH_NOT_VERIFIED');
+  });
+});
+
+describe('getSuggestedMentors (ana sayfa, kart 618)', () => {
+  const withHours = async (options: MentorOptions = {}) => {
+    const id = await mentor(options);
+    await db.availabilityRule.create({
+      data: { mentorId: id, weekday: 2, startMinute: 600, endMinute: 720, mode: null },
+    });
+    return id;
+  };
+  const suggested = async (viewer: string, extra: Partial<MentorDirectoryDeps> = {}) =>
+    (await getSuggestedMentors(deps(extra), await actorOf(viewer))).items.map((m) => m.userId);
+
+  it('profil işareti olmayan öğrenci de müsait mentor görür; saat açmamış, ara veren ve dolu olan gelmez', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const open = await withHours({ departmentId: scope.deptA1 });
+    const noHours = await mentor({ departmentId: scope.deptA1 });
+    const paused = await withHours({
+      departmentId: scope.deptA1,
+      pausedUntil: new Date(NOW.getTime() + DAY),
+    });
+    const full = await withHours({ departmentId: scope.deptA1, monthlyCapacity: 1 });
+    const result = await suggested(viewer, {
+      approvedCounts: async () => new Map([[full, 1]]),
+    });
+    expect(result).toContain(open);
+    for (const hidden of [noHours, paused, full, viewer]) expect(result).not.toContain(hidden);
+    // Ana sayfa açılışı dizin araması sayılmaz.
+    await settleEvents();
+    expect(await db.event.count({ where: { userId: viewer } })).toBe(0);
+  });
+
+  it('benzer mentor öne gelir, kalan yer diğerleriyle dolar; en çok altı', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    await attachTags(viewer, [{ kind: 'INTEREST', slug: 'data' }]);
+    const similar = await withHours({ departmentId: scope.deptA1 });
+    await attachTags(similar, [{ kind: 'INTEREST', slug: 'data' }]);
+    // Benzer mentor EN ESKİ kayıttır: yalnız tarih sırası olsaydı listenin dışında kalırdı.
+    for (let index = 0; index < 8; index += 1) await withHours({ departmentId: scope.deptA1 });
+    const result = await suggested(viewer);
+    expect(result).toHaveLength(SUGGESTED_MENTORS_MAX);
+    expect(result[0]).toBe(similar);
+    expect(new Set(result).size).toBe(result.length);
+  });
+
+  it('doğrulanmamış izleyici kullanamaz', async () => {
+    const unverified = await member(inst.deptA1, 'STUDENT', { status: 'PENDING' });
+    await expectCode(suggested(unverified), 'AUTH_NOT_VERIFIED');
   });
 });
 

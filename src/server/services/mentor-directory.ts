@@ -8,7 +8,9 @@ import {
   mentorEntryPointsSchema,
   mentorPageSchema,
   similarMentorsSchema,
+  suggestedMentorsSchema,
   SIMILAR_MENTORS_MAX,
+  SUGGESTED_MENTORS_MAX,
   type EntryPointBlockReason,
   type MentorCard,
   type MentorEntryPoints,
@@ -16,6 +18,7 @@ import {
   type MentorType,
   type SearchMentorsFilter,
   type SimilarMentors,
+  type SuggestedMentors,
 } from '@/contracts/mentor-directory';
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { MENTOR_FILTER_KEYS, resultBucketOf } from '@/contracts/metrics';
@@ -435,13 +438,13 @@ const signalSelect = {
 } satisfies Prisma.UserSelect;
 
 /**
- * En çok `SIMILAR_MENTORS_MAX` MÜSAİT mentor, gerekçe etiketleriyle (`rules/similarity`). Aday havuzu görünür
- * mentorlardır (dizinle aynı görünürlük); arayanın etiket/sektör/bölüm işaretleriyle örtüşenler seçilir.
+ * Arayanın işaretleri ve görünür, MÜSAİT aday havuzu (dizinle aynı görünürlük): benzerlik ve ana sayfa önerisi ortak kullanır.
  */
-export async function getSimilarMentors(
+async function availableCandidates(
   deps: MentorDirectoryDeps,
   actor: Actor,
-): Promise<SimilarMentors> {
+  narrow: Prisma.MentorProfileWhereInput = {},
+) {
   requireDirectoryAccess(actor);
   const now = nowOf(deps);
   const universityIds = await viewerUniversityIds(deps.db, actor);
@@ -459,7 +462,9 @@ export async function getSimilarMentors(
   const viewerSignals = signalsOf(viewer);
 
   const pool = await deps.db.mentorProfile.findMany({
-    where: visibleMentorWhere(universityIds, actor.userId, { onlyAvailable: true }, now),
+    where: {
+      AND: [visibleMentorWhere(universityIds, actor.userId, { onlyAvailable: true }, now), narrow],
+    },
     select: {
       userId: true,
       monthlyCapacity: true,
@@ -496,12 +501,28 @@ export async function getSimilarMentors(
         now,
       }).available,
   );
-
-  const ranked = rankSimilar(
+  return {
+    now,
+    universityIds,
     viewerSignals,
-    available.map((row) => ({ id: row.userId, signals: signalsOf(row.user) })),
-    SIMILAR_MENTORS_MAX,
+    used,
+    signals: available.map((row) => ({ id: row.userId, signals: signalsOf(row.user) })),
+  };
+}
+
+/**
+ * En çok `SIMILAR_MENTORS_MAX` MÜSAİT mentor, gerekçe etiketleriyle (`rules/similarity`). Aday havuzu görünür
+ * mentorlardır (dizinle aynı görünürlük); arayanın etiket/sektör/bölüm işaretleriyle örtüşenler seçilir.
+ */
+export async function getSimilarMentors(
+  deps: MentorDirectoryDeps,
+  actor: Actor,
+): Promise<SimilarMentors> {
+  const { now, universityIds, viewerSignals, used, signals } = await availableCandidates(
+    deps,
+    actor,
   );
+  const ranked = rankSimilar(viewerSignals, signals, SIMILAR_MENTORS_MAX);
   const cards = new Map(
     (
       await loadCards(
@@ -519,6 +540,29 @@ export async function getSimilarMentors(
       return mentor ? [{ mentor, reasons: match.reasons }] : [];
     }),
   });
+}
+
+/**
+ * Ana sayfa "Bir mentorla konuş" (kart 618): önce benzer mentorlar, kalan yer diğer müsait mentorlarla dolar; profil işareti
+ * olmayan öğrenci de boş kart görmez. Yalnız saat açmış mentorlar gelir (yoksa randevu formu boş çıkar). Dizin araması
+ * değildir: ölçüm olayı yazmaz.
+ */
+export async function getSuggestedMentors(
+  deps: MentorDirectoryDeps,
+  actor: Actor,
+): Promise<SuggestedMentors> {
+  const { now, universityIds, viewerSignals, used, signals } = await availableCandidates(
+    deps,
+    actor,
+    { user: { availabilityRules: { some: {} } } },
+  );
+  const similar = rankSimilar(viewerSignals, signals, SUGGESTED_MENTORS_MAX).map((m) => m.id);
+  const others = signals.map((row) => row.id).filter((id) => !similar.includes(id));
+  const ids = [...similar, ...others].slice(0, SUGGESTED_MENTORS_MAX);
+  const cards = new Map(
+    (await loadCards(deps, universityIds, ids, now, used)).map((card) => [card.userId, card]),
+  );
+  return suggestedMentorsSchema.parse({ items: ids.flatMap((id) => cards.get(id) ?? []) });
 }
 
 // ---------------------------------------------------------------------------------------------

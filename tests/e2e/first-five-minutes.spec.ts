@@ -94,15 +94,15 @@ test('yeni öğrenci e-posta doğrulamasından ilk deneyim listesine ulaşır', 
     await expect(page.getByRole('heading', { name: 'Hazırsın!' })).toBeVisible();
     await page.getByRole('link', { name: 'Ana sayfaya git' }).click();
     await expect(page).toHaveURL(/\/$/);
-    // Profilim telefonda Menü alt sayfasındadır (kart 387) ve gerçek profile gider; hesap ayarları üst çubuktaki avatardadır (/hesap).
+    // Profilim telefonda "Daha fazla" alt sayfasındadır (kart 387) ve gerçek profile gider; hesap ayarları üst çubuktaki avatardadır (/hesap).
     const openMenu = () =>
       page
         .getByRole('navigation', { name: 'Ana gezinme' })
-        .getByRole('button', { name: 'Menü' })
+        .getByRole('button', { name: 'Daha fazla' })
         .click();
     await openMenu();
     await page
-      .getByRole('dialog', { name: 'Menü' })
+      .getByRole('dialog', { name: 'Daha fazla' })
       .getByRole('link', { name: 'Profilim' })
       .click();
     await expect(page).toHaveURL(/\/profil$/);
@@ -113,10 +113,10 @@ test('yeni öğrenci e-posta doğrulamasından ilk deneyim listesine ulaşır', 
     await editor.getByRole('button', { name: 'Kaydet' }).click();
     await expect(editor).toBeHidden();
     await expect(page.getByText('Profilin güncellendi.')).toBeVisible();
-    // Deneyimler telefonda alt çubukta değil, Menü alt sayfasındadır (kart 387).
+    // Deneyimler telefonda alt çubukta değil, "Daha fazla" alt sayfasındadır (kart 387).
     await openMenu();
     await page
-      .getByRole('dialog', { name: 'Menü' })
+      .getByRole('dialog', { name: 'Daha fazla' })
       .getByRole('link', { name: 'Deneyimler' })
       .click();
     await expect(page).toHaveURL(/\/deneyimler/);

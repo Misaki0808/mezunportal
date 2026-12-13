@@ -243,6 +243,17 @@ export const similarMentorsSchema = z
 export type SimilarMentors = z.infer<typeof similarMentorsSchema>;
 
 // ---------------------------------------------------------------------------------------------
+// Ana sayfa önerisi ("Bir mentorla konuş", kart 618)
+// ---------------------------------------------------------------------------------------------
+
+/** Kartta üçü gösterilir; fazlası yanıt bekleyen talebi olanlar elendiğinde yerini alır. */
+export const SUGGESTED_MENTORS_MAX = 6;
+export const suggestedMentorsSchema = z
+  .object({ items: z.array(mentorCardSchema).max(SUGGESTED_MENTORS_MAX) })
+  .strict();
+export type SuggestedMentors = z.infer<typeof suggestedMentorsSchema>;
+
+// ---------------------------------------------------------------------------------------------
 // Profilden giriş noktaları (randevu P1-10, CV incelemesi P1-15, iletişim talebi mevcut)
 // ---------------------------------------------------------------------------------------------
 

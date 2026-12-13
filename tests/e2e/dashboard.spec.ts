@@ -40,13 +40,13 @@ test('ana sayfa rol bazlı pano: öğrenci ve mentor farklı kısayollar görür
       name: /(?:Günaydın|İyi günler|İyi akşamlar|İyi geceler), Deniz/,
     }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('navigation', { name: 'Ana sayfa eylemleri' }).locator('a:visible'),
-  ).toHaveCount(1);
+  // Öğrencide başlık düğmeleri yoktur; ilk ve birincil kart mentor kartıdır (kart 618).
+  await expect(page.getByRole('navigation', { name: 'Ana sayfa eylemleri' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Bir mentorla konuş' })).toBeInViewport();
   const shortcuts = page.getByRole('region', { name: 'Kısayollar' });
-  await expect(shortcuts.getByRole('link', { name: /Mentor bul/ })).toBeVisible();
   await expect(shortcuts.getByRole('link', { name: /CV incelemesi/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Yönetim/ })).toHaveCount(0);
+  // Adla aranmaz: mentorun bölümü "Yönetim Bilişim Sistemleri" de bağlantı adında geçer.
+  await expect(page.locator('a[href^="/yonetim"]')).toHaveCount(0);
   expect(await noHorizontalScroll(page)).toBe(true);
   await page.context().clearCookies();
 
@@ -58,7 +58,7 @@ test('ana sayfa rol bazlı pano: öğrenci ve mentor farklı kısayollar görür
   expect(await noHorizontalScroll(page)).toBe(true);
 });
 
-test('ana sayfa 1440: aynı satırdaki kartlar eşit boy; bekleyen iş yokken kısayollar tam genişlikte iki sütun', async ({
+test('ana sayfa 1440: aynı satırdaki kartlar eşit boy; mentor kartı ve kısayollar tam genişlikte', async ({
   page,
 }) => {
   test.setTimeout(60_000);
@@ -67,25 +67,23 @@ test('ana sayfa 1440: aynı satırdaki kartlar eşit boy; bekleyen iş yokken k�
   await page.goto('/');
   const box = async (name: string) =>
     (await page.getByRole('region', { name, exact: true }).boundingBox())!;
-  const [upcoming, profile, jobs, mentors, shortcuts] = await Promise.all([
-    box('Yaklaşan randevu'),
+  const [talk, profile, jobs, shortcuts] = await Promise.all([
+    box('Bir mentorla konuş'),
     box('Profilin'),
     box('Sana uygun ilanlar'),
-    box('Mentorlar'),
     box('Kısayollar'),
   ]);
   // Aynı satırdaki kartlar eşit boy: kısa kartın altında boşluk kalmaz.
-  expect(Math.abs(upcoming.height - profile.height)).toBeLessThan(1.5);
-  expect(Math.abs(jobs.height - mentors.height)).toBeLessThan(1.5);
-  // Bekleyen iş yoksa "Bekleyen işlerin" kartı çizilmez; kısayollar tam genişlikte, iki sütunlu.
-  await expect(page.getByRole('region', { name: 'Bekleyen işlerin' })).toHaveCount(0);
-  expect(shortcuts.width).toBeGreaterThan(profile.x + profile.width - upcoming.x - 5);
+  expect(Math.abs(jobs.height - profile.height)).toBeLessThan(1.5);
+  expect(talk.y).toBeLessThan(jobs.y);
+  expect(Math.abs(talk.width - shortcuts.width)).toBeLessThan(1.5);
   const items = page.getByRole('region', { name: 'Kısayollar', exact: true }).getByRole('listitem');
+  await expect(items).toHaveCount(3);
   const [first, second, third] = await Promise.all(
     [0, 1, 2].map((i) => items.nth(i).boundingBox()),
   );
   expect(Math.abs(first!.y - second!.y)).toBeLessThan(2);
-  expect(third!.y).toBeGreaterThan(first!.y + 20);
+  expect(Math.abs(first!.y - third!.y)).toBeLessThan(2);
 });
 
 test('bölüm yöneticisi panosunda Yönetim satırı görünür; rol dışı sayfa durum ekranıyla panele döndürür', async ({

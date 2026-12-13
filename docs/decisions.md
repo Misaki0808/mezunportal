@@ -1445,3 +1445,12 @@ hatırlatma sayılmaz. Bekleyen mesaj isteği de sayılır, ama
 alıcı "Mesaj istekleri" bildirimini kapattıysa sayılmaz. Sınır ayrı tabloda değil e-posta kayıtlarından okunur.
 
 Geri alma: `messages.remind` işi `notification-worker`'dan çıkarılır ve kalıcı zamanlaması silinir (`DELETE FROM pgboss.schedule WHERE name = 'messages.remind';`); enum değeri ve migration yerinde kalır. PR tümden geri alınacaksa önce `MESSAGE_REMINDER` tercih satırları silinir (eski istemci bu değeri tanımaz).
+
+## 2026-12-13 · Mentor önce gezinme ve öğrenci ana sayfası
+
+PM kararı, kullanıcının 13 Ara isteği: “amaç mentörlük almak … insanların mentörlük almak için tıklayacağı ekran sayısı az olsun”.
+Öğrencinin telefon çubuğunda ortadaki düğme “Mentor bul”, mezun/akademisyende “Görüşmeler”dir; yönetici, firma ve doğrulanmamış hesap
+gezinmesi değişmez. Öğrenci ana sayfasının ilk ve birincil öğesi mentor kartıdır: randevu formuna bir dokunuş (önce iki). Kalabalığı azaltmak
+için öğrenci panosundan üç sayaç kutusu, ayrı randevu ve mentor panelleri, başlıktaki “CV’den profilini doldur / Mentor bul” düğmeleri ve
+“Mentor bul” kısayolu kaldırıldı; CV düğmesi profil kartına indi. Mentor panosu değişmedi.
+
