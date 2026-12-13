@@ -21,7 +21,7 @@ test('mentor bul: liste, mobil filtre alt sayfası, çip, boş durum ve geçersi
   );
 
   // Mobilde alt sayfa: geçersiz girdi alt sayfayı kapatmaz, hata alanın altında görünür.
-  await page.getByRole('button', { name: 'Filtreler' }).click();
+  await page.getByRole('button', { name: 'Süzgeçler', exact: true }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByLabel('Şirket').fill('a');
   await sheet.getByRole('button', { name: 'Uygula' }).click();
@@ -37,15 +37,17 @@ test('mentor bul: liste, mobil filtre alt sayfası, çip, boş durum ve geçersi
   await expect(page.getByRole('heading', { name: 'Elif Kaya' })).toHaveCount(0);
   await expect(page.getByText('1 sonuç')).toBeVisible();
 
-  // Çip tek dokunuşla kalkar.
-  await page.getByRole('button', { name: 'Mezun etiketini kaldır' }).click();
+  // Seçili süzgeçler etiket olarak görünür; etiket tek dokunuşla kalkar.
+  const chips = page.getByRole('group', { name: 'Seçili süzgeçler' });
+  await expect(chips.getByRole('button', { name: /süzgecini kaldır/ })).toHaveCount(2);
+  await chips.getByRole('button', { name: 'Mezun süzgecini kaldır' }).click();
   await expect(page.getByRole('heading', { name: 'Elif Kaya' })).toBeVisible();
 
   // Boş durum yönlendirir; temizle listeyi geri getirir.
   await page.goto('/mentorlar?company=yokboylebirsirket');
   await page.waitForLoadState('networkidle');
-  await expect(page.getByText('Bu filtrelerle mentor bulunamadı')).toBeVisible();
-  await page.getByRole('button', { name: 'Filtreleri temizle' }).first().click();
+  await expect(page.getByText('Bu süzgeçlerle mentor bulunamadı')).toBeVisible();
+  await page.getByRole('button', { name: 'Süzgeçleri temizle' }).first().click();
   await expect(page.getByRole('heading', { name: 'Mert Yıldız' })).toBeVisible();
 
   // Geçersiz adres çökmez: sessizce varsayılan listeye düşer (hata ekranı yok).
@@ -139,7 +141,7 @@ test('inceleyici: uzun beceri/gerekçe taşmaz ve bekleyen filtre isteği tekrar
         await page.goto('/mentorlar?' + query);
         await page.waitForLoadState('networkidle');
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-        const remove = page.getByRole('button', { name: /etiketini kaldır/ });
+        const remove = page.getByRole('button', { name: /süzgecini kaldır/ });
         const box = await remove.boundingBox();
         expect(box!.width).toBeGreaterThanOrEqual(44);
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
@@ -147,8 +149,8 @@ test('inceleyici: uzun beceri/gerekçe taşmaz ve bekleyen filtre isteği tekrar
     }
     await page.goto('/mentorlar?mentorTypes=ALUMNI');
     await page.waitForLoadState('networkidle');
-    // Masaüstünde ek filtreler "Diğer filtreler" açılır panelindedir (yan panel kalktı).
-    await page.getByText('Diğer filtreler', { exact: true }).click();
+    // Masaüstünde ek süzgeçler "Diğer süzgeçler" açılır panelindedir (yan panel kalktı).
+    await page.getByText('Diğer süzgeçler', { exact: true }).click();
     await page.getByLabel('Şirket', { exact: true }).filter({ visible: true }).fill('R2Pending');
     let count = 0,
       release!: () => void,
@@ -174,8 +176,8 @@ test('inceleyici: uzun beceri/gerekçe taşmaz ve bekleyen filtre isteği tekrar
       await expect
         .poll(() => apply.evaluate((node: HTMLButtonElement) => node.disabled))
         .toBe(true);
-      await page.getByRole('button', { name: 'Filtreleri temizle', exact: true }).first().click();
-      await page.getByRole('button', { name: 'Mezun etiketini kaldır' }).click();
+      await page.getByRole('button', { name: 'Süzgeçleri temizle', exact: true }).first().click();
+      await page.getByRole('button', { name: 'Mezun süzgecini kaldır' }).click();
       await page.waitForTimeout(200);
       expect(count).toBe(1);
     } finally {

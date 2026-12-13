@@ -642,7 +642,7 @@ test('uzun kaynak alan adı (63+63 karakter etiket) ilan kartını ve ayrıntıs
   }
 });
 
-test('mobil ilk ekranda iki ilan kartı ve erişilebilir filtre alt sayfası görünür', async ({
+test('mobil ilk ekranda iki ilan kartı ve erişilebilir süzgeç alt sayfası görünür', async ({
   page,
 }) => {
   const author = await db.user.findUniqueOrThrow({
@@ -699,12 +699,14 @@ test('mobil ilk ekranda iki ilan kartı ve erişilebilir filtre alt sayfası gö
         const box = await article.boundingBox();
         expect(box!.y + box!.height).toBeLessThanOrEqual(nav!.y);
       }
-      const filters = page.getByRole('button', { name: 'Filtreler', exact: true });
+      // Konum kartın üstünde, az kullanılanlar alt sayfada; ikisi de ilk ekranda erişilebilir.
+      await expect(page.getByRole('combobox', { name: 'Konum' })).toBeInViewport({ ratio: 1 });
+      const filters = page.getByRole('button', { name: 'Diğer süzgeçler', exact: true });
       await expect(filters).toBeInViewport({ ratio: 1 });
       await filters.focus();
       await page.keyboard.press('Enter');
       await expect(page.getByRole('dialog')).toBeVisible();
-      await expect(page.getByRole('dialog').getByLabel('Konum', { exact: true })).toBeVisible();
+      await expect(page.getByRole('dialog').getByLabel('Kurum', { exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(filters).toBeFocused();
     }

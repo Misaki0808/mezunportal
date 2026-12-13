@@ -1,5 +1,7 @@
 // Tek giriş noktası: ekranlar yalnız `@/components/ui`'dan içe aktarır (docs/design.md).
 export { ActionBar } from './action-bar';
+export { ActiveFilters } from './active-filters';
+export type { ActiveFilterItem, ActiveFiltersProps } from './active-filters';
 export { Avatar, initialsOf } from './avatar';
 export type { AvatarProps } from './avatar';
 export { BackLink } from './back-link';

@@ -7,16 +7,20 @@ test('ilan sektör filtresi mobilde uygulanır, URL yenilemede korunur ve masaü
   await page.setViewportSize({ width: 390, height: 844 });
   await loginAs(page, 'student');
   await page.goto('/ilanlar');
-  await page.getByRole('button', { name: 'Filtreler' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Filtreler' });
+  await page.getByRole('button', { name: 'Diğer süzgeçler' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Diğer süzgeçler' });
   const sector = dialog.getByLabel('Sektör');
   await expect(sector.locator('option').filter({ hasText: /^Havacılık$/ })).toHaveCount(1);
   await sector.selectOption({ label: 'Havacılık' });
   const sectorId = await sector.inputValue();
-  await dialog.getByRole('button', { name: 'Filtreleri uygula' }).click();
+  await dialog.getByRole('button', { name: 'Süzgeçleri uygula' }).click();
   await expect(page).toHaveURL(new RegExp(`sectorId=${sectorId}`));
   await page.reload();
-  await page.getByRole('button', { name: 'Filtreler' }).click();
+  // Seçili süzgeç etiket olarak görünür.
+  await expect(
+    page.getByRole('link', { name: 'Sektör: Havacılık süzgecini kaldır' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Diğer süzgeçler' }).click();
   await expect(page.getByRole('dialog').getByLabel('Sektör')).toHaveValue(sectorId);
   await page.getByRole('dialog').getByRole('button', { name: 'Vazgeç' }).click();
   await page.setViewportSize({ width: 1440, height: 900 });

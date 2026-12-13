@@ -148,9 +148,12 @@ Mercan (`accent`) beyaz zeminde 3:1'in altındadır → sınır/ikon için `acce
 
 `src/components/ui` (tek giriş: `@/components/ui`): Button/IconButton, Input/Textarea/Select/Checkbox/
 RadioGroup/Switch, Field (etiket satırı + “i” yardım; girişin altında ipucu, ardından hata), Card, Badge, Tag, Avatar, Modal/Sheet,
-Tabs, Toast, Skeleton, EmptyState/ErrorState, Pagination, Stepper. Canlı örnekleri `/ui-ornekleri`
+Tabs, Toast, Skeleton, EmptyState/ErrorState, Pagination, Stepper, ActiveFilters. Canlı örnekleri `/ui-ornekleri`
 galerisindedir (yalnız `local`/`test`). Düzen `src/components/layout/app-shell.tsx`.
 
+- **Liste süzgeçleri** (`/ilanlar`, `/mentorlar`): sık kullanılanlar arama satırıyla birlikte, az kullanılanlar tek “Diğer süzgeçler”de;
+  seçili her süzgeç `ActiveFilters` etiketi olur (etiketin tamamı kaldırır, serbest değer alan adıyla yazılır: “Şirket: …”; yanında
+  “Süzgeçleri temizle”). Durum adrestedir.
 - **Modal / Sheet:** Modal masaüstünde ortada pencere, Sheet masaüstünde sağ yan panel; ikisi de
   mobilde alt sayfadır. Filtre ve ikincil işlem için Sheet.
 - **Basınca görünüm:** `press-control` (kart/düğme küçülür) ve `press-row` (liste satırı: zemin
