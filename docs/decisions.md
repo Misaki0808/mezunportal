@@ -1442,4 +1442,4 @@ Seçenekler: her mesaja e-posta (gürültü, kötüye kullanıma açık), hiç e
 ayrı tercih (varsayılan açık). Mesaj okunmadığı sürece ertesi gün yeniden hatırlatılır. Bekleyen mesaj isteği de sayılır, ama
 alıcı "Mesaj istekleri" bildirimini kapattıysa sayılmaz. Sınır ayrı tabloda değil e-posta kayıtlarından okunur.
 
-Geri alma: `messages.remind` işi `notification-worker`'dan çıkarılır; eklenen enum değeri şemada kalır (zararsız).
+Geri alma: `messages.remind` işi `notification-worker`'dan çıkarılır ve kalıcı zamanlaması silinir (`DELETE FROM pgboss.schedule WHERE name = 'messages.remind';`); enum değeri ve migration yerinde kalır. PR tümden geri alınacaksa önce `MESSAGE_REMINDER` tercih satırları silinir (eski istemci bu değeri tanımaz).
