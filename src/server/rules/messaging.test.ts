@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  MESSAGE_REMINDER_INTERVAL_MS,
+  messageReminderDue,
   decideSend,
   decideStart,
   pairKeyOf,
@@ -175,5 +177,16 @@ describe('viewOf', () => {
     // Reddedilen istek gönderene "beklemede" görünür; reddeden alıcıdan gizlenir.
     expect(viewOf({ status: 'DECLINED', initiatedByMe: true })).toBe('OUTGOING_PENDING');
     expect(viewOf({ status: 'DECLINED', initiatedByMe: false })).toBeNull();
+  });
+});
+
+describe('messageReminderDue', () => {
+  const now = new Date('2030-01-02T00:00:00Z');
+  const before = (ms: number) => new Date(now.getTime() - ms);
+  it('hiç gönderilmemişse ya da tam 24 saat dolmuşsa gönderilir', () => {
+    expect(MESSAGE_REMINDER_INTERVAL_MS).toBe(86_400_000);
+    expect(messageReminderDue(null, now)).toBe(true);
+    expect(messageReminderDue(before(86_400_000 - 1), now)).toBe(false);
+    expect(messageReminderDue(before(86_400_000), now)).toBe(true);
   });
 });

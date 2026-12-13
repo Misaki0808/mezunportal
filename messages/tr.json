@@ -2688,6 +2688,10 @@
       "MESSAGE_REQUEST": {
         "label": "Mesaj istekleri",
         "description": "Sana gelen yeni mesaj istekleri için uygulama içi bildirimler."
+      },
+      "MESSAGE_REMINDER": {
+        "label": "Mesaj hatırlatmaları",
+        "description": "Okunmamış mesajın bir saatten uzun beklerse e-posta; günde en çok bir kez."
       }
     },
     "email": {
@@ -2712,6 +2716,8 @@
       "jobPostingRejectedText": "Verdiğin ilan incelendi ve yayınlanmadı. Gerekçeyi görüp düzenlemek için: {url}",
       "jobPostingExpiredSubject": "İlanının süresi doldu",
       "jobPostingExpiredText": "Son başvuru günü geçtiği için ilanın kapandı. İlanlarını görmek için: {url}",
+      "messageReminderSubject": "Okunmamış mesajın var",
+      "messageReminderText": "Okunmamış mesajın var. Okumak için: {url}",
       "contactSubject": "Yeni iletişim talebin var",
       "contactText": "Bir üye seninle iletişim kurmak istiyor. Talebi incele: {url}",
       "invitationSubject": "Deneyimini paylaşmak ister misin?",
@@ -2757,6 +2763,7 @@
       "ctaFaqRequest": "Talebi gör",
       "ctaReferral": "Referansı gör",
       "ctaJobs": "İlanları gör",
+      "ctaMessages": "Mesajlarını aç",
       "ctaApplication": "Başvuru dönemlerini gör",
       "ctaDigest": "Aylık özeti gör"
     },

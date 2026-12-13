@@ -17,6 +17,7 @@ import { expireJobPostings } from '../services/job-postings';
 import { runDailyPoints } from '../services/points';
 import { runSuspicionScan } from '../services/points-scan';
 import { scheduleFeedbackPrompts } from './feedback-task';
+import { remindUnreadMessages } from './message-reminder-task';
 import { alumniStillThere, profileFreshness, studentEmailMigration } from './notification-tasks';
 import { scheduleApplicationWindows } from './application-window-task';
 import { scheduleMonthlyDigests } from './monthly-digest-task';
@@ -49,6 +50,7 @@ export async function createNotificationRuntime() {
         notify: createCvReviewNotifier(getDb()),
       }),
     'notification.relay': () => relayPendingNotifications(),
+    'messages.remind': () => remindUnreadMessages(getDb()),
     'notification.purgeFailed': () => purgeFailedNotificationIntents(getDb()),
     'files.purge': () => purgeFiles(getDb(), getStorage()),
     'profilePhoto.purge': async () => {
@@ -89,16 +91,18 @@ export async function createNotificationRuntime() {
             ? '0 0 1 * *'
             : name === 'applications.remind'
               ? '0 9 1 * *'
-              : [
-                    'linkedin.purge',
-                    'notification.relay',
-                    'appointment.feedback',
-                    'havuz.publish',
-                    'cvReview.expire',
-                    'awards.freeze',
-                  ].includes(name)
-                ? '* * * * *'
-                : '0 3 * * *',
+              : name === 'messages.remind'
+                ? '*/10 * * * *'
+                : [
+                      'linkedin.purge',
+                      'notification.relay',
+                      'appointment.feedback',
+                      'havuz.publish',
+                      'cvReview.expire',
+                      'awards.freeze',
+                    ].includes(name)
+                  ? '* * * * *'
+                  : '0 3 * * *',
         {},
         { tz: 'Europe/Istanbul', missed: 'once' },
       );

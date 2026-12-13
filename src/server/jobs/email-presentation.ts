@@ -41,6 +41,7 @@ function actionFor(template: string): { label: string; path: string } {
   if (template.startsWith('faq.')) return { label: t('ctaFaq'), path: '/hesap/sss' };
   if (template.startsWith('referral.'))
     return { label: t('ctaReferral'), path: '/hesap/referanslar' };
+  if (template.startsWith('message.')) return { label: t('ctaMessages'), path: '/mesajlar' };
   if (template.startsWith('jobPosting.') || template.startsWith('jobMatch.'))
     return { label: t('ctaJobs'), path: '/ilanlar' };
   if (template.startsWith('applicationWindow.'))

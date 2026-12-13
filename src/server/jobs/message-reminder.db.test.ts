@@ -1,0 +1,297 @@
+import type { PgBoss } from 'pg-boss';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createTestPrisma } from '@/test/db';
+import {
+  addMembership,
+  createInstitution,
+  createUser,
+  grantRequiredConsents,
+  type Institution,
+} from '@/test/fixtures';
+
+import { FakeEmailTransport } from '../external/email/fake';
+import { deleteAccount } from '../services/accountDeletion';
+import {
+  blockUser,
+  deleteMessage,
+  markConversationRead,
+  respondMessageRequest,
+  sendMessage,
+  startConversation,
+} from '../services/messaging';
+import {
+  decideNotification,
+  setNotificationPreferences,
+} from '../services/notification-preferences';
+import { createEmailService, type QueuedEmail } from './email-core';
+import { createEmailOutbox } from './email-outbox';
+import { decorateEmail } from './email-presentation';
+import { remindUnreadMessages } from './message-reminder-task';
+
+const APP_URL = 'https://portal.example.invalid';
+const queue = vi.hoisted(() => ({ enqueue: vi.fn() }));
+vi.mock('./email', () => ({ enqueueEmail: queue.enqueue }));
+
+const db = createTestPrisma();
+/** Kuyruğa giren iş yükleri; teslim testte elle çağrılır (gerçek çıkış kutusu + gönderim anı denetimi). */
+let jobs: QueuedEmail[] = [];
+let transport = new FakeEmailTransport();
+const boss = {
+  send: async (_name: string, data: object) => {
+    jobs.push(data as QueuedEmail);
+    return 'job';
+  },
+} as unknown as PgBoss;
+const service = createEmailService(
+  createEmailOutbox(db, boss),
+  { send: (message) => transport.send(message), close: () => {} },
+  () => {},
+  (message) => decideNotification(db, message),
+);
+
+const HOUR = 3_600_000;
+const ago = (ms: number) => new Date(Date.now() - ms);
+
+let inst: Institution;
+beforeAll(async () => {
+  inst = await createInstitution(db);
+});
+afterAll(() => db.$disconnect());
+beforeEach(() => {
+  jobs = [];
+  transport = new FakeEmailTransport();
+  queue.enqueue.mockImplementation((input: QueuedEmail) =>
+    service.enqueueEmail(decorateEmail(input, APP_URL)),
+  );
+  vi.stubEnv('APP_ENV', 'test');
+  vi.stubEnv('APP_URL', APP_URL);
+  vi.stubEnv('DATABASE_URL', process.env.DATABASE_URL_TEST!);
+});
+afterEach(() => vi.unstubAllEnvs());
+
+async function member(name = 'Deneme Üye') {
+  const id = await createUser(db, { name });
+  await addMembership(db, {
+    userId: id,
+    departmentId: inst.deptA1,
+    role: 'STUDENT',
+  });
+  await grantRequiredConsents(db, id);
+  return id;
+}
+
+/** İki üye arasında kabul edilmiş sohbet; `b`, `a`'nın `age` önce yazdığı mesajı henüz okumadı. */
+async function unread(age = 2 * HOUR, body = 'Gizli mesaj metni') {
+  const a = await member('Gönderen Kişiadı');
+  const b = await member();
+  const { conversationId } = await startConversation(
+    db,
+    a,
+    { targetUserId: b, body: 'İlk istek' },
+    ago(age + HOUR),
+  );
+  await respondMessageRequest(db, b, { conversationId, decision: 'ACCEPT' }, ago(age + HOUR));
+  await markConversationRead(db, b, { conversationId, upTo: 1 });
+  const { message } = await sendMessage(db, a, { conversationId, body }, ago(age));
+  return { a, b, conversationId, message };
+}
+
+const logs = (userId: string) =>
+  db.emailLog.findMany({
+    where: { recipientUserId: userId, template: 'message.unreadReminder' },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+const jobsFor = (userId: string) => jobs.filter((job) => job.recipientUserId === userId);
+const deliverFor = async (userId: string) => {
+  for (const job of jobsFor(userId)) await service.deliver(job, 0, 2);
+};
+const emailOf = async (userId: string) =>
+  (await db.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } })).email;
+const sentTo = async (userId: string) => {
+  const address = await emailOf(userId);
+  return transport.sent.filter((mail) => mail.to === address);
+};
+const erase = async (userId: string) =>
+  deleteAccount(
+    db,
+    userId,
+    { publishedContent: 'DELETE', confirmEmail: await emailOf(userId) },
+    { removeStoredFiles: null },
+  );
+/** Kaydı geçmişe taşır: 24 saatlik sınır kayıttaki zamandan okunur. */
+const age = (id: string, ms: number, sent = true) =>
+  db.emailLog.update({
+    where: { id },
+    data: { createdAt: ago(ms), sentAt: sent ? ago(ms) : null },
+  });
+
+describe('okunmamış mesaj hatırlatması', () => {
+  it('bir saati geçen okunmamış mesaja e-posta gider; içerik ve gönderen adı taşımaz', async () => {
+    const { a, b } = await unread();
+    await remindUnreadMessages(db);
+    await deliverFor(b);
+
+    const [mail] = await sentTo(b);
+    expect(mail?.subject).toBe('Okunmamış mesajın var');
+    expect(mail?.text).toContain('Okunmamış mesajın var.');
+    expect(mail?.text).toContain(`${APP_URL}/mesajlar`);
+    const whole = `${mail?.subject}\n${mail?.text}\n${mail?.html}`;
+    expect(whole).not.toContain('Gizli mesaj metni');
+    expect(whole).not.toContain('İlk istek');
+    expect(whole).not.toContain('Gönderen Kişiadı');
+    expect((await logs(b)).map((row) => row.status)).toEqual(['SENT']);
+    // Yazan kişinin okunmamışı yoktur.
+    expect(jobsFor(a)).toHaveLength(0);
+  });
+
+  it('bir saati doldurmamış ve okunmuş mesaja e-posta gitmez', async () => {
+    const fresh = await unread(HOUR - 60_000);
+    const read = await unread();
+    await markConversationRead(db, read.b, {
+      conversationId: read.conversationId,
+      upTo: 2,
+    });
+    await remindUnreadMessages(db);
+    expect(jobsFor(fresh.b)).toHaveLength(0);
+    expect(jobsFor(read.b)).toHaveLength(0);
+  });
+
+  it('24 saat içinde ikinci e-posta gitmez; süre dolunca yeniden gider', async () => {
+    const { a, b, conversationId } = await unread();
+    await remindUnreadMessages(db);
+    await deliverFor(b);
+    const [first] = await logs(b);
+
+    await sendMessage(db, a, { conversationId, body: 'Bir daha' }, ago(2 * HOUR));
+    await remindUnreadMessages(db);
+    await age(first!.id, 23 * HOUR);
+    await remindUnreadMessages(db);
+    expect(await logs(b)).toHaveLength(1);
+
+    await age(first!.id, 25 * HOUR);
+    await remindUnreadMessages(db);
+    expect(await logs(b)).toHaveLength(2);
+    jobs = jobs.slice(-1);
+    await deliverFor(b);
+    expect(await sentTo(b)).toHaveLength(2);
+  });
+
+  it('aynı anda koşan iki iş tek kayıt üretir', async () => {
+    const { b } = await unread();
+    await Promise.all([remindUnreadMessages(db), remindUnreadMessages(db)]);
+    expect(await logs(b)).toHaveLength(1);
+  });
+
+  it('gecikmiş kuyrukta iki hatırlatmadan yalnız biri gönderilir', async () => {
+    const { b } = await unread();
+    await remindUnreadMessages(db);
+    const [first] = await logs(b);
+    await age(first!.id, 25 * HOUR, false);
+    await remindUnreadMessages(db);
+    expect(jobsFor(b)).toHaveLength(2);
+    await deliverFor(b);
+    expect(await sentTo(b)).toHaveLength(1);
+    expect((await logs(b)).map((row) => [row.status, row.errorCode])).toEqual([
+      ['SENT', null],
+      ['FAILED', 'MESSAGE_REMINDER_STALE'],
+    ]);
+  });
+
+  it('kuyrukta beklerken okunan mesaj gönderilmez ve sonraki hatırlatmayı engellemez', async () => {
+    const { a, b, conversationId } = await unread();
+    await remindUnreadMessages(db);
+    await markConversationRead(db, b, { conversationId, upTo: 2 });
+    await deliverFor(b);
+    expect(await sentTo(b)).toHaveLength(0);
+    expect((await logs(b)).map((row) => row.errorCode)).toEqual(['MESSAGE_REMINDER_STALE']);
+
+    jobs = [];
+    await sendMessage(db, a, { conversationId, body: 'Yeni' }, ago(2 * HOUR));
+    await remindUnreadMessages(db);
+    await deliverFor(b);
+    expect(await sentTo(b)).toHaveLength(1);
+  });
+
+  it('tercih kapalıyken gitmez, açılınca gider; kuyruktayken kapatılan da gitmez', async () => {
+    const { b } = await unread();
+    const toggle = (enabled: boolean) =>
+      setNotificationPreferences(db, b, { items: [{ type: 'MESSAGE_REMINDER', enabled }] });
+    await toggle(false);
+    await remindUnreadMessages(db);
+    expect(await logs(b)).toHaveLength(0);
+
+    await toggle(true);
+    await remindUnreadMessages(db);
+    expect(jobsFor(b)).toHaveLength(1);
+    await toggle(false);
+    await deliverFor(b);
+    expect(await sentTo(b)).toHaveLength(0);
+    expect((await logs(b))[0]?.errorCode).toBe('EMAIL_PREFERENCE_DISABLED');
+  });
+
+  it.each<[string, (facts: Awaited<ReturnType<typeof unread>>) => Promise<unknown>]>([
+    ['alıcı göndereni engelledi', ({ a, b }) => blockUser(db, b, { userId: a })],
+    ['gönderen alıcıyı engelledi', ({ a, b }) => blockUser(db, a, { userId: b })],
+    ['mesaj silindi', ({ a, message }) => deleteMessage(db, a, { messageId: message.id })],
+    ['gönderen hesabını sildi', ({ a }) => erase(a)],
+    ['alıcı hesabını sildi', ({ b }) => erase(b)],
+    ['gönderen askıda', ({ a }) => db.user.update({ where: { id: a }, data: { banned: true } })],
+    ['alıcı askıda', ({ b }) => db.user.update({ where: { id: b }, data: { banned: true } })],
+    [
+      'alıcının doğrulanmış üyeliği bitti',
+      ({ b }) => db.membership.updateMany({ where: { userId: b }, data: { endedAt: new Date() } }),
+    ],
+    [
+      'sohbet reddedilmiş',
+      ({ conversationId }) =>
+        db.conversation.update({ where: { id: conversationId }, data: { status: 'DECLINED' } }),
+    ],
+  ])('%s: e-posta yok', async (_label, change) => {
+    const facts = await unread();
+    await change(facts);
+    await remindUnreadMessages(db);
+    expect(jobsFor(facts.b)).toHaveLength(0);
+  });
+
+  it('süresi dolmuş askı hatırlatmayı engellemez', async () => {
+    const { b } = await unread();
+    await db.user.update({ where: { id: b }, data: { banned: true, banExpires: ago(HOUR) } });
+    await remindUnreadMessages(db);
+    expect(jobsFor(b)).toHaveLength(1);
+  });
+
+  it('bekleyen istek sayılır; "Mesaj istekleri" kapalıysa sayılmaz', async () => {
+    const a = await member();
+    const open = await member();
+    const muted = await member();
+    await db.notificationPreference.create({
+      data: { userId: muted, type: 'MESSAGE_REQUEST', enabled: false },
+    });
+    for (const target of [open, muted])
+      await startConversation(db, a, { targetUserId: target, body: 'İstek' }, ago(2 * HOUR));
+    await remindUnreadMessages(db);
+    expect(jobsFor(open)).toHaveLength(1);
+    expect(jobsFor(muted)).toHaveLength(0);
+  });
+
+  it('yeniden açılan istekte eski okunmamış mesaj yeni isteği erken hatırlatmaz', async () => {
+    const a = await member();
+    const b = await member();
+    const { conversationId } = await startConversation(
+      db,
+      a,
+      { targetUserId: b, body: 'Eski istek' },
+      ago(40 * 24 * HOUR),
+    );
+    await respondMessageRequest(
+      db,
+      b,
+      { conversationId, decision: 'DECLINE' },
+      ago(39 * 24 * HOUR),
+    );
+    await startConversation(db, a, { targetUserId: b, body: 'Yeni istek' }, ago(60_000));
+    await remindUnreadMessages(db);
+    expect(jobsFor(b)).toHaveLength(0);
+  });
+});
