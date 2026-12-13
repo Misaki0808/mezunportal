@@ -637,6 +637,78 @@ describe('kendi profilim: işlemden sonra odak ve ipucu', () => {
       vi.unstubAllGlobals();
     }
   });
+  const withEduAndPosition: MyProfileData = {
+    ...withEdu,
+    positions: [
+      {
+        id: 'p1',
+        source: 'MANUAL',
+        manuallyEdited: false,
+        company: 'Örnek A.Ş.',
+        title: 'Stajyer',
+        employmentType: 'INTERNSHIP',
+        startDate: '2025-06',
+        endDate: '2025-09',
+        isCurrent: false,
+        description: null,
+      },
+    ],
+  };
+  const openDelete = async (user: ReturnType<typeof renderWithToasts>['user'], name: string) => {
+    const block = screen.getByRole('heading', { name }).closest('section')!;
+    const header = within(block).getByRole('button', { name });
+    await user.click(header);
+    const remove = within(block).getByRole('button', { name: 'Sil' });
+    await user.click(remove);
+    return { header, remove, dialog: await screen.findByRole('dialog') };
+  };
+  it('silme sürerken pencere kapanmaz; başarıda odak o bölüme gider, sonraki Vazgeç kendi Sil düğmesine döner', async () => {
+    const gate = Promise.withResolvers<{ ok: true; data: MyProfileData }>();
+    const { user } = renderWithToasts(
+      <MyProfile
+        initial={withEduAndPosition}
+        actions={actions({ deleteEntry: vi.fn(() => gate.promise) })}
+      />,
+    );
+    const first = await openDelete(user, 'Eğitim');
+    const inDialog = within(first.dialog);
+    await user.click(inDialog.getByRole('button', { name: 'Evet, sil' }));
+    const cancel = inDialog.getByRole('button', { name: 'Vazgeç' });
+    expect(cancel).toBeDisabled();
+    expect(cancel).toHaveAccessibleDescription(/Siliniyor/);
+    await user.click(cancel);
+    await user.click(inDialog.getByRole('button', { name: 'Kapat' }));
+    // Esc'nin varsayılanı engellenir: tarayıcı ikinci basışta da kapatamaz.
+    expect(fireEvent.keyDown(first.dialog, { key: 'Escape' })).toBe(false);
+    expect(screen.getByRole('dialog')).toBe(first.dialog);
+
+    await act(async () =>
+      gate.resolve({ ok: true, data: { ...withEduAndPosition, education: [] } }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(first.header).toHaveFocus());
+
+    const second = await openDelete(user, 'Pozisyon');
+    expect(fireEvent.keyDown(second.dialog, { key: 'Escape' })).toBe(true);
+    await user.click(within(second.dialog).getByRole('button', { name: 'Vazgeç' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(second.remove).toHaveFocus();
+  });
+  it('silme hatasında pencere açık kalır ve hata yalnız pencerede görünür; Vazgeç hatayı da kaldırır', async () => {
+    const deleteEntry = vi.fn().mockResolvedValue({ ok: false, errorCode: 'RESOURCE_NOT_FOUND' });
+    const { user } = renderWithToasts(
+      <MyProfile initial={withEdu} actions={actions({ deleteEntry })} />,
+    );
+    const { dialog } = await openDelete(user, 'Eğitim');
+    await user.click(within(dialog).getByRole('button', { name: 'Evet, sil' }));
+    const text = messages.errors.codes.RESOURCE_NOT_FOUND;
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(text);
+    expect(screen.getAllByText(text)).toHaveLength(1);
+    expect(within(dialog).getByRole('button', { name: 'Vazgeç' })).toBeEnabled();
+    await user.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(text)).toBeNull();
+  });
   it('özet ve hedef alanı telefon ya da e-posta yazılmamasını söyler', async () => {
     const { user } = renderWithToasts(<MyProfile initial={base} actions={actions()} />);
     await user.click(screen.getAllByRole('button', { name: 'Profilimi düzenle' })[0]!);

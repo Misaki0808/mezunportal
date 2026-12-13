@@ -127,6 +127,24 @@ export function MyProfile({ initial, actions, beforeCompletion, afterSections }:
     document.querySelector<HTMLElement>(`#profile-${key} h2 button`)?.focus();
   }, [deleting]);
 
+  // Silme sürerken pencere kapanmaz: sonucu (odak ya da hata) pencere açıkken gösterilir. Esc'nin varsayılanı da engellenir,
+  // çünkü tarayıcı art arda ikinci Esc'te pencereyi sormadan kapatır.
+  const deleteBusyId = useId();
+  const deleteInFlight = deleting !== undefined && pending;
+  useEffect(() => {
+    if (!deleteInFlight) return;
+    const block = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') event.preventDefault();
+    };
+    document.addEventListener('keydown', block, true);
+    return () => document.removeEventListener('keydown', block, true);
+  }, [deleteInFlight]);
+  const closeDelete = () => {
+    if (pending) return;
+    setDeleting(undefined);
+    setError(undefined);
+  };
+
   /** Eylemi çalıştırır; başarıda profili günceller. Alan/sunucu hatası çağırana `false` + kodla döner. */
   async function run(operation: () => Result, after?: () => void): Promise<ErrorCode | null> {
     let failure: ErrorCode | null = null;
@@ -255,8 +273,8 @@ export function MyProfile({ initial, actions, beforeCompletion, afterSections }:
         </div>
       </Card>
 
-      {/* Çekmece açıkken hata çekmecenin İÇİNDE (serverError) gösterilir; arkadaki sayfada yinelenmez. */}
-      {error && !editing && (
+      {/* Çekmece ya da silme penceresi açıkken hata onun İÇİNDE gösterilir; arkadaki sayfada yinelenmez. */}
+      {error && !editing && !deleting && (
         <div role="alert" className="text-base text-danger">
           {errors(error)}
         </div>
@@ -413,7 +431,10 @@ export function MyProfile({ initial, actions, beforeCompletion, afterSections }:
                       </Button>
                       <Button
                         variant="danger-outline"
-                        onClick={() => setDeleting({ section, id: entry.id })}
+                        onClick={() => {
+                          setError(undefined);
+                          setDeleting({ section, id: entry.id });
+                        }}
                       >
                         {t('delete')}
                       </Button>
@@ -582,12 +603,13 @@ export function MyProfile({ initial, actions, beforeCompletion, afterSections }:
 
       <Modal
         open={deleting !== undefined}
-        onClose={() => !pending && setDeleting(undefined)}
+        onClose={closeDelete}
         title={t('deleteTitle')}
         description={t('deleteDescription')}
         footer={
           <>
             <Button
+              id={deleteBusyId}
               variant="danger"
               fullWidth
               loading={pending}
@@ -603,15 +625,26 @@ export function MyProfile({ initial, actions, beforeCompletion, afterSections }:
                 )
               }
             >
-              {t('deleteConfirm')}
+              {pending ? t('deleting') : t('deleteConfirm')}
             </Button>
-            <Button variant="secondary" fullWidth onClick={() => setDeleting(undefined)}>
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={closeDelete}
+              {...(pending
+                ? ({ disabled: true, disabledReasonId: deleteBusyId } as const)
+                : ({ disabled: false } as const))}
+            >
               {t('cancel')}
             </Button>
           </>
         }
       >
-        {null}
+        {error ? (
+          <p role="alert" className="text-base text-danger">
+            {errors(error)}
+          </p>
+        ) : null}
       </Modal>
     </div>
   );
