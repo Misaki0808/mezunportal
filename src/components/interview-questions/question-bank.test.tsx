@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { screen, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/render';
-import messages from '../../../messages/tr.json';
-import { QuestionBank } from './question-bank';
+import { CompanyQuestionCards, QuestionBank } from './question-bank';
+
+const search = vi.hoisted(() => vi.fn());
+vi.mock('@/server/actions/interview-questions', () => ({ getInterviewQuestions: search }));
 
 it('güvenli şirket toplamını gösterir, sayfalarken arama ve sektörü korur', () => {
   renderUi(
@@ -12,7 +14,6 @@ it('güvenli şirket toplamını gösterir, sayfalarken arama ve sektörü korur
       data={{
         companies: [],
         sectors: [],
-        insufficient: false,
         total: 11,
         page: 1,
         pageSize: 10,
@@ -22,27 +23,31 @@ it('güvenli şirket toplamını gösterir, sayfalarken arama ve sektörü korur
             companyName: 'Örnek',
             companySlug: 'ornek',
             sector: null,
-            questions: [{ text: 'SQL nedir?', count: 3, category: 'QUESTION' }],
+            questions: [
+              { text: 'SQL örneği hazırla.', category: 'QUESTION' },
+              { text: 'SQL örneği hazırla.', category: 'QUESTION' },
+            ],
           },
         ],
       }}
     />,
   );
   expect(screen.getByText('11 şirketten tüyo bulundu.')).toBeVisible();
+  expect(screen.getAllByText('SQL örneği hazırla.')).toHaveLength(2);
+  expect(screen.queryByText(/deneyimde geçti/)).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Sonraki' })).toHaveAttribute(
     'href',
     '/mulakat-tuyolari?sectorId=sektor&q=veri+analizi&page=2',
   );
 });
 
-it('kayıt yokken sıfır sayaç yazmaz; gizlilik eşiğini ve tek eylemi söyler', () => {
+it('kayıt yokken sıfır sayaç yazmaz; anonim katkı çağrısını gösterir', () => {
   renderUi(
     <QuestionBank
       filters={{ companyId: '', sectorId: '', q: '' }}
       data={{
         companies: [],
         sectors: [],
-        insufficient: false,
         total: 0,
         page: 1,
         pageSize: 10,
@@ -52,7 +57,7 @@ it('kayıt yokken sıfır sayaç yazmaz; gizlilik eşiğini ve tek eylemi söyle
   );
   expect(screen.queryByText(/şirketten tüyo bulundu/)).not.toBeInTheDocument();
   expect(screen.getByText('Henüz gösterilebilecek tüyo yok.')).toBeVisible();
-  expect(screen.getByText(/en az üç farklı kişinin deneyiminde geçince/)).toBeVisible();
+  expect(screen.getByText(/anonim tüyo verebilirsin/)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Deneyim paylaş' })).toHaveAttribute(
     'href',
     '/deneyim/yeni',
@@ -62,7 +67,6 @@ it('kayıt yokken sıfır sayaç yazmaz; gizlilik eşiğini ve tek eylemi söyle
 const bank = (over: Partial<Parameters<typeof QuestionBank>[0]['data']> = {}) => ({
   companies: [],
   sectors: [],
-  insufficient: false,
   total: 0,
   page: 1,
   pageSize: 10,
@@ -82,43 +86,6 @@ it('süzgeçle eşleşme yokken "henüz yok"/gizlilik değil arama dili: tek eyl
   expect(screen.queryByRole('link', { name: 'Deneyim paylaş' })).not.toBeInTheDocument();
 });
 
-it.each([
-  { companyId: 'a', sectorId: '', q: '' },
-  { companyId: '', sectorId: '', q: 'mülakat' },
-])(
-  'süzgeçli ve seçim gizlilik eşiğinin altındaysa arama dili ile gizlilik gerekçesi birlikte söylenir, eylem süzgeci temizlemektir: %o',
-  (filters) => {
-    renderUi(<QuestionBank filters={filters} data={bank({ insufficient: true })} />);
-    // Eşik altındayken "eşleşen yok" fazla kesin: soru var ama gösterilemiyor olabilir.
-    expect(screen.getByText('Bu seçimde henüz gösterilebilecek tüyo yok')).toBeVisible();
-    expect(screen.queryByText('Bu seçimle eşleşen tüyo yok')).not.toBeInTheDocument();
-    expect(screen.getByText(/en az üç farklı kişinin/)).toBeVisible();
-    // Metin sayı ya da "şu şirkette az deneyim var" gibi bir şey söylemez (gizlilik).
-    expect(screen.queryByText(/az sayıda deneyim/)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Filtreleri temizle' })).toHaveAttribute(
-      'href',
-      '/mulakat-tuyolari',
-    );
-    expect(screen.queryByRole('link', { name: 'Deneyim paylaş' })).not.toBeInTheDocument();
-  },
-);
-
-it('süzgeçsiz ama gizlilik eşiğinin altında kalan şirket varsa bugünkü gizlilik boş durumu ve "Deneyim paylaş" kalır', () => {
-  renderUi(
-    <QuestionBank
-      filters={{ companyId: '', sectorId: '', q: '' }}
-      data={bank({ insufficient: true })}
-    />,
-  );
-  expect(screen.getByText('Bu seçim için az sayıda deneyim var.')).toBeVisible();
-  expect(screen.getByText(/en az üç farklı kişinin/)).toBeVisible();
-  expect(screen.queryByRole('link', { name: 'Filtreleri temizle' })).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Deneyim paylaş' })).toHaveAttribute(
-    'href',
-    '/deneyim/yeni',
-  );
-});
-
 it('aralık dışı sayfada toplam sayı ile "henüz yok" çelişmez: bu sayfa boş, ilk sayfaya dön', () => {
   renderUi(
     <QuestionBank
@@ -135,31 +102,6 @@ it('aralık dışı sayfada toplam sayı ile "henüz yok" çelişmez: bu sayfa b
   );
 });
 
-it.each([
-  { companyId: 'a', sectorId: '', q: 'xyz' },
-  { companyId: '', sectorId: 'sektor', q: '' },
-])(
-  'eşik altı gizlilik boş durumunun metninde sayı yok (rakam da yer tutucu da): bugün sabit dize, ileride biri sayı eklerse kırılır: %o',
-  (filters) => {
-    renderUi(<QuestionBank filters={filters} data={bank({ insufficient: true })} />);
-    const empty = screen.getByRole('heading', {
-      name: 'Bu seçimde henüz gösterilebilecek tüyo yok',
-    }).parentElement!;
-    expect(empty).toHaveTextContent(/en az üç farklı kişinin/);
-    // Şirket ya da yazar sayısı hiçbir biçimde görünmez ("üç" yalnız herkese açık eşik kuralıdır).
-    expect(empty.textContent).not.toMatch(/\d/);
-    expect(empty.textContent).not.toMatch(/[{}]/);
-  },
-);
-
-it('katalogdaki eşik altı gizlilik metinleri sabit dizedir: rakam ve yer tutucu içermez', () => {
-  for (const key of ['noMatchInsufficient', 'noMatchPrivacyHint', 'insufficient'] as const) {
-    const text = messages.interviewBank[key];
-    expect(text, key).not.toMatch(/\d/);
-    expect(text, key).not.toMatch(/[{}]/);
-  }
-});
-
 it('ortak başlık (kart 424): tek h1; süzgeç formu GET ile aynı adrese gider ve eski ortalanmış kapsayıcı yok', () => {
   const { container } = renderUi(
     <QuestionBank
@@ -168,7 +110,6 @@ it('ortak başlık (kart 424): tek h1; süzgeç formu GET ile aynı adrese gider
         companies: [{ id: 'c1', name: 'Örnek Yazılım A.Ş.' }],
         sectors: [{ id: 's1', name: 'Bilişim ve Yazılım' }],
         groups: [],
-        insufficient: true,
         total: 0,
         page: 1,
         pageSize: 10,
@@ -181,4 +122,35 @@ it('ortak başlık (kart 424): tek h1; süzgeç formu GET ile aynı adrese gider
   expect(within(form).getByLabelText('Şirket')).toHaveAttribute('name', 'companyId');
   expect(within(form).getByRole('button', { name: 'Tüyoları göster' })).toBeVisible();
   expect(container.querySelector('.mx-auto')).toBeNull();
+});
+
+it('şirket sekmesi açıldığında şirketin anonim tüyolarını getirir', async () => {
+  search.mockResolvedValueOnce({
+    ok: true,
+    data: bank({
+      groups: [
+        {
+          companyId: 'a',
+          companyName: 'Örnek',
+          companySlug: 'ornek',
+          sector: null,
+          questions: [{ text: 'Önce varsayımını söyle.', category: 'QUESTION' }],
+        },
+      ],
+    }),
+  });
+  renderUi(<CompanyQuestionCards companyId="a" />);
+  expect(await screen.findByText('Önce varsayımını söyle.')).toBeVisible();
+  expect(search).toHaveBeenCalledWith({ companyId: 'a' });
+});
+
+it('şirket sekmesinde geçici hata sonrası aynı şirketin tüyolarını yeniden ister', async () => {
+  search
+    .mockRejectedValueOnce(new Error('network failure'))
+    .mockResolvedValueOnce({ ok: true, data: bank() });
+  const { user } = renderUi(<CompanyQuestionCards companyId="a" />);
+  await user.click(await screen.findByRole('button', { name: 'Tekrar dene' }));
+  expect(await screen.findByText('Henüz gösterilebilecek tüyo yok.')).toBeVisible();
+  expect(search).toHaveBeenLastCalledWith({ companyId: 'a' });
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
