@@ -742,17 +742,17 @@ describe('AppShell: "mentor önce" gezinmesi (kart 618)', () => {
     expect(sheet.queryByRole('link', { name: /Mesajlar|Mentor/ })).toBeNull();
   });
 
-  it('mezun/akademisyen: ortada "Görüşmeler" bekleyen talep sayısıyla; mentor dizini "Daha fazla"da', async () => {
+  it('mezun/akademisyen: ortada "Randevular" bekleyen talep sayısıyla; mentor dizini "Daha fazla"da', async () => {
     renderUi(
       <AppShell signedIn audience="mentor" pendingRequests={2}>
         x
       </AppShell>,
     );
     expect(hrefs(bottom())).toEqual(['/', '/ilanlar', '/randevular', '/mesajlar']);
-    const meetings = within(bottom()).getByRole('link', {
-      name: 'Görüşmeler, 2 talep yanıt bekliyor',
+    const appointments = within(bottom()).getByRole('link', {
+      name: 'Randevular, 2 talep yanıt bekliyor',
     });
-    expect(within(meetings).getByTestId('tab-requests-badge')).toHaveTextContent('2');
+    expect(within(appointments).getByTestId('tab-requests-badge')).toHaveTextContent('2');
     const sheet = await openMore();
     expect(sheet.getByRole('link', { name: 'Mentorlar' })).toHaveAttribute('href', '/mentorlar');
     expect(sheet.queryByRole('link', { name: /Randevular/ })).toBeNull();
@@ -764,7 +764,7 @@ describe('AppShell: "mentor önce" gezinmesi (kart 618)', () => {
         x
       </AppShell>,
     );
-    expect(within(bottom()).getByRole('link', { name: 'Görüşmeler' })).toBeInTheDocument();
+    expect(within(bottom()).getByRole('link', { name: 'Randevular' })).toBeInTheDocument();
     expect(screen.queryByTestId('tab-requests-badge')).toBeNull();
   });
 
@@ -805,7 +805,7 @@ describe('AppShell: "mentor önce" gezinmesi (kart 618)', () => {
   it.each([
     ['student', '/mentorlar', 'Mentor bul'],
     ['student', '/randevu-al/m1', 'Mentor bul'],
-    ['mentor', '/randevular/42', 'Görüşmeler'],
+    ['mentor', '/randevular/42', 'Randevular'],
     ['student', '/mesajlar/3', 'Mesajlar'],
   ] as const)('%s: %s açıkken "%s" etkin', (audience, pathname, name) => {
     navigation.pathname = pathname;
@@ -841,7 +841,7 @@ describe('AppShell: "mentor önce" gezinmesi (kart 618)', () => {
       </AppShell>,
     );
     expect(hrefs(side())[0]).toBe('/randevular');
-    expect(within(side()).queryByRole('link', { name: 'Randevular' })).toBeNull();
+    expect(within(side()).getAllByRole('link', { name: 'Randevular' })).toHaveLength(1);
     expect(within(side()).getByRole('link', { name: 'Mentorlar' })).toBeInTheDocument();
   });
 });

@@ -66,13 +66,12 @@ type NavId =
   | 'courses'
   | 'profile'
   | 'account'
-  | 'findMentor'
-  | 'meetings';
+  | 'findMentor';
 
 type NavItem = { id: NavId; href: string; icon: ReactNode };
 /** Alt çubukta kısa adı (`nav.shortItems`) olan hedefler. */
 type TabItem = NavItem & {
-  id: 'home' | 'jobs' | 'mentors' | 'appointments' | 'messages' | 'findMentor' | 'meetings';
+  id: 'home' | 'jobs' | 'mentors' | 'appointments' | 'messages' | 'findMentor';
 };
 
 /** Yalnız gerçek rotası olan öğeler (kart 384): yer tutucu ya da "yakında" öğesi yoktur. */
@@ -95,11 +94,11 @@ const ACCOUNT_ITEM = { id: 'account', href: '/hesap', icon: <SlidersIcon /> } as
 
 /**
  * "Mentor önce" (kart 618): her kitlenin tek bir öne çıkan hedefi vardır; telefonda ortadaki yuvarlak düğme, bilgisayarda
- * yan menünün en üst satırıdır. Öğrenci mentor arar, mezun/akademisyen gelen görüşme taleplerine bakar.
+ * yan menünün en üst satırıdır. Öğrenci mentor arar, mezun/akademisyen gelen randevu taleplerine bakar.
  */
 const FEATURED_ITEM: Partial<Record<NavAudience, TabItem>> = {
   student: { id: 'findMentor', href: '/mentorlar', icon: <UsersIcon /> },
-  mentor: { id: 'meetings', href: '/randevular', icon: <CalendarIcon /> },
+  mentor: { id: 'appointments', href: '/randevular', icon: <CalendarIcon /> },
 };
 /** Öne çıkan hedefle aynı sayfaya giden düz yan menü satırı tekrar çizilmez. */
 const REPLACED_ID: Partial<Record<NavAudience, NavId>> = {
@@ -332,7 +331,7 @@ export function AppShellClient({
         : messaging('navLabel');
   // Bekleyen talep sayısı yalnız yeni kitlelerde çizilir; `default` gezinme eskisi gibidir.
   const requestCount = (id: NavId) =>
-    audience !== 'default' && (id === 'meetings' || id === 'appointments') ? pendingRequests : 0;
+    audience !== 'default' && id === 'appointments' ? pendingRequests : 0;
   /** Sayı taşıyan hedeflerin erişilebilir adı; sayı yoksa görünen metin yeter. */
   function countLabel(id: NavId): string | undefined {
     if (id === 'messages') return messageLabel;

@@ -376,11 +376,8 @@
     "mentorFirst": {
       "title": "Bir mentorla konuş",
       "lead": "Saat seç, isteğini gönder.",
-      "request": "Görüşme iste",
       "all": "Tüm mentorlar",
-      "next": "Sıradaki görüşmen",
-      "join": "Görüşmeye katıl",
-      "open": "Randevuyu aç",
+      "next": "Sıradaki randevun",
       "waiting": "{count, plural, =0 {{name} ile talebin yanıt bekliyor} other {{name} ile talebin ve # talep daha yanıt bekliyor}}",
       "none": "Şu an randevuya açık bir mentor yok.",
       "find": "Mentor bul"
@@ -565,7 +562,6 @@
       "account": "Hesap ayarları",
       "menu": "Menü",
       "findMentor": "Mentor bul",
-      "meetings": "Görüşmeler",
       "more": "Daha fazla"
     },
     "shortItems": {
@@ -575,7 +571,6 @@
       "appointments": "Randevular",
       "menu": "Menü",
       "findMentor": "Mentor bul",
-      "meetings": "Görüşmeler",
       "messages": "Mesajlar",
       "more": "Daha fazla"
     },

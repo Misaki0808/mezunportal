@@ -1449,8 +1449,8 @@ Geri alma: `messages.remind` işi `notification-worker`'dan çıkarılır ve kal
 ## 2026-12-13 · Mentor önce gezinme ve öğrenci ana sayfası
 
 PM kararı, kullanıcının 13 Ara isteği: “amaç mentörlük almak … insanların mentörlük almak için tıklayacağı ekran sayısı az olsun”.
-Öğrencinin telefon çubuğunda ortadaki düğme “Mentor bul”, mezun/akademisyende “Görüşmeler”dir; yönetici, firma ve doğrulanmamış hesap
-gezinmesi değişmez. Öğrenci ana sayfasının ilk ve birincil öğesi mentor kartıdır: randevu formuna bir dokunuş (önce iki). Kalabalığı azaltmak
+Öğrencinin telefon çubuğunda ortadaki düğme “Mentor bul”, mezun/akademisyende “Randevular”dır; yönetici, firma ve doğrulanmamış hesap
+gezinmesi değişmez. Düğme ve sekmeler uygulamadaki mevcut “Randevu” terimini kullanır (PM, 14 Ara). Öğrenci ana sayfasının ilk ve birincil öğesi mentor kartıdır: randevu formuna bir dokunuş (önce iki). Kalabalığı azaltmak
 için öğrenci panosundan üç sayaç kutusu, ayrı randevu ve mentor panelleri, başlıktaki “CV’den profilini doldur / Mentor bul” düğmeleri ve
 “Mentor bul” kısayolu kaldırıldı; CV düğmesi profil kartına indi. Mentor panosu değişmedi.
 

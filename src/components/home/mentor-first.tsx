@@ -14,8 +14,8 @@ const textLink =
   'press-control inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline';
 
 /**
- * Öğrenci ana sayfasının ilk ve birincil kartı (kart 618, "mentor önce"). Yaklaşan görüşme varsa zamanı ve bağlantısı,
- * yoksa randevuya açık mentorlar (benzerler önde) tek dokunuşla "Görüşme iste" ile gösterilir. Aynı mentora ikinci açık talep
+ * Öğrenci ana sayfasının ilk ve birincil kartı (kart 618, "mentor önce"). Yaklaşan randevu varsa zamanı ve bağlantısı,
+ * yoksa randevuya açık mentorlar (benzerler önde) tek dokunuşla "Randevu iste" ile gösterilir. Aynı mentora ikinci açık talep
  * sunucuda reddedildiği için yanıt bekleyen mentor listede yinelenmez; bekleyen talep ayrı satırda durur.
  */
 export function MentorFirstCard({
@@ -31,8 +31,11 @@ export function MentorFirstCard({
   const t = useTranslations('home.mentorFirst');
   const appointments = useTranslations('home.dashboard.appointments');
   const ui = useTranslations('ui');
+  // Düğme metinleri uygulamadaki mevcut karşılıklarıdır (dizin kartı ve randevu ayrıntısı).
+  const card = useTranslations('mentors.card');
+  const detail = useTranslations('appointments.detail');
   const items: readonly AppointmentView[] = mine?.ok ? mine.data.items : [];
-  // Süren görüşmenin bağlantısı da görünür kalsın diye ölçü bitiş saatidir.
+  // Süren randevunun bağlantısı da görünür kalsın diye ölçü bitiş saatidir.
   const next = items
     .filter((item) => item.status === 'CONFIRMED' && item.endsAt > now)
     .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())[0];
@@ -90,7 +93,7 @@ export function MentorFirstCard({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {t('join')}
+                {detail('meetOpen')}
               </a>
             )}
             <Link
@@ -100,7 +103,7 @@ export function MentorFirstCard({
               }
               href={`/randevular/${next.id}`}
             >
-              {t('open')}
+              {appointments('details')}
             </Link>
           </div>
         </div>
@@ -127,12 +130,12 @@ export function MentorFirstCard({
                 <Link
                   href={`/randevu-al/${mentor.userId}`}
                   aria-label={ui('namedAction', {
-                    action: t('request'),
+                    action: card('appointment'),
                     target: mentor.displayName,
                   })}
                   className={buttonClasses({ variant: index === 0 ? 'primary' : 'secondary' })}
                 >
-                  {t('request')}
+                  {card('appointment')}
                 </Link>
               </li>
             ))}

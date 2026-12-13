@@ -291,7 +291,7 @@ describe('A görünümü kişisel pano', () => {
       '/uye/m1',
     );
     expect(
-      mentorCard().getByRole('link', { name: 'Görüşme iste: Önerilen Mentor' }),
+      mentorCard().getByRole('link', { name: 'Randevu iste: Önerilen Mentor' }),
     ).toHaveAttribute('href', '/randevu-al/m1');
   });
   it('hikâye başlıktan sonra gelir; telefonun okuma sırası mentor kartıyla başlar', () => {
@@ -455,7 +455,7 @@ describe('öğrenci: "Bir mentorla konuş" kartı (kart 618)', () => {
         ),
       },
     });
-    const links = mentorCard().getAllByRole('link', { name: /^Görüşme iste: / });
+    const links = mentorCard().getAllByRole('link', { name: /^Randevu iste: / });
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/randevu-al/m0',
       '/randevu-al/m1',
@@ -488,7 +488,7 @@ describe('öğrenci: "Bir mentorla konuş" kartı (kart 618)', () => {
       'href',
       '/randevular/once',
     );
-    expect(card.queryByRole('link', { name: /^Görüşme iste/ })).toBeNull();
+    expect(card.queryByRole('link', { name: /^Randevu iste/ })).toBeNull();
     expect(card.getByRole('link', { name: 'Tüm mentorlar' })).toBeVisible();
   });
 
@@ -533,7 +533,7 @@ describe('öğrenci: "Bir mentorla konuş" kartı (kart 618)', () => {
     ).toHaveAttribute('href', '/randevular/bekleyen');
     expect(
       mentorCard()
-        .getAllByRole('link', { name: /^Görüşme iste: / })
+        .getAllByRole('link', { name: /^Randevu iste: / })
         .map((link) => link.getAttribute('href')),
     ).toEqual(['/randevu-al/m2']);
   });

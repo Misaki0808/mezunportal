@@ -525,7 +525,7 @@ test.describe('WebKit iPhone: etkileşimli akışlar', () => {
     await page.goto('/', { waitUntil: 'networkidle' });
     const request = page
       .getByRole('region', { name: 'Bir mentorla konuş' })
-      .getByRole('link', { name: /^Görüşme iste: / })
+      .getByRole('link', { name: /^Randevu iste: / })
       .first();
     await expect(request).toBeInViewport({ ratio: 1 });
     const nav = (await page.locator('[data-bottom-nav]').boundingBox())!;

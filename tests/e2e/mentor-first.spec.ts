@@ -31,7 +31,7 @@ test('öğrenci: ana sayfadan tek dokunuşla randevu formu; ortadaki "Mentor bul
   const bottom = page.getByRole('navigation', { name: 'Ana gezinme' });
   const request = page
     .getByRole('region', { name: 'Bir mentorla konuş' })
-    .getByRole('link', { name: /^Görüşme iste: / })
+    .getByRole('link', { name: /^Randevu iste: / })
     .first();
   // Kaydırmadan görünür ve alt çubuğun üstündedir.
   await expect(request).toBeInViewport({ ratio: 1 });
@@ -54,7 +54,7 @@ test('öğrenci: ana sayfadan tek dokunuşla randevu formu; ortadaki "Mentor bul
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('mezun: ortadaki "Görüşmeler" bekleyen talep sayısını taşır ve gelen listesini açar', async ({
+test('mezun: ortadaki "Randevular" bekleyen talep sayısını taşır ve gelen listesini açar', async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -79,10 +79,10 @@ test('mezun: ortadaki "Görüşmeler" bekleyen talep sayısını taşır ve gele
     await page.setViewportSize({ width: 390, height: 844 });
     await loginAs(page, 'alumniMentor');
     await page.goto('/', { waitUntil: 'networkidle' });
-    const meetings = page
+    const appointments = page
       .getByRole('navigation', { name: 'Ana gezinme' })
-      .getByRole('link', { name: 'Görüşmeler, 1 talep yanıt bekliyor' });
-    await meetings.click();
+      .getByRole('link', { name: 'Randevular, 1 talep yanıt bekliyor' });
+    await appointments.click();
     await expect(page).toHaveURL(/\/randevular$/);
     await expect(page.getByRole('tab', { name: 'Gelen' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator(`a[href="/randevular/${appointment.id}"]`)).toBeVisible();

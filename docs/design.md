@@ -67,7 +67,7 @@ Mercan, Nane, yazı tipleri). Ölçü ilkeleri (değerler `globals.css`'te):
   seçer (yalnız görünüm; yetki vermez):
   - **Öğrenci:** Ana sayfa, İlanlar, ortada **Mentor bul** (`/mentorlar`), Mesajlar (okunmamış sayısı), **Daha fazla** (Randevular, Deneyimler,
     Havuz, Mezunlar, Etkinlikler, Ders rehberi).
-  - **Mezun / akademisyen:** ortada **Görüşmeler** (`/randevular`, yanıt bekleyen talep sayısı); Daha fazla'da Randevular yerine Mentorlar.
+  - **Mezun / akademisyen:** ortada **Randevular** (`/randevular`, yanıt bekleyen talep sayısı); Daha fazla'da Mentorlar.
   - **Yönetici ve doğrulanmamış hesap:** Ana sayfa, İlanlar, Mentorlar, Randevular ve **Menü**. Firma hesabı üye kabuğunu almaz.
 
   Ortadaki düğme İris zeminli yuvarlaktır (öğrencide logo dilinden Mercan nokta; yıldız/parıltı yok) ve **çubuğun içinde kalır**: yukarı taşsaydı
@@ -76,8 +76,8 @@ Mercan, Nane, yazı tipleri). Ölçü ilkeleri (değerler `globals.css`'te):
   satır etkin görünür; alt sayfa klavye ve ekran okuyucuyla kullanılır (odak hapsi, Esc, kapatınca odak düğmeye döner). Hesap ayarlarına üst
   çubuktaki avatar da götürür.
 - **Mentor önce (bilgisayar):** aynı hedef yan menünün en üstünde İris zeminli satırdır (yükseltilmiş yuvarlak yok) ve düz listede yinelenmez.
-- **Öğrenci ana sayfası:** başlığın altında tek birincil kart "Bir mentorla konuş": yaklaşan görüşme varsa zamanı ve katılma bağlantısı, yoksa en
-  çok üç müsait mentor (benzerler önde; yalnız saat açmış olanlar) ve her birinde "Görüşme iste" (randevu formuna tek dokunuş). Yanıt bekleyen talep ayrı satırdır. Sayaç kutuları
+- **Öğrenci ana sayfası:** başlığın altında tek birincil kart "Bir mentorla konuş": yaklaşan randevu varsa zamanı ve katılma bağlantısı, yoksa en
+  çok üç müsait mentor (benzerler önde; yalnız saat açmış olanlar) ve her birinde "Randevu iste" (randevu formuna tek dokunuş). Yanıt bekleyen talep ayrı satırdır. Sayaç kutuları
   yoktur; CV'den doldurma profil kartındadır.
 - **İçerik genişliği:** `AppShellClient` içeriği en çok 1280 px, telefonda 16 px, bilgisayarda 28/32 px dolguyla verir ve **masaüstünde ortalar** (yan menünün
   sağındaki alanda sola yaslı değil; kullanıcı sağ boşluğu "bomboş" buldu, kart 561). Kabın doğrudan çocukları `mx-auto` alır: dar sayfa kökleri
