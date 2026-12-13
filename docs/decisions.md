@@ -1047,6 +1047,11 @@ incelemesinde 8 mutantla doğrulandı).
 
 **CV modeli — sağlayıcıdan bağımsız bağlantı (kart 382).** Kullanıcı: “CV ile otomatik doldurma özelliği olmazsa bu uygulamanın pek bir anlamı kalmıyor”. Ücretsiz yerel Ollama ile başlamak ve canlı sağlayıcıyı ortam ayarıyla değiştirebilmek için tek OpenAI uyumlu adaptör kullanılır; gerçek sağlayıcıya yalnız yerelde maskelenmiş metin gider. Canlı sağlayıcı seçimi K-04 kapsamında açıktır.
 
+**CV okuma — model yanıtı ve çağrı sınırı (kart 610).** Sunumda aynı yerel modelde 75 saniyelik başarılı okuma ve
+90 saniyelik çağrı zaman aşımları görüldü. Tek çağrıya 105 saniye ayrıldı. İki çağrı 240 saniyelik iş süresine
+PDF çıkarma ve durum yazımı payıyla sığıyor. Okunamayan veya Zod doğrulamasından geçmeyen yanıt aynı işte en fazla
+bir kez yeniden istenir.
+
 ## 2026-11-14 · Kullanıcı kararları: program dili (K-06), veri sorumlusu (K-03), pilot zamanı (K-12)
 
 **K-06, kurum değerleri.** Kullanıcı: “personel e-posta alanı doğru. ybs iktisat fakültesinde. program ingilizce.” Seed'teki değerler

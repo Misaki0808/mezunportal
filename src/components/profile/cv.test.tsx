@@ -417,6 +417,24 @@ describe('CV akışı', () => {
     );
   });
 
+  it.each(['CV_PARSE_TIMEOUT', 'CV_PARSE_INVALID_OUTPUT'] as const)(
+    '%s için tekrar denemek PDF seçimine döndürür',
+    async (errorCode) => {
+      const upload = vi.fn();
+      const { user } = renderUi(
+        <CvFlow
+          availability={available}
+          latest={{ cvUploadId: 'cv1', status: 'FAILED', errorCode, createdAt: '' }}
+          actions={actions({ upload })}
+        />,
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent('Biraz sonra tekrar dene');
+      await user.click(screen.getByRole('button', { name: 'Tekrar dene' }));
+      expect(screen.getByLabelText(/CV dosyası/)).toBeInTheDocument();
+      expect(upload).not.toHaveBeenCalled();
+    },
+  );
+
   it('LinkedIn PDF yönergesi alt sayfada açılır', async () => {
     const { user } = renderUi(
       <CvFlow availability={available} latest={null} actions={actions()} />,

@@ -4,7 +4,7 @@ import type { LlmAdapter, RedactedCvRequest } from './types';
 import { LlmError } from './types';
 
 /** Yerel modelin ilk yüklenmesi ve çıkarımı için tek çağrı bütçesi. */
-export const OPENAI_COMPATIBLE_TIMEOUT_MS = 90_000;
+export const OPENAI_COMPATIBLE_TIMEOUT_MS = 105_000;
 
 type Options = { baseUrl: string; model: string; apiKey?: string; fetchImpl?: typeof fetch };
 
@@ -29,6 +29,19 @@ function strictSchema(value: unknown): unknown {
     output.required = Object.keys(input.properties);
   }
   return output;
+}
+
+// Yalnız maskeli kişisel veri satırlarını ve PDF'nin art arda yinelediği satırları at.
+const MASKED_LINE =
+  /^(?:(?:ad(?:ı)? soyad(?:ı)?|e[- ]?posta|telefon|adres|phone|email|name|full name|address)\s*:\s*)?(?:\[(?:AD|E-POSTA|TELEFON|BAĞLANTI|KİMLİK|IBAN|DOĞUM TARİHİ|KİŞİ|ADRES)\][\s|,;:/-]*)+$/iu;
+
+function compactRedactedText(text: string): string {
+  const lines: string[] = [];
+  for (const line of text.split('\n')) {
+    const value = line.trim().replace(/\s+/gu, ' ');
+    if (value && value !== lines.at(-1) && !MASKED_LINE.test(value)) lines.push(value);
+  }
+  return lines.join('\n');
 }
 
 export function createOpenAiCompatibleLlm(options: Options): LlmAdapter {
@@ -58,7 +71,7 @@ export function createOpenAiCompatibleLlm(options: Options): LlmAdapter {
             stream: false,
             messages: [
               { role: 'system', content: request.instruction },
-              { role: 'user', content: request.text },
+              { role: 'user', content: compactRedactedText(request.text) },
             ],
             response_format: {
               type: 'json_schema',
@@ -88,15 +101,15 @@ export function createOpenAiCompatibleLlm(options: Options): LlmAdapter {
           (error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name))
         )
           throw new LlmError('TIMEOUT');
-        throw new LlmError(error instanceof SyntaxError ? 'REJECTED' : 'UNAVAILABLE');
+        throw new LlmError(error instanceof SyntaxError ? 'INVALID_OUTPUT' : 'UNAVAILABLE');
       }
       const choices = (payload as { choices?: unknown })?.choices;
       const content = Array.isArray(choices) ? choices[0]?.message?.content : undefined;
-      if (typeof content !== 'string' || !content.trim()) throw new LlmError('REJECTED');
+      if (typeof content !== 'string' || !content.trim()) throw new LlmError('INVALID_OUTPUT');
       try {
         return JSON.parse(content) as unknown;
       } catch {
-        throw new LlmError('REJECTED');
+        throw new LlmError('INVALID_OUTPUT');
       }
     },
   };

@@ -12,6 +12,7 @@ import type { Prisma } from '@/generated/prisma/client';
 import { isCodedError } from '@/lib/errors';
 
 import { CV_SYSTEM_INSTRUCTION, LlmError } from '../external/llm';
+import { CV_OUTPUT_RETRY_INSTRUCTION } from '../external/llm/prompt';
 import { hasActiveConsent } from '../rules/consent';
 import { splitLinkedInSections } from '../rules/linkedin-pdf';
 import type { PdfTextExtractor } from '../external/pdf-text';
@@ -50,6 +51,7 @@ type Failure = { code: CvParseFailureCode; retryable: boolean };
 async function callWithTimeout(
   deps: CvParseDeps,
   pdf: Uint8Array,
+  instruction: string,
   sectionHints?: ('experience' | 'education' | 'skills')[],
   redactedText?: string,
 ): Promise<unknown> {
@@ -72,14 +74,14 @@ async function callWithTimeout(
         ? (llm.parseRedactedCv?.({
             text: redactedText,
             ...(sectionHints ? { sectionHints } : {}),
-            instruction: CV_SYSTEM_INSTRUCTION,
+            instruction,
             schema: parsedCvJsonSchema(),
             signal: controller.signal,
           }) ?? Promise.reject(new LlmError('UNAVAILABLE')))
         : llm.parseCv({
             pdf,
             ...(sectionHints ? { sectionHints } : {}),
-            instruction: CV_SYSTEM_INSTRUCTION,
+            instruction,
             schema: parsedCvJsonSchema(),
             signal: controller.signal,
           }),
@@ -244,9 +246,12 @@ export async function processCvParse(
   for (let attempt = 1; attempt <= OUTPUT_ATTEMPTS && !parsed; attempt += 1) {
     let raw: unknown;
     try {
-      raw = await callWithTimeout(deps, pdf, sectionHints, redactedText);
+      const instruction = attempt === 1 ? CV_SYSTEM_INSTRUCTION : CV_OUTPUT_RETRY_INSTRUCTION;
+      raw = await callWithTimeout(deps, pdf, instruction, sectionHints, redactedText);
     } catch (error) {
-      return retryOrFail(failureOf(error));
+      if (error instanceof LlmError && error.code === 'INVALID_OUTPUT') continue;
+      const failure = failureOf(error);
+      return attempt === 1 ? retryOrFail(failure) : fail(failure.code);
     }
     parsed = validateOutput(raw);
   }

@@ -4,7 +4,7 @@ import { parseLlmEnv } from '@/lib/env';
 import { buildRealTestPdf } from '@/test/real-pdf';
 import { getPdfTextExtractor, withCvTextRedaction } from '../pdf-text';
 import { CV_SYSTEM_INSTRUCTION } from './prompt';
-import { createOpenAiCompatibleLlm } from './openai-compatible';
+import { createOpenAiCompatibleLlm, OPENAI_COMPATIBLE_TIMEOUT_MS } from './openai-compatible';
 
 // Her PDF kendi yer gerçeğini taşır; eski sahte-adaptör örneklerinin kısmi PDF metniyle doğruluk uydurulmaz.
 const samples = [
@@ -58,7 +58,7 @@ it.skipIf(process.env.RUN_LLM_ACCURACY !== '1' || process.env.LLM_PROVIDER !== '
         text: masked,
         instruction: CV_SYSTEM_INSTRUCTION,
         schema: parsedCvJsonSchema(),
-        signal: AbortSignal.timeout(90_000),
+        signal: AbortSignal.timeout(OPENAI_COMPATIBLE_TIMEOUT_MS),
       });
       const parsed = parsedCvSchema.safeParse(raw);
       expect(parsed.success).toBe(true);

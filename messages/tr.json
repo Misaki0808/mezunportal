@@ -435,8 +435,8 @@
       "CV_REVIEW_STALE": "Profilin ya da CV sonucu değişti. Sayfayı yenileyip kalemleri yeniden gözden geçir.",
       "CV_CONFLICT_UNRESOLVED": "Elle düzelttiğin bir kalemin üzerine yazmak için bunu açıkça seçmelisin.",
       "CV_PARSE_UNAVAILABLE": "CV'n şu an okunamadı. Biraz sonra tekrar deneyebilir ya da bilgilerini elle girebilirsin.",
-      "CV_PARSE_TIMEOUT": "CV'nin okunması çok uzun sürdü. Tekrar dene ya da bilgilerini elle gir.",
-      "CV_PARSE_INVALID_OUTPUT": "CV'ndeki bilgiler anlaşılamadı. Bilgilerini elle girebilirsin.",
+      "CV_PARSE_TIMEOUT": "CV okuma süresi doldu. Biraz sonra tekrar dene veya bilgilerini elle gir.",
+      "CV_PARSE_INVALID_OUTPUT": "CV okunamadı. Biraz sonra tekrar dene veya bilgilerini elle gir.",
       "CV_PARSE_EMPTY": "CV'nden bilgi çıkaramadık. Boş ya da okunamayan bir dosya olabilir; bilgilerini elle girebilirsin.",
       "PROFILE_TAG_INVALID": "Seçtiğin etiketlerden biri geçerli değil. Seçimini yenile.",
       "MENTOR_NOT_ELIGIBLE": "Mentorluk için koşullar henüz tamamlanmadı.",
@@ -981,7 +981,7 @@
       "failed": {
         "title": "CV'n okunamadı",
         "manual": "Bilgilerimi elle gir",
-        "retry": "Başka bir CV yükle"
+        "retry": "Tekrar dene"
       },
       "applied": "Son CV'nin bilgileri profiline işlendi.",
       "review": {
