@@ -201,6 +201,7 @@ const usageFeatureTotalsSchema = z
     messageRequests: featureCount,
     messageRequestsAccepted: featureCount,
     messageRequestsDeclined: featureCount,
+    appointmentConversations: featureCount,
     activeConversations: featureCount,
     messages: featureCount,
     companyApplications: featureCount,

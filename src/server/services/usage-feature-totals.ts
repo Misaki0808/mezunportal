@@ -37,7 +37,7 @@ export async function getUsageFeatureTotals(
       ORDER BY "userId", "role" DESC, "departmentId" COLLATE "C"
     ),
     conversations AS (
-      SELECT c."id", c."initiatorId", c."status", c."createdAt", s."departmentId"
+      SELECT c."id", c."initiatorId", c."status", c."createdAt", c."decidedAt", s."departmentId"
       FROM "Conversation" c
       JOIN active_users u ON u."id" = c."initiatorId"
       LEFT JOIN subjects s ON s."userId" = c."initiatorId"
@@ -64,11 +64,10 @@ export async function getUsageFeatureTotals(
     meetings AS (
       SELECT a."id", a."mentorId", a."menteeId", a."status", a."endsAt",
         a."endsAt" + INTERVAL '1 hour' AS feedback_available_at,
-        mentor_subject."role" AS mentor_role, mentee_subject."departmentId"
+        mentee_subject."departmentId"
       FROM "Appointment" a
       JOIN active_users mentor ON mentor."id" = a."mentorId"
       JOIN active_users mentee ON mentee."id" = a."menteeId"
-      LEFT JOIN subjects mentor_subject ON mentor_subject."userId" = a."mentorId"
       LEFT JOIN subjects mentee_subject ON mentee_subject."userId" = a."menteeId"
       WHERE a."status" IN ('CONFIRMED', 'COMPLETED', 'NO_SHOW')
         AND a."endsAt" >= ${feedbackWindowStart} AND a."endsAt" < ${to} AND a."endsAt" <= ${now}
@@ -85,19 +84,23 @@ export async function getUsageFeatureTotals(
     facts (key, person, department, rating) AS (
       SELECT 'havuzQuestions', q."authorId", q."departmentIdAtWrite", NULL::smallint
       FROM "HavuzQuestion" q JOIN active_users u ON u."id" = q."authorId"
-      WHERE q."status" <> 'DELETED' AND NOT q."isArchive" AND ${inRange(Prisma.sql`q."createdAt"`)}
+      WHERE q."status" NOT IN ('DELETED', 'REJECTED') AND NOT q."isArchive" AND ${inRange(Prisma.sql`q."createdAt"`)}
         AND ${scoped(Prisma.sql`q."departmentIdAtWrite"`)}
       UNION ALL
       SELECT CASE WHEN a."isSelected" THEN 'havuzSelectedAnswers' ELSE 'havuzOtherAnswers' END, a."authorId", a."departmentIdAtWrite", NULL
       FROM "HavuzAnswer" a
       JOIN active_users u ON u."id" = a."authorId"
-      JOIN "HavuzQuestion" q ON q."id" = a."questionId" AND q."status" <> 'DELETED'
+      JOIN "HavuzQuestion" q ON q."id" = a."questionId" AND q."status" NOT IN ('DELETED', 'REJECTED')
       LEFT JOIN active_users qa ON qa."id" = q."authorId"
-      WHERE a."status" <> 'DELETED' AND NOT a."isArchive" AND (q."isArchive" OR qa."id" IS NOT NULL)
+      WHERE a."status" NOT IN ('DELETED', 'REJECTED') AND NOT a."isArchive" AND (q."isArchive" OR qa."id" IS NOT NULL)
         AND ${inRange(Prisma.sql`a."createdAt"`)} AND ${scoped(Prisma.sql`a."departmentIdAtWrite"`)}
       UNION ALL
-      SELECT CASE c."status" WHEN 'ACCEPTED' THEN 'messageRequestsAccepted'
-               WHEN 'DECLINED' THEN 'messageRequestsDeclined' ELSE 'messageRequestsPending' END, c."initiatorId", c."departmentId", NULL
+      SELECT CASE
+               WHEN c."status" = 'ACCEPTED' AND c."decidedAt" <= c."createdAt" THEN 'appointmentConversations'
+               WHEN c."status" = 'ACCEPTED' THEN 'messageRequestsAccepted'
+               WHEN c."status" = 'DECLINED' THEN 'messageRequestsDeclined'
+               ELSE 'messageRequestsPending'
+             END, c."initiatorId", c."departmentId", NULL
       FROM conversations c
       WHERE ${inRange(Prisma.sql`c."createdAt"`)} AND ${scoped(Prisma.sql`c."departmentId"`)}
       UNION ALL
@@ -127,8 +130,13 @@ export async function getUsageFeatureTotals(
       UNION ALL
       SELECT 'studentMentorMeetings', a."mentorId", a."departmentId", NULL
       FROM meetings a
-      WHERE a.mentor_role = 'STUDENT' AND a."status" = 'COMPLETED'
-        AND ${inRange(Prisma.sql`a."endsAt"`)}
+      WHERE a."status" = 'COMPLETED' AND ${inRange(Prisma.sql`a."endsAt"`)}
+        AND EXISTS (
+          SELECT 1 FROM "Membership" m
+          WHERE m."userId" = a."mentorId" AND m."role" = 'STUDENT'
+            AND m."verificationStatus" = 'VERIFIED' AND m."verifiedAt" <= a."endsAt"
+            AND (m."endedAt" IS NULL OR m."endedAt" > a."endsAt")
+        )
       UNION ALL
       SELECT CASE WHEN f.answered THEN 'feedbackAnswered' ELSE 'feedbackUnanswered' END, f.person, f."departmentId", NULL
       FROM feedback f
@@ -182,6 +190,7 @@ export async function getUsageFeatureTotals(
     ),
     messageRequestsAccepted,
     messageRequestsDeclined,
+    appointmentConversations: count('appointmentConversations'),
     activeConversations: count('activeConversations'),
     messages: count('messages'),
     companyApplications: sum(

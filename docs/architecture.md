@@ -309,8 +309,13 @@ bağlanmaz.
 Özellik kullanım toplamları, aynı tarih ve yetki süzgeçleriyle kaynak tablolardan hesaplanır ve Excel'in Özet sayfasına
 da eklenir. Havuz, ilan ve firma kayıtlarında saklanan bölüm kullanılır. Mesaj istekleri ve etkin sohbetler başlatanın,
 mesajlar gönderenin, görüşme ve geri bildirimler öğrencinin güncel birincil doğrulanmış bölümüne yazılır. Rapor kayıtlı
-durumları gösterir. İlanlar yayın tarihine, öğrenci mentor görüşmeleri tamamlanan randevunun bitişine göre sayılır. Etkin
-sohbet, dönemde silinmemiş mesaj içeren kabul edilmiş sohbettir.
+durumları gösterir. Randevu nedeniyle doğrudan açılan sohbetin açılış ve karar anı aynı değerle yazılır. Rapor,
+kabul kararı açılış anında veya öncesinde olan sohbeti randevu sonrası açılış olarak ayrı sayar. Mesaj isteği toplamı
+gerçek istekleri ve bunların kararlarını içerir. Etkin sohbet, dönemde silinmemiş mesaj içeren kabul edilmiş sohbettir.
+
+Havuz sayımı moderasyon bekleyen kayıtları içerir ve reddedilen ya da silinen kayıtları dışarıda bırakır. İlan,
+dönemde yayımlandıysa sonradan kaldırılmış olsa da sayılır. Tamamlanan randevuda mentorun randevu bitişinde geçerli
+doğrulanmış öğrenci üyeliği varsa görüşme öğrenci mentor toplamına eklenir.
 
 Geri bildirim oranı seçili dönemde formu açılan görüşmelerdeki iki katılımcının, dönem bitmeden gönderdiği yanıtların
 payıdır. Ortalama yalnız puanı olan yanıtları kullanır. Küçük bölüm grupları metrik başına birlikte değerlendirilir.

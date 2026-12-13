@@ -2418,6 +2418,7 @@
         "messageRequests": "Mesaj istekleri",
         "messageRequestsAccepted": "Kabul edilen mesaj istekleri",
         "messageRequestsDeclined": "Reddedilen mesaj istekleri",
+        "appointmentConversations": "Randevu sonrası açılan sohbet",
         "activeConversations": "Etkin sohbetler",
         "messages": "Mesajlar",
         "companyApplications": "Firma başvuruları",
