@@ -192,6 +192,32 @@ export const usageCellSchema = z
   })
   .strict();
 
+const featureCount = z.number().int().nonnegative().nullable();
+const usageFeatureTotalsSchema = z
+  .object({
+    havuzQuestions: featureCount,
+    havuzAnswers: featureCount,
+    havuzSelectedAnswers: featureCount,
+    messageRequests: featureCount,
+    messageRequestsAccepted: featureCount,
+    messageRequestsDeclined: featureCount,
+    activeConversations: featureCount,
+    messages: featureCount,
+    companyApplications: featureCount,
+    companyApplicationsPending: featureCount,
+    companyApplicationsApproved: featureCount,
+    companyApplicationsRejected: featureCount,
+    companyContactRequests: featureCount,
+    companyExternalPostings: featureCount,
+    studentMentorMeetings: featureCount,
+    personalPostings: featureCount,
+    externalPostings: featureCount,
+    feedbackResponseRate: z.union([z.number().min(0).max(1), z.literal('NO_DATA')]).nullable(),
+    feedbackAverageRating: z.union([z.number().min(0.5).max(5), z.literal('NO_DATA')]).nullable(),
+  })
+  .strict();
+export type UsageFeatureTotals = z.infer<typeof usageFeatureTotalsSchema>;
+
 export const usageMetricsSchema = z
   .object({
     from: z.date(),
@@ -204,6 +230,7 @@ export const usageMetricsSchema = z
     /** Kapsamdaki ayrı etkin kullanıcı sayısı; eşiğin altındaysa `null`. */
     activeUsers: z.number().int().min(REPORT_MIN_GROUP_SIZE).nullable(),
     cells: z.array(usageCellSchema),
+    featureTotals: usageFeatureTotalsSchema.nullable(),
   })
   .strict();
 export type UsageMetrics = z.infer<typeof usageMetricsSchema>;

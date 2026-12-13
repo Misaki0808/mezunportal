@@ -2,6 +2,8 @@ import 'server-only';
 
 import ExcelJS from 'exceljs';
 
+import messages from '../../../messages/tr.json';
+
 import {
   EVENT_TYPES,
   USAGE_EXPORT_FILE_NAME,
@@ -22,6 +24,7 @@ import { isSystem, loadAdmin } from './admin-access';
 import { recordAdminAction } from './audit';
 import { requireConsent } from './privacy';
 import { consumeRateLimit, type RateLimitRule } from './rateLimit';
+import { getUsageFeatureTotals } from './usage-feature-totals';
 
 /**
  * Kullanım metrikleri panel sorguları ve Excel (P1-13). Yetki işlemin içinde güncel veriyle yeniden yüklenir; her sorgu
@@ -77,6 +80,7 @@ async function computeUsage(
   tx: Tx,
   scope: Scope,
   filter: ReturnType<typeof usageMetricsFilterSchema.parse>,
+  now: Date,
 ): Promise<{ metrics: UsageMetrics; scopeDepartmentCount: number | null }> {
   const departments = await effectiveDepartments(tx, scope, filter);
   const where: Prisma.EventWhereInput = {
@@ -184,6 +188,9 @@ async function computeUsage(
       type,
       events: hiddenTypes.has(type) ? null : (totals.get(type) ?? 0),
     })),
+    featureTotals: filter.types
+      ? null
+      : await getUsageFeatureTotals(tx, departments, filter.from, filter.to, now),
     // Etkin toplamdan görünür hücrelerin çıkarılması gizli kişi sayısını ele vermesin.
     activeUsers:
       hiddenTypes.size === 0 && allUsers.size >= REPORT_MIN_GROUP_SIZE ? allUsers.size : null,
@@ -220,7 +227,7 @@ export async function getUsageMetrics(
   const now = nowOf(deps);
   return deps.db.$transaction(async (tx) => {
     const scope = await loadScope(tx, adminUserId, now);
-    return (await computeUsage(tx, scope, filter)).metrics;
+    return (await computeUsage(tx, scope, filter, now)).metrics;
   }, TX);
 }
 
@@ -282,6 +289,27 @@ export async function buildUsageWorkbook(
           `Ayrı kullanıcı sayısı ${metrics.minGroupSize}'ün altındaki hücreler "Diğer"de birleşir ya da gösterilmez.`,
         ],
       ]);
+      const featureTotals = metrics.featureTotals;
+      const labels = messages.admin.metrics.features;
+      if (featureTotals) {
+        sheet.addRow([]);
+        sheet.addRow([messages.admin.metrics.featuresTitle]).font = { bold: true };
+        for (const key of Object.keys(labels) as (keyof typeof labels)[]) {
+          const value = featureTotals[key];
+          const cell = sheet
+            .addRow([
+              labels[key],
+              value === null
+                ? messages.admin.metrics.hidden
+                : value === 'NO_DATA'
+                  ? messages.admin.metrics.noFeatureData
+                  : value,
+            ])
+            .getCell(2);
+          if (key === 'feedbackResponseRate') cell.numFmt = '0.0%';
+          if (key === 'feedbackAverageRating') cell.numFmt = '0.0';
+        }
+      }
     } else if (definition.name === 'Olay türü') {
       for (const total of metrics.totalsByType)
         sheet.addRow([EVENT_LABEL[total.type], total.events ?? 'Gizli']);
@@ -300,7 +328,9 @@ export async function buildUsageWorkbook(
         ]);
       }
     }
-    sheet.columns = definition.columns.map(() => ({ width: 28 }));
+    sheet.columns = definition.columns.map((_, index) => ({
+      width: definition.name === 'Özet' && index === 0 ? 36 : 28,
+    }));
   }
   return new Uint8Array((await workbook.xlsx.writeBuffer()) as ArrayBuffer);
 }
@@ -316,7 +346,7 @@ export async function exportUsageMetrics(
   return deps.db.$transaction(async (tx) => {
     const scope = await loadScope(tx, adminUserId, now, true);
     await consumeRateLimit(tx, USAGE_EXPORT_RULE, adminUserId, now);
-    const { metrics, scopeDepartmentCount } = await computeUsage(tx, scope, filter);
+    const { metrics, scopeDepartmentCount } = await computeUsage(tx, scope, filter, now);
     const label = scopeDepartmentCount === null ? 'Tüm kurum' : `${scopeDepartmentCount} bölüm`;
     const bytes = await buildUsageWorkbook(metrics, label);
     await recordAdminAction(tx, {
