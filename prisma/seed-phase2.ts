@@ -641,7 +641,8 @@ export async function seedPhase2(prisma: PrismaClient, now: Date = new Date()) {
       startYear: 2024,
       startMonth: 6,
       isCurrent: position.current,
-      ...(position.current ? {} : { endYear: 2025, endMonth: 3 }),
+      endYear: position.current ? null : 2025,
+      endMonth: position.current ? null : 3,
       source: 'MANUAL' as const,
     };
     await prisma.position.upsert({ where: { id }, create: { id, ...data }, update: data });
@@ -691,6 +692,7 @@ export async function seedPhase2(prisma: PrismaClient, now: Date = new Date()) {
       advice: e.advice,
       isAnonymous: false,
       status: 'PUBLISHED' as const,
+      moderationNote: null,
       moderatedById: moderator,
       moderatedAt: publishedAt,
       publishedAt,
@@ -723,7 +725,10 @@ export async function seedPhase2(prisma: PrismaClient, now: Date = new Date()) {
       submittedAt: submitted ? new Date(now.getTime() - 3 * DAY) : null,
       moderatedById: published ? moderator : null,
       moderatedAt: published ? publishedAt : null,
+      moderationNote: null,
       publishedAt,
+      endedAt: null,
+      endedById: null,
     };
     await prisma.jobPosting.upsert({ where: { id }, create: { id, ...data }, update: data });
     await prisma.jobPostingDepartment.upsert({
@@ -781,6 +786,7 @@ export async function seedPhase2(prisma: PrismaClient, now: Date = new Date()) {
       createdById: seedUserId('departmentAdmin'),
       reviewedById: published ? seedUserId('systemAdmin') : null,
       reviewedAt: published ? new Date(now.getTime() - DAY) : null,
+      reviewReason: null,
     };
     await prisma.campusEvent.upsert({ where: { id }, create: { id, ...data }, update: data });
     await prisma.campusEventDepartment.upsert({
