@@ -107,7 +107,7 @@ it('filtreyle ilan bulunamayınca sayaç ve temizleme kalır, "henüz paylaşıl
   expect(screen.getByText('0 ilan')).toBeVisible();
   expect(screen.getByText('Henüz ilan bulunamadı')).toBeVisible();
   expect(screen.queryByText('Henüz ilan paylaşılmadı')).not.toBeInTheDocument();
-  expect(screen.getByText('Süzgeçleri değiştirerek yeniden deneyebilirsin.')).toBeVisible();
+  expect(screen.getByText('Filtreleri değiştirerek yeniden deneyebilirsin.')).toBeVisible();
 });
 it('uzun konum rozetinde üç nokta çalışır: metin rozetin içinde kendi kutusunda kesilir (inline-flex rozette `truncate` etkisizdir)', () => {
   const location = 'Kahramanmaraş Onikişubat Merkez Mahallesi Uzun Cadde Sokak Apartman';
@@ -227,7 +227,7 @@ it('ilan hızlı yongası önceki arama ve kurumu korur, sayfayı sıfırlar', (
       page={{ items: [posting], total: 25, page: 3, pageSize: 20, ...sections }}
     />,
   );
-  const quick = screen.getByRole('group', { name: 'Hızlı süzgeçler' });
+  const quick = screen.getByRole('group', { name: 'Hızlı filtreler' });
   const remote = within(quick).getByRole('button', { name: 'Uzaktan' });
   expect(remote).toHaveAttribute('aria-pressed', 'false');
   fireEvent.click(remote);
@@ -244,7 +244,7 @@ it('seçili ilan yongası temaya duyarlı yazı rengi kullanır (koyu temada oku
       page={{ items: [posting], total: 1, page: 1, pageSize: 20, ...sections }}
     />,
   );
-  const remote = within(screen.getByRole('group', { name: 'Hızlı süzgeçler' })).getByRole(
+  const remote = within(screen.getByRole('group', { name: 'Hızlı filtreler' })).getByRole(
     'button',
     {
       name: 'Uzaktan',
@@ -265,7 +265,7 @@ it('arama taslağı hızlı filtreyle URL’ye taşınır; tek karakter alan hat
     />,
   );
   const search = screen.getByRole('searchbox', { name: 'Pozisyon veya kurum ara' });
-  const remote = within(screen.getByRole('group', { name: 'Hızlı süzgeçler' })).getByRole(
+  const remote = within(screen.getByRole('group', { name: 'Hızlı filtreler' })).getByRole(
     'button',
     {
       name: 'Uzaktan',
@@ -802,10 +802,10 @@ it('ilan araması ortak SearchBar: ipucu açıklama olarak okunur; arama, hızl�
   expect(box).toHaveAccessibleDescription('İlan ara');
   expect(box.parentElement).toBe(screen.getByRole('button', { name: 'Ara' }).parentElement);
   const form = box.closest('form')!;
-  // Arama, hızlı süzgeçler ve "Diğer süzgeçler" tek kartta (aynı form) durur.
-  expect(form).toContainElement(screen.getByRole('group', { name: 'Hızlı süzgeçler' }));
-  expect(form).toContainElement(screen.getByText('Diğer süzgeçler', { selector: 'summary' }));
-  expect(form).toContainElement(screen.getByRole('button', { name: 'Diğer süzgeçler' }));
+  // Arama, hızlı süzgeçler ve "Diğer filtreler" tek kartta (aynı form) durur.
+  expect(form).toContainElement(screen.getByRole('group', { name: 'Hızlı filtreler' }));
+  expect(form).toContainElement(screen.getByText('Diğer filtreler', { selector: 'summary' }));
+  expect(form).toContainElement(screen.getByRole('button', { name: 'Diğer filtreler' }));
 });
 
 it('mobil süzgeçler alt sayfada uygulanır ve arama metni korunur', async () => {
@@ -823,7 +823,7 @@ it('mobil süzgeçler alt sayfada uygulanır ve arama metni korunur', async () =
       page={{ items: [posting], total: 1, page: 1, pageSize: 20, ...sections }}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Diğer süzgeçler' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Diğer filtreler' }));
   const dialog = screen.getByRole('dialog');
   // Alt sayfada yalnız az kullanılanlar durur; tür, uzaktan ve konum kartta.
   for (const label of ['Kurum', 'Hedef bölüm', 'Sektör', 'Kalan süre']) {
@@ -835,7 +835,7 @@ it('mobil süzgeçler alt sayfada uygulanır ve arama metni korunur', async () =
   for (const label of ['Konum', 'İlan türü']) {
     expect(within(dialog).queryByLabelText(label, { exact: true })).not.toBeInTheDocument();
   }
-  const apply = within(dialog).getByRole('button', { name: 'Süzgeçleri uygula' });
+  const apply = within(dialog).getByRole('button', { name: 'Filtreleri uygula' });
   const form = document.getElementById(apply.getAttribute('form')!);
   expect(form).toHaveAttribute('action', '/ilanlar');
   expect(new FormData(form as HTMLFormElement).get('q')).toBe('tasarım');
@@ -1160,7 +1160,7 @@ it('sektör seçimi paylaşılabilir filtreye ve sayfa bağlantısına taşını
     'href',
     `/ilanlar?sectorId=${sectorId}&tur=kisisel&page=2`,
   );
-  expect(screen.getByRole('link', { name: 'Süzgeçleri temizle' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Filtreleri temizle' })).toHaveAttribute(
     'href',
     '/ilanlar?tur=kisisel',
   );
@@ -1414,9 +1414,9 @@ it('seçili her süzgeç bir etikettir: kaldırma bağlantısı yalnız kendi pa
       }}
     />,
   );
-  const chips = screen.getByRole('group', { name: 'Seçili süzgeçler' });
+  const chips = screen.getByRole('group', { name: 'Etkin filtreler' });
   const params = (name: string) => {
-    const link = within(chips).getByRole('link', { name: `${name} süzgecini kaldır` });
+    const link = within(chips).getByRole('link', { name: `${name} filtresini kaldır` });
     const url = new URL(link.getAttribute('href')!, 'http://x');
     expect(url.pathname).toBe('/ilanlar');
     return Object.fromEntries(url.searchParams);
@@ -1441,13 +1441,13 @@ it('seçili her süzgeç bir etikettir: kaldırma bağlantısı yalnız kendi pa
   expect(params('Kurum: Örnek Kurum')).toEqual(without('organizationName'));
   expect(params('Kalan süre: Son 14 gün')).toEqual(without('withinDays'));
   // Temizle hepsini siler, sekme kalır.
-  expect(within(chips).getByRole('link', { name: 'Süzgeçleri temizle' })).toHaveAttribute(
+  expect(within(chips).getByRole('link', { name: 'Filtreleri temizle' })).toHaveAttribute(
     'href',
     '/ilanlar?tur=disaridan',
   );
 });
 
-it('süzgeç yokken etiket satırı ve "Süzgeçleri temizle" çizilmez', () => {
+it('süzgeç yokken etiket satırı ve "Filtreleri temizle" çizilmez', () => {
   renderWithToasts(
     <PostingList
       canPost={false}
@@ -1456,6 +1456,6 @@ it('süzgeç yokken etiket satırı ve "Süzgeçleri temizle" çizilmez', () => 
       page={{ items: [posting], total: 1, page: 1, pageSize: 20, ...sections }}
     />,
   );
-  expect(screen.queryByRole('group', { name: 'Seçili süzgeçler' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: 'Süzgeçleri temizle' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: 'Etkin filtreler' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Filtreleri temizle' })).not.toBeInTheDocument();
 });

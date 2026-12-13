@@ -27,8 +27,8 @@ const CLEAR =
   'press-control inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary';
 
 /**
- * Seçili süzgeç etiketleri + "Süzgeçleri temizle" (liste ekranlarının ortak satırı). Etiketin tamamı kaldırma denetimidir
- * (telefonda büyük hedef); görünen metin değerin kendisidir, erişilebilir ad "… süzgecini kaldır" der. Seçili süzgeç yoksa
+ * Seçili süzgeç etiketleri + "Filtreleri temizle" (liste ekranlarının ortak satırı). Etiketin tamamı kaldırma denetimidir
+ * (telefonda büyük hedef); görünen metin değerin kendisidir, erişilebilir ad "… filtresini kaldır" der. Seçili süzgeç yoksa
  * hiçbir şey çizilmez.
  */
 export function ActiveFilters({ items, clear, className }: ActiveFiltersProps) {

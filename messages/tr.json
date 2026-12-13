@@ -597,9 +597,9 @@
   "ui": {
     "namedAction": "{action}: {target}",
     "activeFilters": {
-      "label": "Seçili süzgeçler",
-      "remove": "{label} süzgecini kaldır",
-      "clear": "Süzgeçleri temizle",
+      "label": "Etkin filtreler",
+      "remove": "{label} filtresini kaldır",
+      "clear": "Filtreleri temizle",
       "value": "{name}: {value}",
       "search": "Arama"
     },
@@ -739,9 +739,9 @@
       "noSectors": "Henüz seçilebilir sektör yok.",
       "invalid": "En az 2 karakter yaz.",
       "skill": "Beceri",
-      "more": "Diğer süzgeçler",
-      "button": "Süzgeçler",
-      "quick": "Hızlı süzgeçler"
+      "more": "Diğer filtreler",
+      "button": "Filtreler",
+      "quick": "Hızlı filtreler"
     },
     "types": {
       "ALUMNI": "Mezun",
@@ -783,8 +783,8 @@
       "because": "Neden önerildi?"
     },
     "empty": {
-      "title": "Bu süzgeçlerle mentor bulunamadı",
-      "description": "Süzgeçleri gevşetmeyi ya da müsait olanlar seçeneğini kapatmayı dene.",
+      "title": "Bu filtrelerle mentor bulunamadı",
+      "description": "Filtreleri gevşetmeyi ya da müsait olanlar seçeneğini kapatmayı dene.",
       "none": "Henüz listelenecek mentor yok",
       "noneDescription": "Mentorlar profillerini açtıkça burada görünür. O zamana kadar mezunların deneyimlerinden yararlanabilirsin.",
       "noneAction": "Deneyimlere bak",
@@ -3662,8 +3662,8 @@
     "teamName": "Girişim / ekip adı (isteğe bağlı)",
     "search": "Pozisyon veya kurum ara",
     "searchButton": "Ara",
-    "moreFilters": "Diğer süzgeçler",
-    "quickFilters": "Hızlı süzgeçler",
+    "moreFilters": "Diğer filtreler",
+    "quickFilters": "Hızlı filtreler",
     "workMode": "Çalışma biçimi",
     "kindShort": "Tür",
     "department": "Hedef bölüm",
@@ -3685,7 +3685,7 @@
     "emptyBody": "İlgi alanlarını eklersen, ilan çıktıkça sana uyanlar burada ve ana sayfada öne çıkar.",
     "emptyBodyPoster": "Bölümünün öğrencilerine ilk ilanı sen paylaşabilirsin. Yayınlanmadan önce bölüm yöneticisi inceler.",
     "emptyProfile": "Profilini düzenle",
-    "emptyFiltered": "Süzgeçleri değiştirerek yeniden deneyebilirsin.",
+    "emptyFiltered": "Filtreleri değiştirerek yeniden deneyebilirsin.",
     "today": "Bugün son gün",
     "daysLeft": "Son {count} gün",
     "remoteLabel": "Uzaktan",
@@ -3783,7 +3783,7 @@
     "mineDescription": "Paylaştığın ilanların durumunu takip et.",
     "compactTitle": "Staj ve iş ilanları",
     "searchPlaceholder": "İlan ara",
-    "applyFilters": "Süzgeçleri uygula",
+    "applyFilters": "Filtreleri uygula",
     "submittedToast": "İlanın incelemeye gönderildi.",
     "reportTitle": "Bu ilanı şikâyet et",
     "reportDescription": "İlanı neden şikâyet ettiğini seç. Kimliğin ilanı paylaşan kişiyle paylaşılmaz.",

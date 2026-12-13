@@ -335,14 +335,14 @@ describe('mentor dizini', () => {
       />,
     );
     expect(screen.getByText('1 sonuç')).toBeInTheDocument();
-    const chips = screen.getByRole('group', { name: 'Seçili süzgeçler' });
+    const chips = screen.getByRole('group', { name: 'Etkin filtreler' });
     expect(within(chips).getByText('Yalnız müsait olanlar')).toBeInTheDocument();
     expect(within(chips).getByText('Mezun')).toBeInTheDocument();
     // Serbest değer hangi süzgeç olduğunu söyler.
     expect(within(chips).getByText('Sektör: Yazılım')).toBeInTheDocument();
-    expect(within(chips).getByRole('button', { name: 'Süzgeçleri temizle' })).toBeInTheDocument();
+    expect(within(chips).getByRole('button', { name: 'Filtreleri temizle' })).toBeInTheDocument();
     await user.click(
-      within(chips).getByRole('button', { name: 'Yalnız müsait olanlar süzgecini kaldır' }),
+      within(chips).getByRole('button', { name: 'Yalnız müsait olanlar filtresini kaldır' }),
     );
     expect(router.push).toHaveBeenCalledWith('/mentorlar?sectorId=s1&mentorTypes=ALUMNI');
   });
@@ -356,7 +356,7 @@ describe('mentor dizini', () => {
         similar={null}
       />,
     );
-    await user.click(screen.getByRole('button', { name: 'Mezun süzgecini kaldır' }));
+    await user.click(screen.getByRole('button', { name: 'Mezun filtresini kaldır' }));
     expect(router.push).toHaveBeenCalledWith('/mentorlar?mentorTypes=ACADEMIC');
   });
 
@@ -369,7 +369,7 @@ describe('mentor dizini', () => {
         similar={null}
       />,
     );
-    const quick = screen.getByRole('group', { name: 'Hızlı süzgeçler' });
+    const quick = screen.getByRole('group', { name: 'Hızlı filtreler' });
     const alumni = within(quick).getByRole('button', { name: 'Mezun' });
     expect(alumni).toHaveAttribute('aria-pressed', 'false');
     await user.click(alumni);
@@ -385,7 +385,7 @@ describe('mentor dizini', () => {
       />,
     );
     // Seçili yonga yazısı koyu temada da okunur: sabit beyaz değil, temaya duyarlı "birincil üstü" renk.
-    const selected = within(screen.getByRole('group', { name: 'Hızlı süzgeçler' })).getByRole(
+    const selected = within(screen.getByRole('group', { name: 'Hızlı filtreler' })).getByRole(
       'button',
       {
         name: 'Mezun',
@@ -395,7 +395,7 @@ describe('mentor dizini', () => {
     expect(selected.className).toContain('text-on-primary');
     expect(selected.className).not.toContain('text-white');
     await user.click(
-      within(screen.getByRole('group', { name: 'Hızlı süzgeçler' })).getByRole('button', {
+      within(screen.getByRole('group', { name: 'Hızlı filtreler' })).getByRole('button', {
         name: 'Yalnız müsait olanlar',
       }),
     );
@@ -413,7 +413,7 @@ describe('mentor dizini', () => {
     );
     await user.type(screen.getByRole('searchbox', { name: 'Mentor ara' }), 'Ayşe');
     await user.click(
-      within(screen.getByRole('group', { name: 'Hızlı süzgeçler' })).getByRole('button', {
+      within(screen.getByRole('group', { name: 'Hızlı filtreler' })).getByRole('button', {
         name: 'Mezun',
       }),
     );
@@ -435,19 +435,19 @@ describe('mentor dizini', () => {
     const search = screen.getByRole('searchbox', { name: 'Mentor ara' });
     expect(search).toHaveValue('Ayşe');
     expect(
-      within(screen.getByRole('group', { name: 'Seçili süzgeçler' })).getByText('Arama: Ayşe'),
+      within(screen.getByRole('group', { name: 'Etkin filtreler' })).getByText('Arama: Ayşe'),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Arama: Ayşe süzgecini kaldır' }));
+    await user.click(screen.getByRole('button', { name: 'Arama: Ayşe filtresini kaldır' }));
     expect(search).toHaveValue('');
     expect(router.push).toHaveBeenCalledWith('/mentorlar?mentorTypes=ALUMNI');
     router.push.mockClear();
     await user.type(search, 'Veli');
-    await user.click(screen.getAllByRole('button', { name: 'Süzgeçleri temizle' })[0]!);
+    await user.click(screen.getAllByRole('button', { name: 'Filtreleri temizle' })[0]!);
     expect(search).toHaveValue('');
     expect(router.push).toHaveBeenCalledWith('/mentorlar');
   });
 
-  it('Diğer süzgeçler panelinde Uygula yazılmış aramayı korur', async () => {
+  it('Diğer filtreler panelinde Uygula yazılmış aramayı korur', async () => {
     const { user } = renderUi(
       <MentorDirectory filter={{}} results={page([mentor()])} sectors={sectors} similar={null} />,
     );
@@ -461,7 +461,7 @@ describe('mentor dizini', () => {
     const { user } = renderUi(
       <MentorDirectory filter={{}} results={page([mentor()])} sectors={sectors} similar={null} />,
     );
-    await user.click(screen.getByRole('button', { name: 'Süzgeçler' }));
+    await user.click(screen.getByRole('button', { name: 'Filtreler' }));
     const sheet = dialogFilters();
     await user.click(sheet.getByRole('switch', { name: /Yalnız müsait olanlar/ }));
     await user.click(sheet.getByRole('checkbox', { name: 'Çevrimiçi' }));
@@ -477,7 +477,7 @@ describe('mentor dizini', () => {
     const { user } = renderUi(
       <MentorDirectory filter={{}} results={page([mentor()])} sectors={sectors} similar={null} />,
     );
-    await user.click(screen.getByRole('button', { name: 'Süzgeçler' }));
+    await user.click(screen.getByRole('button', { name: 'Filtreler' }));
     const sheet = dialogFilters();
     await user.type(sheet.getByLabelText('Şirket'), 'a');
     await user.click(sheet.getByRole('button', { name: 'Uygula' }));
@@ -496,9 +496,9 @@ describe('mentor dizini', () => {
         similar={null}
       />,
     );
-    expect(screen.getByText('Bu süzgeçlerle mentor bulunamadı')).toBeInTheDocument();
+    expect(screen.getByText('Bu filtrelerle mentor bulunamadı')).toBeInTheDocument();
     expect(screen.getByText('0 sonuç')).toBeInTheDocument();
-    await user.click(screen.getAllByRole('button', { name: 'Süzgeçleri temizle' })[0]!);
+    await user.click(screen.getAllByRole('button', { name: 'Filtreleri temizle' })[0]!);
     expect(router.push).toHaveBeenCalledWith('/mentorlar');
     rerender(<MentorDirectory filter={{}} results={page([])} sectors={sectors} similar={null} />);
     expect(screen.getByText('Henüz listelenecek mentor yok')).toBeInTheDocument();
@@ -522,7 +522,7 @@ describe('mentor dizini', () => {
     expect(screen.getByText('12 sonuç')).toBeInTheDocument();
     expect(screen.getByText('Bu sayfada sonuç yok')).toBeVisible();
     expect(screen.queryByText('Henüz listelenecek mentor yok')).not.toBeInTheDocument();
-    expect(screen.queryByText('Bu süzgeçlerle mentor bulunamadı')).not.toBeInTheDocument();
+    expect(screen.queryByText('Bu filtrelerle mentor bulunamadı')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'İlk sayfaya dön' })).toHaveAttribute(
       'href',
       '/mentorlar?onlyAvailable=1',
@@ -559,7 +559,7 @@ describe('mentor dizini', () => {
         canOpenMentoring
       />,
     );
-    expect(screen.getByText('Bu süzgeçlerle mentor bulunamadı')).toBeInTheDocument();
+    expect(screen.getByText('Bu filtrelerle mentor bulunamadı')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Mentor ayarlarını aç' })).not.toBeInTheDocument();
   });
 
@@ -595,8 +595,8 @@ it('inceleyici: bekleyen gezinmede Uygula, çip kaldırma ve temizle ikinci gön
     />,
   );
   expect(screen.getByRole('button', { name: /^Uygula/ })).toBeDisabled();
-  await user.click(screen.getByRole('button', { name: 'Şirket: Örnek süzgecini kaldır' }));
-  await user.click(screen.getByRole('button', { name: 'Süzgeçleri temizle' }));
+  await user.click(screen.getByRole('button', { name: 'Şirket: Örnek filtresini kaldır' }));
+  await user.click(screen.getByRole('button', { name: 'Filtreleri temizle' }));
   expect(router.push).not.toHaveBeenCalled();
 });
 

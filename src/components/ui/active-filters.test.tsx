@@ -29,9 +29,9 @@ describe('ActiveFilters', () => {
     expect(second).toHaveBeenCalledTimes(1);
     expect(first).not.toHaveBeenCalled();
     expect(clear).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Süzgeçleri temizle' }));
+    await user.click(screen.getByRole('button', { name: 'Filtreleri temizle' }));
     expect(clear).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Staj süzgecini kaldır' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Staj filtresini kaldır' })).toBeInTheDocument();
   });
 
   it('adres verilirse etiket ve temizle bağlantıdır (hidratasyondan önce de çalışır)', () => {
@@ -41,11 +41,11 @@ describe('ActiveFilters', () => {
         clear={{ href: '/ilanlar' }}
       />,
     );
-    expect(screen.getByRole('link', { name: 'Staj süzgecini kaldır' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Staj filtresini kaldır' })).toHaveAttribute(
       'href',
       '/ilanlar?tur=kisisel',
     );
-    expect(screen.getByRole('link', { name: 'Süzgeçleri temizle' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Filtreleri temizle' })).toHaveAttribute(
       'href',
       '/ilanlar',
     );
@@ -65,7 +65,7 @@ describe('ActiveFilters', () => {
       );
     }
     const { user } = renderUi(<Screen />);
-    screen.getByRole('button', { name: 'Staj süzgecini kaldır' }).focus();
+    screen.getByRole('button', { name: 'Staj filtresini kaldır' }).focus();
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Liste' })).toHaveFocus());
   });

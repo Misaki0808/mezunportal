@@ -34,7 +34,7 @@ const GROUP_LABEL = 'hidden text-sm font-semibold text-fg-muted lg:inline';
 
 /**
  * İlan listesinin süzgeç kartı: üstte arama, altında tür · çalışma biçimi · konum (dokununca hemen uygulanır), az kullanılanlar tek
- * "Diğer süzgeçler"de (telefonda alt sayfa, ≥ lg'de açılır bölüm). Seçili her süzgeç kartın altında etiket olur. Durum adrestedir
+ * "Diğer filtreler"de (telefonda alt sayfa, ≥ lg'de açılır bölüm). Seçili her süzgeç kartın altında etiket olur. Durum adrestedir
  * (GET parametreleri); kart yalnız sunumdur.
  */
 export function PostingFilters({ filters, section, options, sectors }: Props) {
@@ -176,7 +176,7 @@ export function PostingFilters({ filters, section, options, sectors }: Props) {
       </Field>
     </div>
   );
-  // Kartta seçilenler "Ara" ve "Süzgeçleri uygula" ile de korunur (yonga ve konum kutusu form alanı değildir).
+  // Kartta seçilenler "Ara" ve "Filtreleri uygula" ile de korunur (yonga ve konum kutusu form alanı değildir).
   const quickValues = (
     <>
       <input type="hidden" name="tur" value={sectionParam} />

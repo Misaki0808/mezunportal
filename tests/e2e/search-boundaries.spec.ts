@@ -125,10 +125,10 @@ test('arama adresi boş alan taşımaz: ilanlar, deneyimler, şirketler ve filtr
   await page.waitForURL(/kind=INTERNSHIP/);
   expect(query()).toEqual({ tur: 'disaridan', kind: 'INTERNSHIP' });
   await waitForHydratedForm(page, 'Ara');
-  await page.getByRole('button', { name: 'Diğer süzgeçler' }).click();
+  await page.getByRole('button', { name: 'Diğer filtreler' }).click();
   const sheet = page.locator('dialog[open]');
   await sheet.locator('select[name="withinDays"]').selectOption('14');
-  await sheet.getByRole('button', { name: 'Süzgeçleri uygula' }).click();
+  await sheet.getByRole('button', { name: 'Filtreleri uygula' }).click();
   await page.waitForURL(/withinDays=14/);
   expect(query()).toEqual({ tur: 'disaridan', kind: 'INTERNSHIP', withinDays: '14' });
 
@@ -139,14 +139,14 @@ test('arama adresi boş alan taşımaz: ilanlar, deneyimler, şirketler ve filtr
   await page.waitForURL(/q=stajyer/);
   expect(query()).toEqual({ tur: 'disaridan', kind: 'INTERNSHIP', withinDays: '14', q: 'stajyer' });
 
-  // Etiket yalnız kendi süzgecini kaldırır; "temizle" sekmeyi koruyup hepsini siler.
-  await page.getByRole('link', { name: 'Kalan süre: Son 14 gün süzgecini kaldır' }).click();
+  // Etiket yalnız kendi filtresini kaldırır; "temizle" sekmeyi koruyup hepsini siler.
+  await page.getByRole('link', { name: 'Kalan süre: Son 14 gün filtresini kaldır' }).click();
   await page.waitForURL((url) => !url.searchParams.has('withinDays'));
   expect(query()).toEqual({ tur: 'disaridan', kind: 'INTERNSHIP', q: 'stajyer' });
-  await page.getByRole('link', { name: 'Süzgeçleri temizle' }).first().click();
+  await page.getByRole('link', { name: 'Filtreleri temizle' }).first().click();
   await page.waitForURL((url) => !url.searchParams.has('kind'));
   expect(query()).toEqual({ tur: 'disaridan' });
-  await expect(page.getByRole('group', { name: 'Seçili süzgeçler' })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Etkin filtreler' })).toHaveCount(0);
 });
 
 test('320 pikselde arama girdisi okunur kalır, süzgeç düğmesi alt satıra iner; başlık düğmeleri hizalı sarar', async ({
