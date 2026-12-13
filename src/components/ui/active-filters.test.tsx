@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import { screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderUi } from '@/test/render';
 
 import { ActiveFilters } from './active-filters';
+import { rescueFocus } from './focus-rescue';
 
 describe('ActiveFilters', () => {
+  // Önceki testin odak yoklayıcısı aynı jsdom belgesinde yaşar; kapatılmazsa sonraki testin odağını o kurtarır.
+  beforeEach(() => rescueFocus(document.createElement('div'))?.());
+
   it('etiketin tamamı kaldırma denetimidir; yalnız dokunulanın işi çalışır, temizle ayrı çalışır', async () => {
     const first = vi.fn();
     const second = vi.fn();

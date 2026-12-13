@@ -347,6 +347,19 @@ describe('mentor dizini', () => {
     expect(router.push).toHaveBeenCalledWith('/mentorlar?sectorId=s1&mentorTypes=ALUMNI');
   });
 
+  it('aynı gruptan iki seçim varken etiket yalnız kendisini kaldırır', async () => {
+    const { user } = renderUi(
+      <MentorDirectory
+        filter={{ mentorTypes: ['ALUMNI', 'ACADEMIC'] }}
+        results={page([mentor()], 1)}
+        sectors={sectors}
+        similar={null}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Mezun süzgecini kaldır' }));
+    expect(router.push).toHaveBeenCalledWith('/mentorlar?mentorTypes=ACADEMIC');
+  });
+
   it('hızlı tür ve müsaitlik yongaları filtreleri koruyup ilk sayfaya döner', async () => {
     const { user, unmount } = renderUi(
       <MentorDirectory
