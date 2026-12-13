@@ -1466,3 +1466,13 @@ diğer türevlerde mevcut eşikler geçerlidir.
 giriş yapılamayan örnek mezuna ait rızalı ve onaylı bir hikâye seçilir. Seçim önceki İstanbul takvim ayını kullanır ve
 seed tekrar çalışınca mevcut hikâyeyi, seçimi veya geri alınmış rızayı değiştirmez. Arşiv boşken doğrulanmış etkin
 mezunlar hikâye yazabilir, diğer üyeler deneyimlere gidebilir.
+
+## 2026-12-13 · ExcelJS arşivleme bağımlılığındaki glob uyarısı (kart 614)
+
+ExcelJS 4'ün arşivleme zincirinde `archiver-utils`, `glob` 7'nin `glob.sync` arayüzünü kullanır. PM kararıyla
+ana sürüm geçişi, arşivleme zincirinin uyumlu sürümüne bırakılır. Uygulama çalışma kitaplarını bellekte üretir ve uyarının ilgili olduğu
+`archiver.glob()` yolunu kullanmaz. [Dependabot #8](https://github.com/Misaki0808/mezunportal/security/dependabot/8)
+açık bırakılır. ExcelJS, yamalı `glob` sürümünü kullanan bir arşivleme zincirine geçtiğinde uyarı yeniden değerlendirilir.
+
+Yamalı `unzipper`, S3 okuyucusunun bağımlılığını yalnız bu okuyucu çağrıldığında yükler. ExcelJS raporları bellekte
+yazdığı için sunucu, ExcelJS'yi Next.js paketleme adımı yerine Node.js üzerinden yükler (`serverExternalPackages`).
