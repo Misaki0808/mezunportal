@@ -59,7 +59,7 @@ import { buildIcs } from '../rules/ics';
 import type { AppointmentNotice, AppointmentNotifier } from './appointment-notifier';
 import { stageAppointmentNotices } from './notification-intent';
 import { viewerUniversityIds } from './search';
-import { confirmedInMonth, slotsOf, viewerBusyOf } from './appointment-slots';
+import { confirmedInMonth, openAt, slotsOf, viewerBusyOf } from './appointment-slots';
 import { ensureMentorProfile, setMentorProfileActive } from './mentor-status';
 import { consumeRateLimit } from './rateLimit';
 import { visibleMentorWhere } from './mentor-directory';
@@ -88,9 +88,13 @@ const PAUSE_MAX_DAYS = 365;
 // Ortak yardımcılar
 // ---------------------------------------------------------------------------------------------
 
-/** Askı/hesap silme/üyelik yazımları User satırını kilitler. Çoklu hedefte sıra sabittir. */
-export async function lockUsers(tx: Tx, userIds: readonly string[]) {
-  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" IN (${Prisma.join([...new Set(userIds)])}) ORDER BY "id" FOR SHARE`;
+/**
+ * Askı/hesap silme/üyelik yazımları User satırını kilitler. Çoklu hedefte sıra sabittir.
+ * `exclusive`: aynı kişiyi ilgilendiren iki randevu yazımı da sıraya girer (kart 649); satır eklemelerini bekletmez.
+ */
+export async function lockUsers(tx: Tx, userIds: readonly string[], { exclusive = false } = {}) {
+  const strength = exclusive ? Prisma.sql`FOR NO KEY UPDATE` : Prisma.sql`FOR SHARE`;
+  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" IN (${Prisma.join([...new Set(userIds)])}) ORDER BY "id" ${strength}`;
 }
 
 async function requireMember(tx: Tx, userId: string, now: Date): Promise<Actor> {
@@ -110,11 +114,36 @@ function constraintOf(error: unknown): string {
   return '';
 }
 const isOverlap = (error: unknown) => /no_overlap|23P01/.test(constraintOf(error));
-/** Hangi exclusion kısıtı düştü: öğrencinin kendi randevusu mu, mentorun dolu saati mi? */
-const overlapCode = (error: unknown) =>
-  /Appointment_mentee_no_overlap/.test(constraintOf(error))
-    ? 'APPOINTMENT_MENTEE_OVERLAP'
-    : 'APPOINTMENT_SLOT_TAKEN';
+/** Hangi exclusion kısıtı düştü: öğrencinin kendi randevusu mu, mentorun dolu saati mi? Öğrenci kodu bakana göredir. */
+const overlapCode = (
+  error: unknown,
+  menteeCode: 'APPOINTMENT_MENTEE_OVERLAP' | 'APPOINTMENT_MENTEE_BUSY',
+) =>
+  /Appointment_mentee_no_overlap/.test(constraintOf(error)) ? menteeCode : 'APPOINTMENT_SLOT_TAKEN';
+
+/**
+ * Aynı kişi aynı saatte hem mentor hem danışan olamaz (kart 649). Veritabanı kısıtları yalnız aynı rolü tutar; bu yüzden
+ * denetim iki tarafın satırı özel kilitliyken yapılır. `mentee`: isteyen o saatte mentorluk veriyor; `mentor`: mentor o
+ * saatte randevu almış.
+ */
+async function otherRoleClash(
+  tx: Tx,
+  slot: { mentorId: string; menteeId: string; startsAt: Date; endsAt: Date },
+  occupied: Prisma.AppointmentWhereInput,
+) {
+  const rows = await tx.appointment.findMany({
+    where: {
+      startsAt: { lt: slot.endsAt },
+      endsAt: { gt: slot.startsAt },
+      AND: [{ OR: [{ mentorId: slot.menteeId }, { menteeId: slot.mentorId }] }, occupied],
+    },
+    select: { mentorId: true },
+  });
+  return {
+    mentee: rows.some((row) => row.mentorId === slot.menteeId),
+    mentor: rows.some((row) => row.mentorId !== slot.menteeId),
+  };
+}
 const isOpenRequestConflict = (error: unknown) =>
   /Appointment_one_open_request/.test(constraintOf(error)) ||
   (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002');
@@ -526,11 +555,11 @@ export async function requestAppointment(
     select: { id: true, mentorId: true, menteeId: true, startsAt: true, endsAt: true },
   });
   const view = await deps.db.$transaction(async (tx) => {
-    await lockUsers(tx, [
-      userId,
-      parsed.mentorId,
-      ...stale.flatMap((row) => [row.mentorId, row.menteeId]),
-    ]);
+    await lockUsers(
+      tx,
+      [userId, parsed.mentorId, ...stale.flatMap((row) => [row.mentorId, row.menteeId])],
+      { exclusive: true },
+    );
     const actor = await requireMember(tx, userId, now);
     // Onayla ortak kapasite kilidi: aynı mentorun exclusion yazımlarını serileştirir.
     await tx.$queryRaw`SELECT "userId" FROM "MentorProfile" WHERE "userId" = ${parsed.mentorId} FOR UPDATE`;
@@ -559,6 +588,14 @@ export async function requestAppointment(
     if (fullMonths.has(monthKey(parsed.startsAt))) throw codedConflict('APPOINTMENT_CAPACITY_FULL');
     const slot = findSlot(slots, parsed.startsAt, parsed.mode);
     if (!slot) throw codedConflict('APPOINTMENT_SLOT_INVALID');
+    const clash = await otherRoleClash(
+      tx,
+      { mentorId: mentor.userId, menteeId: userId, startsAt: slot.startsAt, endsAt: slot.endsAt },
+      openAt(now),
+    );
+    if (clash.mentee) throw codedConflict('APPOINTMENT_MENTEE_OVERLAP');
+    // Mentorun kendi aldığı randevu: isteyene göre o saat dolu.
+    if (clash.mentor) throw codedConflict('APPOINTMENT_SLOT_TAKEN');
     await consumeRateLimit(
       tx,
       {
@@ -591,7 +628,7 @@ export async function requestAppointment(
         select: { id: true },
       });
     } catch (error) {
-      if (isOverlap(error)) throw codedConflict(overlapCode(error));
+      if (isOverlap(error)) throw codedConflict(overlapCode(error, 'APPOINTMENT_MENTEE_OVERLAP'));
       if (isOpenRequestConflict(error)) throw codedConflict('APPOINTMENT_OPEN_REQUEST_EXISTS');
       throw error;
     }
@@ -635,7 +672,9 @@ export async function respondAppointment(
   });
   let notices: AppointmentNotice[] = [];
   const view = await deps.db.$transaction(async (tx) => {
-    await lockUsers(tx, [userId, ...(parties ? [parties.mentorId, parties.menteeId] : [])]);
+    await lockUsers(tx, [userId, ...(parties ? [parties.mentorId, parties.menteeId] : [])], {
+      exclusive: parsed.decision === 'CONFIRM',
+    });
     await requireMember(tx, userId, now);
     const peek = await tx.appointment.findUnique({
       where: { id: parsed.appointmentId },
@@ -677,6 +716,10 @@ export async function respondAppointment(
     if (!hasCapacity(await confirmedInMonth(tx, userId, row.startsAt), capacity)) {
       throw codedConflict('APPOINTMENT_CAPACITY_FULL');
     }
+    // Yalnız onaylı kayıt engeller: iki rolde bekleyen eski talepler birbirini kilitlemesin, ilk onaylanan kazansın.
+    const clash = await otherRoleClash(tx, row, { status: 'CONFIRMED' });
+    if (clash.mentor) throw codedConflict('APPOINTMENT_MENTOR_OVERLAP');
+    if (clash.mentee) throw codedConflict('APPOINTMENT_MENTEE_BUSY');
     const immediateReminder = needsImmediateReminder(now, row.startsAt);
     try {
       await tx.appointment.update({
@@ -691,7 +734,7 @@ export async function respondAppointment(
         },
       });
     } catch (error) {
-      if (isOverlap(error)) throw codedConflict(overlapCode(error));
+      if (isOverlap(error)) throw codedConflict(overlapCode(error, 'APPOINTMENT_MENTEE_BUSY'));
       throw error;
     }
     const next = await tx.appointment.findUniqueOrThrow({

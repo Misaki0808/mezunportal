@@ -139,6 +139,8 @@ Açık şikâyetin kopyası karar süresince kalır; her iki kararda yer tutucuy
   (exclusion constraint, `btree_gist`, ham SQL migration). Aynı öğrencinin aynı mentora yanıt bekleyen en fazla bir
   talebi olur (kısmi benzersiz indeks). `AvailabilityRule` aralıkları aynı mentor+gün için çakışamaz (exclusion).
   `Appointment.expiresAt` yalnız `REQUESTED` için anlamlıdır (D11); `calendarFailedAt` doluysa mentor linki elle ekler.
+- Aynı kişinin mentor olduğu ve öğrenci olduğu randevuların çakışmaması kısıtla değil sunucuda, iki kullanıcı satırı
+  kilitliyken tutulur (`services/appointment.ts`); randevu yazan yeni bir yol açılırsa bu denetimi de yapmalıdır.
 - `FaqRequest` karar alanları durumla tutarlıdır (CHECK); bir talepte en çok bir seçilmiş `FaqAnswer` (kısmi benzersiz indeks); talep
   başına tek `FaqItem`. Arama sütunları `Experience` ile aynı kuralla üretilir (migration bekçisi izin listesinde).
 - `JobPosting` (P2-04; ilan): `departmentIdAtWrite` moderasyon kapsamıdır, hedef bölümler `JobPostingDepartment`'tadır. Durum ↔ karar/yayın/bitiş

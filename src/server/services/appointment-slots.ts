@@ -64,14 +64,14 @@ function byMentor<T extends { mentorId: string }>(rows: readonly T[]) {
 }
 
 /** Saati tutan randevu: onaylı ya da süresi dolmamış talep. */
-const openAt = (now: Date) =>
+export const openAt = (now: Date) =>
   ({
     OR: [{ status: 'CONFIRMED' }, { status: 'REQUESTED', expiresAt: { gt: now } }],
   }) satisfies Prisma.AppointmentWhereInput;
 
 /**
- * Bakan kişinin kendi açık randevuları: onaylılar ve süresi dolmamış talepleri. Bu aralıklarla kesişen saat ona hiçbir
- * mentorda açık görünmez, çünkü veritabanı aynı öğrenciye çakışan iki randevuyu reddeder. Tek sorgu.
+ * Bakan kişinin kendi açık randevuları, iki rolde de: aldığı ve (mentorsa) verdiği. Bu aralıklarla kesişen saat ona
+ * hiçbir mentorda açık görünmez, çünkü kişi aynı anda iki görüşmede olamaz. Tek sorgu.
  */
 export function viewerBusyOf(
   tx: Pick<Tx, 'appointment'>,
@@ -79,9 +79,29 @@ export function viewerBusyOf(
   now: Date,
 ): Promise<BusyInterval[]> {
   return tx.appointment.findMany({
-    where: { menteeId: viewerId, endsAt: { gt: now }, ...openAt(now) },
+    where: {
+      endsAt: { gt: now },
+      AND: [{ OR: [{ menteeId: viewerId }, { mentorId: viewerId }] }, openAt(now)],
+    },
     select: { startsAt: true, endsAt: true },
   });
+}
+
+type Booked = BusyInterval & { mentorId: string; menteeId: string };
+
+/** Mentorun dolu aralıkları: verdiği görüşmeler ve kendi aldığı randevular. */
+function busyByMentor(rows: readonly Booked[], ids: ReadonlySet<string>) {
+  const busy = new Map<string, BusyInterval[]>();
+  const add = (id: string, interval: BusyInterval) => {
+    const list = busy.get(id);
+    if (list) list.push(interval);
+    else busy.set(id, [interval]);
+  };
+  for (const row of rows) {
+    if (ids.has(row.mentorId)) add(row.mentorId, row);
+    if (ids.has(row.menteeId)) add(row.menteeId, row);
+  }
+  return busy;
 }
 
 type SlotOptions = {
@@ -105,15 +125,18 @@ export async function slotsByMentor(
 ) {
   const ids = mentors.map((mentor) => mentor.userId);
   const rules = await tx.availabilityRule.findMany({ where: { mentorId: { in: ids } } });
-  const busy = excludeBusy
+  const booked = excludeBusy
     ? await tx.appointment.findMany({
-        where: { mentorId: { in: ids }, endsAt: { gt: now }, ...openAt(now) },
-        select: { mentorId: true, startsAt: true, endsAt: true },
+        where: {
+          endsAt: { gt: now },
+          AND: [{ OR: [{ mentorId: { in: ids } }, { menteeId: { in: ids } }] }, openAt(now)],
+        },
+        select: { mentorId: true, menteeId: true, startsAt: true, endsAt: true },
       })
     : [];
   const fullMonths = await fullMonthsOf(tx, mentors, now);
   const rulesOf = byMentor(rules);
-  const busyOf = byMentor(busy);
+  const busyOf = busyByMentor(booked, new Set(ids));
   return new Map(
     mentors.map((mentor) => {
       const own = rulesOf.get(mentor.userId) ?? [];

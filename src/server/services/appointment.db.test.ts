@@ -645,7 +645,7 @@ describe('bildirim ve hesap silme kilit sırası', () => {
       for (let i = 0; i < 100; i++) {
         const rows = await db.$queryRaw<
           { waiting: boolean }[]
-        >`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND pid <> pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%FROM "User"%' AND query LIKE '%FOR SHARE%') AS waiting`;
+        >`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND pid <> pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%FROM "User"%' AND query LIKE '%FOR NO KEY UPDATE%') AS waiting`;
         if (rows[0]?.waiting) {
           waiting = true;
           break;
@@ -1715,5 +1715,185 @@ describe('süresi dolan ama süpürülmemiş talep (kart 642)', () => {
     await expectCode(ask(h, student, elif, WED_10), 'APPOINTMENT_MENTEE_OVERLAP');
     expect((await dbRow(old.id)).status).toBe('REQUESTED');
     expect(await expiredNotices(old.id)).toBe(0);
+  });
+});
+
+describe('aynı kişi iki rolde (kart 649)', () => {
+  /** 3. sınıf öğrenci mentor: aynı saatlerde hem randevu verir hem alabilir. */
+  async function studentMentor() {
+    const userId = await person('STUDENT', inst.deptA1, undefined, 2027);
+    const h = harness();
+    await saveMentorSettings(h.deps, userId, {
+      monthlyCapacity: 4,
+      sessionMinutes: 30,
+      meetingModes: ['ONLINE'],
+      inPersonNote: null,
+      isActive: true,
+    });
+    await saveAvailability(h.deps, userId, {
+      rules: [{ weekday: 3, startMinute: 600, endMinute: 720, mode: null }],
+    });
+    return userId;
+  }
+  const first = async (h: Harness, viewer: string, mentorId: string) =>
+    (await listSlots(h.deps, viewer, { mentorId })).slots[0]!.startsAt;
+  const confirm = (h: Harness, mentorId: string, appointmentId: string) =>
+    respondAppointment(h.deps, mentorId, { appointmentId, decision: 'CONFIRM' });
+
+  /** Kuraldan önce kalmış iki bekleyen kayıt: Elif 10.00'da hem Mert'ten istemiş hem Deniz'den istek almış. */
+  async function legacyPair() {
+    const [elif, mert, deniz] = [await studentMentor(), await mentorWith(), await person()];
+    const row = (mentorId: string, menteeId: string) =>
+      db.appointment.create({
+        data: {
+          mentorId,
+          menteeId,
+          startsAt: WED_10,
+          endsAt: WED_1030,
+          mode: 'ONLINE',
+          expiresAt: new Date(NOW.getTime() + DAY),
+        },
+      });
+    return { elif, mert, deniz, asked: await row(mert, elif), received: await row(elif, deniz) };
+  }
+
+  /**
+   * İki işlemi de yazma anında bekletir (tablo yalnız yazmaya kapalıdır): kişi kilidi almayan kod ikisine de "boş" der
+   * ve iki kayıt yazar; kilit alan kodda ikinci işlem birincinin bitmesini bekler. Sonuç zamanlamaya bağlı değildir.
+   */
+  async function atOnce(run: () => Promise<unknown>[]) {
+    let open!: () => void;
+    let locked!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const ready = new Promise<void>((resolve) => (locked = resolve));
+    const holder = db.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`LOCK TABLE "Appointment" IN SHARE ROW EXCLUSIVE MODE`;
+        locked();
+        await gate;
+      },
+      { timeout: 20_000 },
+    );
+    await ready;
+    const results = Promise.allSettled(run());
+    let waiting = 0;
+    for (let attempt = 0; attempt < 200 && waiting < 2; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      const [row] = await db.$queryRaw<{ waiting: bigint }[]>`
+        SELECT count(*) AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock'`;
+      waiting = Number(row!.waiting);
+    }
+    open();
+    await holder;
+    expect(waiting, 'iki işlem de kilitte beklemeliydi').toBeGreaterThanOrEqual(2);
+    return results;
+  }
+
+  it.each(['REQUESTED', 'CONFIRMED'] as const)(
+    'öğrenci mentorun aldığı randevu (%s) o saatteki mentorluğunu kapatır; istek reddedilir, iptalde geri gelir',
+    async (status) => {
+      const h = harness();
+      const [elif, mert, deniz] = [await studentMentor(), await mentorWith(), await person()];
+      const booked = await ask(h, elif, mert, WED_10);
+      if (status === 'CONFIRMED') await confirm(h, mert, booked.id);
+
+      expect(await first(h, deniz, elif)).toEqual(WED_1030);
+      await expectCode(ask(h, deniz, elif, WED_10), 'APPOINTMENT_SLOT_TAKEN');
+      // Bitişik saat çakışma değildir.
+      expect((await ask(h, await person(), elif, WED_1030)).status).toBe('REQUESTED');
+
+      await cancelAppointment(h.deps, elif, { appointmentId: booked.id });
+      expect(await first(h, deniz, elif)).toEqual(WED_10);
+      expect((await ask(h, deniz, elif, WED_10)).status).toBe('REQUESTED');
+    },
+  );
+
+  it.each(['REQUESTED', 'CONFIRMED'] as const)(
+    'mentorluk randevusu (%s) olan saatte kişi kendisi randevu alamaz; iptalde geri gelir',
+    async (status) => {
+      const h = harness();
+      const [elif, mert, deniz] = [await studentMentor(), await mentorWith(), await person()];
+      const booked = await ask(h, deniz, elif, WED_10);
+      if (status === 'CONFIRMED') await confirm(h, elif, booked.id);
+
+      expect(await first(h, elif, mert)).toEqual(WED_1030);
+      expect(await first(h, await person(), mert)).toEqual(WED_10);
+      await expectCode(ask(h, elif, mert, WED_10), 'APPOINTMENT_MENTEE_OVERLAP');
+
+      await cancelAppointment(h.deps, deniz, { appointmentId: booked.id });
+      expect(await first(h, elif, mert)).toEqual(WED_10);
+      expect((await ask(h, elif, mert, WED_10)).status).toBe('REQUESTED');
+    },
+  );
+
+  it('başlangıçlar farklı olsa da kısmi çakışma sayılır (iki yön)', async () => {
+    const h = harness();
+    const late = () => mentorWith({ rules: [{ weekday: 3, startMinute: 620, endMinute: 720 }] });
+    const WED_1020 = new Date('2030-06-19T07:20:00Z');
+
+    const [elif, deniz] = [await studentMentor(), await person()];
+    await ask(h, elif, await late(), WED_1020);
+    expect(await first(h, deniz, elif)).toEqual(WED_11);
+    await expectCode(ask(h, deniz, elif, WED_10), 'APPOINTMENT_SLOT_TAKEN');
+
+    const other = await studentMentor();
+    await ask(h, await person(), other, WED_10);
+    await expectCode(ask(h, other, await late(), WED_1020), 'APPOINTMENT_MENTEE_OVERLAP');
+  });
+
+  it('süresi dolan talep öbür rolde saati kapatmaz (süpürme henüz koşmamış olsa da)', async () => {
+    const h = harness();
+    const expire = (id: string) =>
+      db.appointment.update({ where: { id }, data: { expiresAt: NOW } });
+
+    const [elif, deniz] = [await studentMentor(), await person()];
+    await expire((await ask(h, elif, await mentorWith(), WED_10)).id);
+    expect(await first(h, deniz, elif)).toEqual(WED_10);
+    expect((await ask(h, deniz, elif, WED_10)).status).toBe('REQUESTED');
+
+    const other = await studentMentor();
+    const mert = await mentorWith();
+    await expire((await ask(h, await person(), other, WED_10)).id);
+    expect(await first(h, other, mert)).toEqual(WED_10);
+    expect((await ask(h, other, mert, WED_10)).status).toBe('REQUESTED');
+  });
+
+  it('onayda yalnız onaylı kayıt engeller: iki eski talepten ilk onaylanan kazanır, ret serbesttir', async () => {
+    const h = harness();
+    const a = await legacyPair();
+    expect((await confirm(h, a.elif, a.received.id)).status).toBe('CONFIRMED');
+    await expectCode(confirm(h, a.mert, a.asked.id), 'APPOINTMENT_MENTEE_BUSY');
+
+    const b = await legacyPair();
+    expect((await confirm(h, b.mert, b.asked.id)).status).toBe('CONFIRMED');
+    await expectCode(confirm(h, b.elif, b.received.id), 'APPOINTMENT_MENTOR_OVERLAP');
+    await expect(
+      respondAppointment(h.deps, b.elif, { appointmentId: b.received.id, decision: 'DECLINE' }),
+    ).resolves.toMatchObject({ status: 'DECLINED' });
+  });
+
+  it('iki rolde aynı anda gelen iki istekten biri düşer', async () => {
+    const h = harness();
+    const [elif, mert, deniz] = [await studentMentor(), await mentorWith(), await person()];
+    const results = await atOnce(() => [ask(h, elif, mert, WED_10), ask(h, deniz, elif, WED_10)]);
+    expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(
+      await db.appointment.count({ where: { OR: [{ mentorId: elif }, { menteeId: elif }] } }),
+    ).toBe(1);
+  });
+
+  it('iki rolde aynı anda gelen iki onaydan biri düşer', async () => {
+    const h = harness();
+    const pair = await legacyPair();
+    const results = await atOnce(() => [
+      confirm(h, pair.elif, pair.received.id),
+      confirm(h, pair.mert, pair.asked.id),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const statuses = [await dbRow(pair.asked.id), await dbRow(pair.received.id)].map(
+      (row) => row.status,
+    );
+    expect(statuses.sort()).toEqual(['CONFIRMED', 'REQUESTED']);
   });
 });
