@@ -14,14 +14,15 @@ import { EXPERIENCE_TYPES } from './experience';
  *   bölümünde doğrulanmış etkin üyeliği olan; arayanla aynı üniversitede (K-07). Arayanın kendisi listelenmez.
  *   Süzgeçler görünürlüğü genişletmez, yalnız daraltır.
  * - `onlyAvailable`: ara vermemiş, bu ay kapasitesi olan ve randevu formunda en az bir seçilebilir saati
- *   bulunan mentorlar kalır.
+ *   bulunan mentorlar kalır. Görüşme biçimi süzgeci de açıksa o saat seçilen biçimlerden birinde açık olmalıdır ve
+ *   karttaki ilk saat odur; `onlyAvailable` kapalıyken biçim süzgeci yalnız mentorun profilindeki biçimlere bakar.
  * - `experienceTypes` yalnız mentorun ADLI (anonim olmayan) yayınlanmış deneyimlerine bakar; anonim deneyim hiçbir
  *   biçimde mentoru ele vermez.
  * - Kartta e-posta/telefon yoktur; iletişim yalnız talep akışıyla (`MentorEntryPoints`).
  * - Filtreler URL'de taşınır (`mentorFilterToParams` / `mentorFilterFromParams`). Sektör seçenekleri
  *   `listSearchSectors` ile gelir.
- * - "Sana benzer yol izleyenler": en çok `SIMILAR_MENTORS_MAX` müsait mentor, gerekçe etiketleriyle
- *   (`rules/similarity`). Gerekçedeki değerler yalnız arayanın da sahip olduğu ortak öğelerdir.
+ * - "Sana benzer yol izleyenler": bakana seçilebilir saati görünen en çok `SIMILAR_MENTORS_MAX` müsait mentor,
+ *   gerekçe etiketleriyle (`rules/similarity`). Gerekçedeki değerler yalnız arayanın da sahip olduğu ortak öğelerdir.
  */
 
 const INVALID = 'VALIDATION_INVALID' satisfies ErrorCode;
