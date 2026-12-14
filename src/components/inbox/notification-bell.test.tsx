@@ -167,6 +167,23 @@ describe('NotificationBell: sayı tazeleme', () => {
     }
   });
 
+  it('sayfadan ayrılırken bekleyen bildirimi iptal eder, eski sayıyı yazmaz', async () => {
+    const { resolve, promise } = Promise.withResolvers<Response>();
+    fetchMock.mockReturnValueOnce(promise);
+    renderUi(<NotificationBell initial={2} layout="header" refreshEnabled />);
+    act(() => void window.dispatchEvent(new Event(INBOX_CHANGED_EVENT)));
+    const signal: AbortSignal = fetchMock.mock.calls[0]![1].signal;
+    expect(signal.aborted).toBe(false);
+    act(() => void window.dispatchEvent(new Event('pagehide')));
+    expect(signal.aborted).toBe(true);
+    await act(async () => resolve(Response.json({ unread: 99 })));
+    expect(screen.getByTestId('bell-badge')).toHaveTextContent('2');
+
+    reply(5);
+    act(() => void window.dispatchEvent(new Event('focus')));
+    await waitFor(() => expect(screen.getByTestId('bell-badge')).toHaveTextContent('5'));
+  });
+
   it('sunucu yeni sayı verince (yeni düzen çizimi) getirilen eski değer atılır', async () => {
     reply(9);
     const { rerender } = renderUi(<NotificationBell initial={1} layout="header" refreshEnabled />);

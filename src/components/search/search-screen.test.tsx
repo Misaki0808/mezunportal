@@ -111,3 +111,17 @@ describe('hızlı tür yongaları', () => {
     expect(router.push).toHaveBeenCalledWith('/deneyimler?q=veri+analizi&types=INTERNSHIP');
   });
 });
+
+it('tür alt sayfası seçili hızlı türe iki tür ekler ve aynı URL listesini kullanır', async () => {
+  router.push.mockClear();
+  const { user } = render({ types: ['INTERNSHIP'] });
+  await user.click(screen.getByRole('button', { name: 'Filtreler (1)' }));
+  const types = within(screen.getByRole('dialog')).getByRole('group', { name: 'Deneyim türü' });
+  expect(within(types).getByRole('checkbox', { name: 'Staj' })).toBeChecked();
+  await user.click(within(types).getByRole('checkbox', { name: 'Hackathon' }));
+  await user.click(within(types).getByRole('checkbox', { name: 'Yarışma' }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Uygula' }));
+  expect(router.push).toHaveBeenCalledWith(
+    '/deneyimler?types=COMPETITION&types=HACKATHON&types=INTERNSHIP',
+  );
+});

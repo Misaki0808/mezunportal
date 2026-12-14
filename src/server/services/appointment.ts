@@ -60,7 +60,7 @@ import type { AppointmentNotice, AppointmentNotifier } from './appointment-notif
 import { stageAppointmentNotices } from './notification-intent';
 import { viewerUniversityIds } from './search';
 import { confirmedInMonth, slotsOf } from './appointment-slots';
-import { setMentorProfileActive } from './mentor-status';
+import { ensureMentorProfile, setMentorProfileActive } from './mentor-status';
 import { consumeRateLimit } from './rateLimit';
 import { visibleMentorWhere } from './mentor-directory';
 import { requireConsent } from './privacy';
@@ -370,6 +370,7 @@ export async function saveAvailability(
     } catch {
       throw codedValidation('MENTOR_SETTINGS_INVALID');
     }
+    if (parsed.rules.length) await ensureMentorProfile(tx, userId);
     return settingsView(tx, userId, standing, now);
   }, TX);
 }
@@ -833,6 +834,20 @@ async function fullMonthsForRows(
   return out;
 }
 
+/**
+ * Liste imleci: son kaydın kimliği, ilk sayfanın anı ve kaydın grubu. Grup sonradan yeniden hesaplanmaz; iki okuma arasında süre
+ * dolsa ya da süpürme isteği `EXPIRED` yapsa da sırada bekleyen geçerli istekler atlanmaz.
+ */
+function parseListCursor(value: string, now: Date) {
+  const match = /^(.+)~(\d{1,15})~([0-2])$/.exec(value);
+  if (!match) return null;
+  return {
+    id: match[1]!,
+    asOf: new Date(Math.min(Number(match[2]), now.getTime())),
+    group: Number(match[3]),
+  };
+}
+
 export async function listMyAppointments(
   deps: AppointmentDeps,
   userId: string,
@@ -846,31 +861,32 @@ export async function listMyAppointments(
       ...(parsed.role === 'MENTOR' ? { mentorId: userId } : { menteeId: userId }),
       ...(parsed.statuses ? { status: { in: parsed.statuses } } : {}),
     };
-    // İmleç hâlâ kayıt kimliğidir; sıralama anahtarı aynı katılımcı/durum kapsamında çözülür.
+    // İmleçteki kaydın sıralama anahtarı aynı katılımcı/durum kapsamında çözülür.
     // Başkasının, silinmiş ya da filtre dışındaki kaydıyla başka bir sayfa açılamaz.
-    const cursor = parsed.cursor
+    const after = parsed.cursor ? parseListCursor(parsed.cursor, now) : null;
+    const cursor = after
       ? await tx.appointment.findFirst({
-          where: { AND: [scope, { id: parsed.cursor }] },
-          select: { id: true, status: true, startsAt: true },
+          where: { AND: [scope, { id: after.id }] },
+          select: { id: true, startsAt: true },
         })
       : null;
     if (parsed.cursor && !cursor) return { items: [], nextCursor: null };
-    const cursorGroup = cursor
-      ? cursor.status === 'REQUESTED'
-        ? 0
-        : cursor.startsAt >= now
-          ? 1
-          : 2
-      : 0;
+    // Grup sınırları bütün sayfalarda aynı ana göre hesaplanır.
+    const asOf = after?.asOf ?? now;
+    const cursorGroup = after?.group ?? 0;
+    // Süresi dolmuş ama henüz süpürülmemiş istek yanıtlanamaz: öne alınmaz, yoksa ilk sayfayı doldurup geçerli isteği dışarı iter.
+    const notAnswerable: Prisma.AppointmentWhereInput = {
+      OR: [{ status: { not: 'REQUESTED' } }, { expiresAt: { lte: asOf } }],
+    };
     const groups: { where: Prisma.AppointmentWhereInput; direction: 'asc' | 'desc' }[] = [
-      { where: { status: 'REQUESTED' }, direction: 'asc' },
-      { where: { status: { not: 'REQUESTED' }, startsAt: { gte: now } }, direction: 'asc' },
-      { where: { status: { not: 'REQUESTED' }, startsAt: { lt: now } }, direction: 'desc' },
+      { where: { status: 'REQUESTED', expiresAt: { gt: asOf } }, direction: 'asc' },
+      { where: { AND: [notAnswerable, { startsAt: { gte: asOf } }] }, direction: 'asc' },
+      { where: { AND: [notAnswerable, { startsAt: { lt: asOf } }] }, direction: 'desc' },
     ];
-    const rows: AppointmentRow[] = [];
+    const rows: { row: AppointmentRow; group: number }[] = [];
     for (const [index, group] of groups.entries()) {
       if (index < cursorGroup) continue;
-      const after: Prisma.AppointmentWhereInput =
+      const rest: Prisma.AppointmentWhereInput =
         cursor && index === cursorGroup
           ? {
               OR: [
@@ -884,17 +900,18 @@ export async function listMyAppointments(
           : {};
       // En çok üç sınırlı sorgu: bütün geçmişi belleğe almadan grup sınırını geçer.
       // Aynı saatte id artan yalnız kararlı eşitlik bağıdır; tarihin yerine kullanılmaz.
-      rows.push(
-        ...(await tx.appointment.findMany({
-          where: { AND: [scope, group.where, after] },
-          select: appointmentSelect,
-          orderBy: [{ startsAt: group.direction }, { id: 'asc' }],
-          take: parsed.limit + 1 - rows.length,
-        })),
-      );
+      const found = await tx.appointment.findMany({
+        where: { AND: [scope, group.where, rest] },
+        select: appointmentSelect,
+        orderBy: [{ startsAt: group.direction }, { id: 'asc' }],
+        take: parsed.limit + 1 - rows.length,
+      });
+      rows.push(...found.map((row) => ({ row, group: index })));
       if (rows.length > parsed.limit) break;
     }
-    const items = rows.slice(0, parsed.limit);
+    const page = rows.slice(0, parsed.limit);
+    const items = page.map((entry) => entry.row);
+    const last = page.at(-1);
     const full = (await fullMonthsForRows(tx, items, userId)).get(userId) ?? new Set<string>();
     const photos = await photoSources(
       tx,
@@ -904,7 +921,10 @@ export async function listMyAppointments(
     );
     return appointmentPageSchema.parse({
       items: items.map((row) => toView(row, userId, now, full, photos)),
-      nextCursor: rows.length > parsed.limit ? (items.at(-1)?.id ?? null) : null,
+      nextCursor:
+        rows.length > parsed.limit && last
+          ? `${last.row.id}~${asOf.getTime()}~${last.group}`
+          : null,
     });
   }, TX);
 }

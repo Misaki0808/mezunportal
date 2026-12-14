@@ -38,7 +38,7 @@ import { minutesToTime, timeToMinutes } from './time';
 type Result = Promise<ActionResult<unknown>>;
 export type MentorSettingsActions = {
   saveSettings: (input: SaveMentorSettingsInput) => Result;
-  saveAvailability: (input: SaveAvailabilityInput) => Result;
+  saveAvailability: (input: SaveAvailabilityInput) => Promise<ActionResult<MentorSettingsView>>;
   setPause: (input: SetPauseInput) => Result;
   /** Öğrenci mentorun "Mentorluğu bırak" / "Mentorluğa dön" tercihi (kart 572). */
   setActive: (input: SetMentorActiveInput) => Result;
@@ -47,6 +47,20 @@ export type MentorSettingsActions = {
 type Range = { start: string; end: string; mode: '' | 'ONLINE' | 'IN_PERSON' };
 type Day = { on: boolean; ranges: Range[] };
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
+
+/** Tek dokunuşla eklenen yaygın haftalık saatler (kart 628). Yalnız formu doldurur; kayıt "Kaydet" ile olur. */
+const QUICK_HOURS = [
+  { key: 'weekdayEvening', weekdays: [1, 2, 3, 4, 5], start: '18:00', end: '20:00' },
+  { key: 'weekdayNoon', weekdays: [1, 2, 3, 4, 5], start: '12:00', end: '13:30' },
+  { key: 'saturdayMorning', weekdays: [6], start: '10:00', end: '13:00' },
+] as const;
+
+const overlaps = (range: Range, start: string, end: string) => {
+  const from = timeToMinutes(range.start);
+  const to = timeToMinutes(range.end);
+  if (from === null || to === null) return false;
+  return from < timeToMinutes(end)! && timeToMinutes(start)! < (to === 0 ? 1440 : to);
+};
 
 function daysFromRules(view: MentorSettingsView): Record<number, Day> {
   const days = Object.fromEntries(
@@ -100,11 +114,16 @@ export function MentorSettings({
   const [companyRankingVisible, setCompanyRankingVisible] = useState(
     settings?.companyRankingVisible ?? true,
   );
+  // Sunucuda olduğunu bildiğimiz son değer: kutu bundan farklıysa kullanıcının henüz kaydetmediği bir seçimi vardır.
+  const storedRanking = useRef(settings?.companyRankingVisible ?? true);
   const [paused, setPaused] = useState(Boolean(settings?.pausedUntil));
   const [pausedUntil, setPausedUntil] = useState(dateInput(settings?.pausedUntil ?? null));
   const [days, setDays] = useState(() => daysFromRules(initial));
   // Kaydedilmiş müsaitlik kuralı sayısı (öğrenci mentorun listelenme ipucu için): haftalık kayıt başarılı olunca güncellenir.
   const [savedRules, setSavedRules] = useState(initial.rules.length);
+  // Ayar satırı yoksa mentor dizinde görünmez; ilk kayıt satırı kurar ve bunu kaydetmeden önce söyleriz.
+  const [hasProfile, setHasProfile] = useState(settings !== null);
+  const [quickNotice, setQuickNotice] = useState<'added' | 'already'>();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<ErrorCode>();
   const [notice, setNotice] = useState<string>();
@@ -116,6 +135,7 @@ export function MentorSettings({
   function clearResult() {
     setNotice(undefined);
     setError(undefined);
+    setQuickNotice(undefined);
   }
 
   async function run(
@@ -162,7 +182,36 @@ export function MentorSettings({
       undefined,
       t(next ? 'student.resumeDone' : 'student.leftDone'),
     );
-    if (ok) setIsActive(next);
+    if (ok) {
+      setIsActive(next);
+      setHasProfile(true);
+    }
+  }
+
+  function addQuickHours(preset: (typeof QUICK_HOURS)[number]) {
+    clearResult();
+    setFieldErrors({});
+    const next = { ...days };
+    let total = ruleCount;
+    let added = false;
+    for (const weekday of preset.weekdays) {
+      const day = days[weekday]!;
+      // Kapalı günün eski aralıkları geri gelmez: kullanıcı o günü kapatmıştı.
+      const ranges = day.on ? day.ranges : [];
+      if (
+        total >= AVAILABILITY_RULES_MAX ||
+        ranges.some((range) => overlaps(range, preset.start, preset.end))
+      )
+        continue;
+      next[weekday] = {
+        on: true,
+        ranges: [...ranges, { start: preset.start, end: preset.end, mode: '' }],
+      };
+      total += 1;
+      added = true;
+    }
+    setDays(next);
+    setQuickNotice(added ? 'added' : 'already');
   }
 
   if (!initial.eligible) {
@@ -201,7 +250,14 @@ export function MentorSettings({
       return;
     }
     setFieldErrors({});
-    void run('general', () => actions.saveSettings(input as SaveMentorSettingsInput));
+    void run('general', async () => {
+      const result = await actions.saveSettings(input as SaveMentorSettingsInput);
+      if (result.ok) {
+        setHasProfile(true);
+        storedRanking.current = companyRankingVisible;
+      }
+      return result;
+    });
   }
 
   function savePause() {
@@ -264,7 +320,19 @@ export function MentorSettings({
       'weekly',
       async () => {
         const result = await actions.saveAvailability({ rules });
-        if (result.ok) setSavedRules(rules.length);
+        if (result.ok) {
+          setSavedRules(rules.length);
+          const saved = result.data.settings;
+          if (saved) {
+            setHasProfile(true);
+            // Kutu sunucudaki tercihi gösterir (yeni satırda kapalı, başka sekmede açılmışsa açık); yoksa sonraki genel kayıt onu
+            // kullanıcı görmeden değiştirirdi. Kaydedilmemiş elle seçime dokunulmaz.
+            const before = storedRanking.current;
+            const stored = saved.companyRankingVisible ?? before;
+            storedRanking.current = stored;
+            setCompanyRankingVisible((shown) => (shown === before ? stored : shown));
+          }
+        }
         return result;
       },
       (failure) => {
@@ -306,6 +374,7 @@ export function MentorSettings({
     (sum, weekday) => sum + (days[weekday]!.on ? days[weekday]!.ranges.length : 0),
     0,
   );
+  const firstSave = !hasProfile && ruleCount > 0;
 
   return (
     <div
@@ -484,11 +553,28 @@ export function MentorSettings({
         </Button>
       </section>
 
-      <section className="flex flex-col gap-3" aria-labelledby="weekly-title">
+      <section
+        id="haftalik"
+        className="flex scroll-mt-20 flex-col gap-3"
+        aria-labelledby="weekly-title"
+      >
         <h2 id="weekly-title" className="text-xl font-semibold text-fg">
           {t('weekly')}
         </h2>
         <p className="text-base text-fg-muted">{t('weeklyHint')}</p>
+        <div role="group" aria-label={t('quick.label')} className="flex flex-col gap-2">
+          <p className="font-medium text-fg">{t('quick.label')}</p>
+          <div className="flex flex-wrap gap-2">
+            {QUICK_HOURS.map((preset) => (
+              <Button key={preset.key} variant="secondary" onClick={() => addQuickHours(preset)}>
+                {t(`quick.${preset.key}`)}
+              </Button>
+            ))}
+          </div>
+          <p role="status" className="text-base text-fg-muted">
+            {quickNotice ? t(`quick.${quickNotice}`) : ''}
+          </p>
+        </div>
         <ul className="flex flex-col gap-3">
           {WEEKDAYS.map((weekday) => {
             const day = days[weekday]!;
@@ -636,7 +722,19 @@ export function MentorSettings({
         )}
         <p className="text-base text-fg-muted">{t('summary', { count: ruleCount })}</p>
         <ActionBar className="bg-bg pt-2 pb-2">
-          <Button size="lg" fullWidth loading={pending === 'weekly'} onClick={saveWeekly}>
+          {/* Bu kayıt ayar satırını kuracaksa (satır yok + en az bir aralık) sonucu düğmenin hemen üstünde söylenir. */}
+          {firstSave && (
+            <p id="first-save-notice" className="mb-2 text-sm text-fg">
+              {t('firstSave')}
+            </p>
+          )}
+          <Button
+            size="lg"
+            fullWidth
+            loading={pending === 'weekly'}
+            aria-describedby={firstSave ? 'first-save-notice' : undefined}
+            onClick={saveWeekly}
+          >
             {t('saveWeekly')}
           </Button>
         </ActionBar>

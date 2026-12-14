@@ -14,6 +14,10 @@ import {
   type AlumniSearch,
 } from '@/contracts/alumni-directory';
 import { SearchBar } from '@/components/directory/search-bar';
+import {
+  useSearchResultFocus,
+  type SearchResultFocusProps,
+} from '@/components/directory/use-search-result-focus';
 import { FilterChip } from '@/components/directory/filter-chip';
 import {
   Button,
@@ -48,20 +52,39 @@ const keys = [
   'graduationFrom',
   'graduationTo',
 ] as const;
-export function AlumniDirectory({
-  results,
-  filter,
-  sectors,
-}: {
+type Props = {
   results: AlumniPage;
   filter: AlumniSearch;
   sectors: { id: string; name: string }[];
-}) {
+};
+
+export function AlumniDirectory(props: Props) {
+  const { ref, searchPending, submitSearch } = useSearchResultFocus();
+  return (
+    <AlumniDirectoryContent
+      key={JSON.stringify(props.filter)}
+      {...props}
+      ref={ref}
+      searchPending={searchPending}
+      submitSearch={submitSearch}
+    />
+  );
+}
+
+function AlumniDirectoryContent({
+  results,
+  filter,
+  sectors,
+  ref,
+  searchPending,
+  submitSearch,
+}: Props & SearchResultFocusProps) {
   const hydrated = useHydrated();
   const t = useTranslations('alumniDirectory');
   const directory = useTranslations('directory');
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [filterPending, startTransition] = useTransition();
+  const pending = filterPending || searchPending;
   const [open, setOpen] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const [draft, setDraft] = useState<Values>(
@@ -70,11 +93,10 @@ export function AlumniDirectory({
         keys.map((key) => [key, filter[key] === undefined ? '' : String(filter[key])]),
       ) as Values,
   );
-  function navigate(values: Values, page = 1) {
+  function navigate(values: Values, focusResult = false) {
     if (pending) return;
     const params = new URLSearchParams();
     for (const key of keys) if (values[key].trim()) params.set(key, values[key].trim());
-    if (page > 1) params.set('page', String(page));
     const input = Object.fromEntries(params);
     if (!alumniSearchSchema.safeParse(input).success) {
       setInvalid(true);
@@ -82,7 +104,9 @@ export function AlumniDirectory({
     }
     setInvalid(false);
     setOpen(false);
-    startTransition(() => router.push(`/mezunlar${params.size ? `?${params}` : ''}`));
+    const go = () => router.push(`/mezunlar${params.size ? `?${params}` : ''}`);
+    if (focusResult) submitSearch(go);
+    else startTransition(go);
   }
   /** Uygulanmış süzgeçle (taslakla değil) verilen sayfanın adresi: sayfalama ve "geri dön" bağlantıları buradan türer. */
   function hrefFor(page: number, withoutQuery = false) {
@@ -155,7 +179,7 @@ export function AlumniDirectory({
           pendingReason={pending ? t('loading') : undefined}
           onSubmit={(event) => {
             event.preventDefault();
-            navigate(draft);
+            navigate(draft, true);
           }}
           input={{
             name: 'q',
@@ -219,7 +243,7 @@ export function AlumniDirectory({
         {fields}
       </Sheet>
       <section className="mt-6" aria-busy={pending}>
-        <p className="font-semibold" aria-live="polite">
+        <p ref={ref} className="font-semibold" aria-live="polite" aria-atomic="true" tabIndex={-1}>
           {t('count', { count: results.total })}
         </p>
         {keys.some((key) => filter[key] !== undefined) && (
@@ -256,7 +280,7 @@ export function AlumniDirectory({
             title={t('pageEmpty')}
             description={t('pageEmptyDescription')}
             action={
-              <Button variant="secondary" onClick={() => navigate(draft, 1)}>
+              <Button variant="secondary" onClick={() => navigate(draft)}>
                 {t('firstPage')}
               </Button>
             }

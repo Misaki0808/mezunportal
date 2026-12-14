@@ -16,6 +16,7 @@ import {
 } from '@/components/ui';
 import { homeDate, homeGreeting } from './presentation';
 import { MentorFirstCard } from './mentor-first';
+import { MentorInboxCard } from './mentor-inbox';
 import {
   JobsPanel,
   MentorCapacityPanel,
@@ -105,13 +106,13 @@ export function HomeDashboard({ summary, panels, feature, now = new Date() }: Ho
           : a('stats.unavailable'),
     },
   ];
-  const pendingCard = pending.length ? (
+  const pendingList = (rows: typeof pending) => (
     <Card as="section" aria-labelledby="home-pending" className="h-full min-w-0 bg-surface">
       <h2 id="home-pending" className="font-heading text-lg font-bold">
         {t('pendingTitle')}
       </h2>
       <ul className="mt-3 divide-y divide-border">
-        {pending.map((item) => (
+        {rows.map((item) => (
           <li key={item.key}>
             <Link
               href={item.href}
@@ -126,7 +127,8 @@ export function HomeDashboard({ summary, panels, feature, now = new Date() }: Ho
         ))}
       </ul>
     </Card>
-  ) : null;
+  );
+  const pendingCard = pending.length ? pendingList(pending) : null;
   const capacityCard = showCapacity ? <MentorCapacityPanel result={panels.settings} /> : null;
   // Kısayol kartı tek başına ya da iki kartla birlikte tam genişlikte olunca iki sütuna açılır.
   const shortcutsWide = Number(Boolean(pendingCard)) + Number(Boolean(capacityCard)) !== 1;
@@ -231,6 +233,36 @@ export function HomeDashboard({ summary, panels, feature, now = new Date() }: Ho
         </div>
       </div>
     );
+
+  // Mentor olabilen mezun/akademisyen (kart 628): üstte gelen kutusu. Aynı bilgiyi yineleyen başlık düğmesi, sayaç kutuları,
+  // yaklaşan randevu paneli ve bekleyen iş kartındaki randevu satırı çizilmez.
+  if (canMentor) {
+    const others = pending.filter((item) => item.key !== 'appointmentRequests');
+    return (
+      <div className="flex w-full min-w-0 flex-col gap-5 sm:gap-6">
+        {header}
+        <MentorInboxCard
+          appointments={panels.appointments}
+          settings={panels.settings}
+          pendingCount={summary.pending.appointmentRequests}
+          now={now}
+        />
+        {adminCard}
+        <div className="grid min-w-0 grid-cols-1 items-stretch gap-4 lg:grid-cols-12 lg:gap-5">
+          {others.length > 0 && <div className="min-w-0 lg:col-span-12">{pendingList(others)}</div>}
+          <div className="min-w-0 lg:col-span-7">
+            <ProfilePanel
+              completion={panels.completion}
+              continueOnboarding={panels.continueOnboarding}
+            />
+          </div>
+          <div className="min-w-0 lg:col-span-5">{capacityCard}</div>
+          <div className="min-w-0 lg:col-span-12">{shortcutsCard}</div>
+          {feature && <div className="min-w-0 lg:col-span-12">{feature}</div>}
+        </div>
+      </div>
+    );
+  }
 
   // Kalan kartlar (bekleyen iş yalnız iş varken): tek kart tam genişlik, iki kart 7/5, üç kart 7/5 + tam genişlik kısayol.
   const rest: { key: string; node: ReactNode }[] = [];

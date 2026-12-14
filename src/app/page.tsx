@@ -5,6 +5,7 @@ import { getConsentState } from '@/server/actions/privacy';
 import { getOnboardingState } from '@/server/actions/profile';
 import { getHomeSummary, getSuggestedJobs } from '@/server/actions/home';
 import { HomeDashboard } from '@/components/home/dashboard';
+import { INBOX_PAGE_SIZE } from '@/components/home/mentor-inbox';
 import { HomeStoryBand } from '@/components/home/widgets';
 import { getMyMentorSettings, listMyAppointments } from '@/server/actions/appointment';
 import { getSuggestedMentors } from '@/server/actions/mentor-directory';
@@ -32,8 +33,21 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const listMine = (status: 'CONFIRMED' | 'REQUESTED') =>
-  listMyAppointments({ role: 'MENTEE', statuses: [status], limit: 20 }).catch(() => null);
+type Listed = Awaited<ReturnType<typeof listMyAppointments>> | null;
+
+const listOf = (role: 'MENTOR' | 'MENTEE', status: 'CONFIRMED' | 'REQUESTED') =>
+  listMyAppointments({ role, statuses: [status], limit: INBOX_PAGE_SIZE }).catch(() => null);
+
+/** İki okumayı tek listede birleştirir. Biri okunamadıysa kart bunu hata olarak söyler; boş liste gibi davranmaz. */
+function together(first: Listed, second: Listed): Listed {
+  if (!first || !second) return null;
+  if (!first.ok) return first;
+  if (!second.ok) return second;
+  return {
+    ok: true,
+    data: { items: [...first.data.items, ...second.data.items], nextCursor: null },
+  };
+}
 
 export default async function HomePage() {
   const [t, auth] = await Promise.all([
@@ -60,7 +74,7 @@ export default async function HomePage() {
         getCurrentStory().catch(() => null),
         getMyMentorSettings().catch(() => null),
       ])
-    : [null, null, null, null, null];
+    : [null, null, null, null, null, null];
   const showOnboarding = onboarding?.ok && onboarding.data.step !== 'COMPLETE';
   const storyTexts = await getTranslations('alumniStory');
   const isAlumnus = actor.facts.memberships.some(
@@ -86,36 +100,28 @@ export default async function HomePage() {
   // randevular sayfasıyla aynı sunucu uygunluk kararını kullanır. Başvuru sayısı üretilmez.
   const student = summary?.ok && summary.data.role === 'STUDENT';
   const canMentor = Boolean(settings?.ok && settings.data.eligible);
-  const [suggestedJobs, mentors, confirmed, requested, appointments] = summary?.ok
+  const inbox = !student && canMentor;
+  const [suggestedJobs, mentors, confirmed, requested, appointments, incoming] = summary?.ok
     ? await Promise.all([
         student ? getSuggestedJobs().catch(() => null) : null,
         student ? getSuggestedMentors().catch(() => null) : null,
         // Öğrencinin kendi istediği randevular "Bir mentorla konuş" kartını besler. Onaylı ve yanıt bekleyen AYRI sorgulanır:
         // liste bekleyenleri önce verdiği için ortak sayfada onaylı randevu dışarıda kalabilirdi.
-        student ? listMine('CONFIRMED') : null,
-        student ? listMine('REQUESTED') : null,
+        student ? listOf('MENTEE', 'CONFIRMED') : null,
+        student ? listOf('MENTEE', 'REQUESTED') : null,
         // Mentor olmayan öğrencide ayrı randevu paneli yoktur; ikinci kez sorulmaz.
         student && !canMentor
           ? null
           : listMyAppointments({
               role: canMentor ? 'MENTOR' : 'MENTEE',
               statuses: ['CONFIRMED'],
-              limit: 2,
+              limit: inbox ? INBOX_PAGE_SIZE : 2,
             }).catch(() => null),
+        // Mezun/akademisyen mentorun gelen kutusu: bekleyenler de onaylılardan ayrı okunur.
+        inbox ? listOf('MENTOR', 'REQUESTED') : null,
       ])
-    : [null, null, null, null, null];
-  // Biri okunamadıysa kart bunu hata olarak söyler; boş liste gibi davranmaz.
-  const mine =
-    !confirmed || !requested
-      ? null
-      : !confirmed.ok
-        ? confirmed
-        : !requested.ok
-          ? requested
-          : {
-              ok: true as const,
-              data: { items: [...requested.data.items, ...confirmed.data.items], nextCursor: null },
-            };
+    : [null, null, null, null, null, null];
+  const mine = student ? together(requested, confirmed) : null;
   const onboardingBanner = showOnboarding ? (
     <Link
       href="/baslangic"
@@ -163,7 +169,7 @@ export default async function HomePage() {
           feature={feature}
           panels={{
             completion: onboarding?.ok ? onboarding.data.completion : null,
-            appointments,
+            appointments: inbox ? together(incoming, appointments) : appointments,
             jobs: suggestedJobs,
             mentors,
             mine,

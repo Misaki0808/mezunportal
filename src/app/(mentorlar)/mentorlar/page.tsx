@@ -41,7 +41,6 @@ async function Results({ params }: { params: Params }) {
   // Sektör listesi ya da öneriler yüklenemezse sayfa yine çalışır (süzgeç/öneri kapanır).
   return (
     <MentorDirectory
-      key={mentorFilterToParams(parsed).toString()}
       filter={parsed}
       results={results.data}
       sectors={sectors.ok ? sectors.data.sectors : []}

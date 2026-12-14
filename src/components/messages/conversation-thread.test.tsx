@@ -208,36 +208,42 @@ it('şikâyette boş neden alan altında reddedilir; karşı taraf mesajına do�
   expect(a.report).toHaveBeenCalledWith({ messageId: 'message-1', reason: 'Uygunsuz bir mesaj' });
 });
 
-it('yazma alanı klavye açılmadan önceki kullanıcı kaydırmasına saygı gösterir ve kapanışta sıfırlanır', async () => {
-  const root = document.documentElement;
-  const scrollIntoView = vi.fn();
-  renderWithToasts(<ConversationThread initial={testThread()} actions={actions()} />);
-  const composer = screen.getByRole('textbox', { name: 'Mesajın' });
-  Object.defineProperty(composer, 'scrollIntoView', { value: scrollIntoView });
-  const afterLayout = () =>
-    new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-    );
-  const keyboard = (open: boolean) =>
-    act(async () => {
-      if (open) root.dataset.keyboard = 'open';
-      else delete root.dataset.keyboard;
-      await afterLayout();
-    });
+it.each([
+  ['tekerlek', () => fireEvent.wheel(window, { deltaY: -400 })],
+  ['dokunma', () => fireEvent.touchMove(window)],
+])(
+  'yazma alanı klavye açılmadan önceki %s kaydırmasına saygı gösterir ve kapanışta sıfırlanır',
+  async (_, scroll) => {
+    const root = document.documentElement;
+    const scrollIntoView = vi.fn();
+    renderWithToasts(<ConversationThread initial={testThread()} actions={actions()} />);
+    const composer = screen.getByRole('textbox', { name: 'Mesajın' });
+    Object.defineProperty(composer, 'scrollIntoView', { value: scrollIntoView });
+    const afterLayout = () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+    const keyboard = (open: boolean) =>
+      act(async () => {
+        if (open) root.dataset.keyboard = 'open';
+        else delete root.dataset.keyboard;
+        await afterLayout();
+      });
 
-  try {
-    composer.focus();
-    fireEvent.wheel(window, { deltaY: -400 });
-    await keyboard(true);
-    expect(scrollIntoView).not.toHaveBeenCalled();
+    try {
+      composer.focus();
+      scroll();
+      await keyboard(true);
+      expect(scrollIntoView).not.toHaveBeenCalled();
 
-    await keyboard(false);
-    await keyboard(true);
-    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+      await keyboard(false);
+      await keyboard(true);
+      expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
 
-    await keyboard(true);
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
-  } finally {
-    delete root.dataset.keyboard;
-  }
-});
+      await keyboard(true);
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    } finally {
+      delete root.dataset.keyboard;
+    }
+  },
+);

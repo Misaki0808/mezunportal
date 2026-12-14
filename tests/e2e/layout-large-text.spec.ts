@@ -82,15 +82,20 @@ for (const width of [320, 390]) {
   });
 }
 
-test('büyük yazıda mezun ana sayfasının özet kutuları ezilmez', async ({ page }) => {
+test('büyük yazıda mezun ana sayfasının gelen kutusu kartı ezilmez', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await loginAs(page, 'alumniMentor');
   await page.goto('/');
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-  const cards = page.locator('dl[aria-label="Günün özeti"] > div');
-  await expect(cards).toHaveCount(3);
-  for (const card of await cards.all())
-    expect((await card.boundingBox())!.width).toBeGreaterThanOrEqual(160);
+  const inbox = page.locator('section[aria-labelledby="home-inbox"]');
+  await expect(inbox).toBeVisible();
+  expect((await inbox.boundingBox())!.width).toBeGreaterThanOrEqual(390 - 64);
+  for (const control of await inbox.getByRole('link').all()) {
+    const bounds = (await control.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 // Dar yerleşim eşiği yazı boyutuyla büyümez (kart 536 / #257 P2): 768 px'te büyük yazı büyük kalır, 390 px'te mevcut davranış sürer.

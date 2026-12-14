@@ -63,7 +63,15 @@ export function MyAppointments({
         return;
       }
       setRole(next);
-      setItems((current) => (after ? [...current, ...result.data.items] : result.data.items));
+      // Arada durumu değişen kayıt sonraki grupta yeniden gelebilir; iki kez gösterilmez.
+      setItems((current) =>
+        after
+          ? [
+              ...current,
+              ...result.data.items.filter((item) => !current.some((seen) => seen.id === item.id)),
+            ]
+          : result.data.items,
+      );
       setCursor(result.data.nextCursor);
     } catch {
       setError('SERVER_UNEXPECTED');
@@ -73,11 +81,19 @@ export function MyAppointments({
     }
   }
 
+  // Süresi dolan istek yanıtlanamaz: bekleyen ya da yaklaşan sayılmaz (sunucu da öne almaz).
   const isUpcoming = (item: AppointmentPage['items'][number]) =>
-    (item.status === 'REQUESTED' || item.status === 'CONFIRMED') &&
+    (item.status === 'CONFIRMED' ||
+      (item.status === 'REQUESTED' &&
+        !(item.expiresAt && new Date(item.expiresAt).getTime() <= now))) &&
     new Date(item.endsAt).getTime() >= now;
-  const upcoming = items.filter(isUpcoming);
+  // Mentorun yanıtlaması gereken istekler ayrı gruptur (kart 628); sunucu onları listenin başında verir.
+  const isRequest = (item: AppointmentPage['items'][number]) =>
+    role === 'MENTOR' && item.status === 'REQUESTED' && isUpcoming(item);
+  const requests = items.filter(isRequest);
+  const upcoming = items.filter((item) => isUpcoming(item) && !isRequest(item));
   const past = items.filter((item) => !isUpcoming(item));
+  const moreRequests = Boolean(cursor) && requests.length === items.length;
 
   const body = (
     <div className="flex flex-col gap-4" aria-busy={pending}>
@@ -118,6 +134,7 @@ export function MyAppointments({
         <div className="flex flex-col gap-6">
           {(
             [
+              ['requests', requests],
               ['upcoming', upcoming],
               ['past', past],
             ] as const
@@ -129,7 +146,9 @@ export function MyAppointments({
                     id={`appointments-${key}`}
                     className="px-1 pb-2 text-xs font-semibold tracking-[0.08em] text-fg-muted uppercase"
                   >
-                    {t(key)}
+                    {key === 'requests'
+                      ? t(moreRequests ? 'requestsMore' : 'requests', { count: list.length })
+                      : t(key)}
                   </h2>
                   <ul className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface shadow-card">
                     {list.map((item) => {

@@ -23,6 +23,7 @@ import { SearchBar } from '@/components/directory/search-bar';
 import {
   Badge,
   Button,
+  Checkbox,
   EmptyState,
   Field,
   Input,
@@ -43,6 +44,13 @@ const mobileQuickTypes = new Set<(typeof EXPERIENCE_TYPES)[number]>([
   'ERASMUS',
   'DAILY_LIFE',
 ]);
+
+function toggleType(types: Filter['types'], value: (typeof EXPERIENCE_TYPES)[number]) {
+  const selected = types ?? [];
+  if (!selected.includes(value)) return [...selected, value];
+  const remaining = selected.filter((type) => type !== value);
+  return remaining.length ? remaining : undefined;
+}
 
 export function SearchScreen({ filter, results, sectors }: Props) {
   const t = useTranslations('search');
@@ -120,28 +128,19 @@ export function SearchScreen({ filter, results, sectors }: Props) {
   const outOfRange = results.items.length === 0 && results.page > 1;
   const filters = (
     <div className="flex flex-col gap-5">
-      <Field label={t('type')}>
-        {(props) => (
-          <Select
-            {...props}
-            value={draft.types?.[0] ?? ''}
-            onChange={(e) =>
-              update({
-                types: e.target.value
-                  ? [e.target.value as (typeof EXPERIENCE_TYPES)[number]]
-                  : undefined,
-              })
-            }
-          >
-            <option value="">{t('all')}</option>
-            {EXPERIENCE_TYPES.map((v) => (
-              <option key={v} value={v}>
-                {t(`types.${v}`)}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
+      <fieldset className="min-w-0">
+        <legend className="text-sm font-semibold text-fg">{t('type')}</legend>
+        <div className="grid gap-x-4 sm:grid-cols-2">
+          {EXPERIENCE_TYPES.map((value) => (
+            <Checkbox
+              key={value}
+              label={t(`types.${value}`)}
+              checked={draft.types?.includes(value) ?? false}
+              onChange={() => update({ types: toggleType(draft.types, value) })}
+            />
+          ))}
+        </div>
+      </fieldset>
       <Field
         label={t('company')}
         error={
@@ -306,11 +305,10 @@ export function SearchScreen({ filter, results, sectors }: Props) {
               className={mobileQuickTypes.has(value) ? undefined : 'max-lg:hidden'}
               disabled={pending}
               onClick={() => {
-                const rest = (filter.types ?? []).filter((type) => type !== value);
                 go({
                   ...filter,
                   q: draft.q?.trim() || undefined,
-                  types: selected ? (rest.length ? rest : undefined) : [...rest, value],
+                  types: toggleType(filter.types, value),
                   page: 1,
                 });
               }}
