@@ -1502,9 +1502,8 @@ ana eylem mesajdır; dar mentor kartında da "Randevu iste" görünür.
 Saat açmamış ya da bütün saatleri dolmuş mentorda kart "Randevu iste" gösteriyor, öğrenci boş forma düşüyordu. Dizin kartı ve
 profil artık randevu formunun kuralıyla (`services/appointment-slots.ts`) en yakın saati yazar; saat yoksa düğme çıkmaz, birincil
 eylem (yazılabiliyorsa) mesaj, yoksa profildir. Kural tek yerde kalsın ve sorgu sayısı mentor sayısıyla büyümesin diye hesap
-topludur (`slotsByMentor`); tek mentor bunun özel hâlidir. Saati olmayan mentorda "Müsait" rozeti çizilmez (çelişiyordu);
-"Yalnız müsait olanlar" süzgeci değişmedi: yine "ara vermemiş ve bu ayki kapasitesi dolmamış" demektir. Saat yazımı tarihlidir
-("16 Ara Sal 14:00"): 21 günlük ufukta yalnız gün adı belirsiz kalırdı.
+topludur (`slotsByMentor`); tek mentor bunun özel hâlidir. Saati olmayan mentorda "Müsait" rozeti çizilmez (çelişiyordu).
+Saat yazımı tarihlidir ("16 Ara Sal 14:00"): 21 günlük ufukta yalnız gün adı belirsiz kalırdı.
 
 Birincil eylem, sunucunun gerçekten kabul edeceği eylemdir: "Mesaj gönder" profildeki mesaj hedefiyle aynı karardan çizilir
 (engel, istek modu, mevcut sohbet, randevu); yanıt bekleyen talep varken "Randevu iste" yerine o talebe gidilir (ikinci talep
@@ -1520,6 +1519,12 @@ kaydetmeden önce söyler. Var olan satır (kapalı olan dahil) değişmez, boş
 kapalı başlar (açmak ayarlarda bilinçli tercih); süresi dolmuş istek öne alınmaz ve bekleyen sayılmaz.
 İkinci tur (14 Ara): haftalık kayıttan sonra firma kutusu sunucudaki tercihi gösterir (kaydedilmemiş elle seçime dokunulmaz);
 randevu listesinin imleci ilk sayfanın anını ve kaydın grubunu taşır, arada süresi dolan ya da süpürülen istek sıradakileri atlatmaz.
+
+## 2026-12-14 · Müsait filtresi seçilebilir saat ister (kart 640)
+
+Saat açmamış mentorun filtreli listede görünmesi karttaki müsaitlik ve randevu eylemiyle çelişiyordu. Dizin, ara vermemiş ve
+bu ay kapasitesi olan adaylarda randevu formunun kullandığı `slotsByMentor` ile ilk açık saati topluca arar. Sonuç sayısı,
+sayfalar ve arama olayının kovası bu denetimden sonra belirlenir.
 
 ## 2026-12-14 · Rıza kararlarının sırası (kart 630)
 
