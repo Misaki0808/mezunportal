@@ -17,12 +17,16 @@ const step = (id: TimelineStepId, state: Exclude<TimelineState, 'stopped'>): Tim
 const stop = (id: TimelineStopId): TimelineStep => ({ kind: 'stop', id, state: 'stopped' });
 
 /**
- * Randevunun yolu: talep → mentor onayı → görüşme → geri bildirim. Yalnız `status`tan türetilir (iş kuralı değil, sunum):
+ * Randevunun yolu: talep → mentor onayı → görüşme → geri bildirim. Durum ve görüşmenin zamanı sunumu belirler:
  * yolun bittiği durumlarda (red, iptal, süre, gelinmedi) çizelge o noktada durur ve kalan adımlar gösterilmez.
  * `feedbackPending`: kullanıcının doldurabileceği açık bir geri bildirim formu var mı (sunucu söyler).
  * İptal, onaydan önce mi sonra mı olduğunu görünümden bilemeyeceğimiz için "onaylandı" iddia etmez.
  */
-export function buildTimeline(a: Input, feedbackPending: boolean): TimelineStep[] {
+export function buildTimeline(
+  a: Input,
+  feedbackPending: boolean,
+  meetingEnded = false,
+): TimelineStep[] {
   switch (a.status) {
     case 'REQUESTED':
       return [
@@ -35,8 +39,8 @@ export function buildTimeline(a: Input, feedbackPending: boolean): TimelineStep[
       return [
         step('requested', 'done'),
         step('confirmed', 'done'),
-        step('meeting', 'current'),
-        step('feedback', 'upcoming'),
+        step('meeting', meetingEnded ? 'done' : 'current'),
+        step('feedback', meetingEnded ? 'current' : 'upcoming'),
       ];
     case 'COMPLETED':
       return [

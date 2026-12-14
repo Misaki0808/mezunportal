@@ -741,16 +741,19 @@ const inDays = (days: number) => {
   return { startsAt, endsAt: new Date(startsAt.getTime() + 30 * 60_000) };
 };
 
+type DetailAppointment = AppointmentView & { checkedAt: Date };
+
 const view = (
-  over: Partial<AppointmentView> = {},
+  over: Partial<DetailAppointment> = {},
   actionOver: Partial<AppointmentView['actions']> = {},
-): AppointmentView => ({
+): DetailAppointment => ({
   id: 'a1',
   status: 'REQUESTED',
   role: 'MENTOR',
   counterpart: { userId: 'u2', displayName: 'Deniz Aksoy' },
   startsAt: new Date('2026-11-12T07:00:00Z'),
   endsAt: new Date('2026-11-12T07:30:00Z'),
+  checkedAt: new Date('2026-11-12T07:05:00Z'),
   mode: 'ONLINE',
   note: 'Staj hakkında soru',
   location: null,
@@ -802,22 +805,81 @@ describe('randevu detayı', () => {
     expect(screen.queryByText(/Beklenmeyen bir sorun/)).toBeNull();
   });
 
-  it('onaylı geçmiş görüşmede form açılmışsa geri bildirim tek birincildir, Meet bağlantısı ikincildir', () => {
+  it('biten onaylı görüşmede form birincil, yeniden istek ikincil ve ikisi alt çubuktadır', () => {
     renderUi(
       <AppointmentDetail
         appointment={view(
-          { status: 'CONFIRMED', meetUrl: 'https://meet.example.com/feedback' },
+          {
+            status: 'CONFIRMED',
+            role: 'MENTEE',
+            meetUrl: 'https://meet.example.com/feedback',
+            checkedAt: new Date('2026-11-12T08:30:00Z'),
+          },
           { canConfirm: false, canDecline: false, canCancel: false, canDownloadIcs: true },
         )}
         feedbackAvailable
+        canRequestAgain
         actions={detailActions()}
       />,
     );
-    expect(screen.getByRole('link', { name: 'Formu doldur' })).toHaveClass('bg-primary');
-    expect(screen.getByRole('link', { name: 'Görüşmeye katıl' })).not.toHaveClass('bg-primary');
-    expect(
-      screen.getByText('Görüşme nasıl geçti? Kısa bir geri bildirim bırakabilirsin.'),
-    ).toBeVisible();
+    const form = screen.getByRole('link', { name: 'Formu doldur' });
+    const again = screen.getByRole('link', { name: 'Yeni randevu iste' });
+    expect(form).toHaveClass('bg-primary');
+    expect(again).not.toHaveClass('bg-primary');
+    expect(form.closest('[data-action-bar]')).toContainElement(again);
+    expect(screen.queryByRole('link', { name: 'Görüşmeye katıl' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Görüşme bitti' })).toBeVisible();
+    expect(screen.getByRole('list', { name: 'Randevu yolu' })).toHaveTextContent(
+      'Görüşme (tamamlandı)',
+    );
+  });
+
+  it.each([
+    { time: '06:59:59.999', joins: false },
+    { time: '07:00:00.000', joins: true },
+    { time: '07:15:00.000', joins: true },
+    { time: '07:30:00.000', joins: true },
+    { time: '07:30:00.001', joins: false },
+  ])('katıl eylemi görüşme aralığıyla sınırlı ($time)', ({ time, joins }) => {
+    renderUi(
+      <AppointmentDetail
+        appointment={view(
+          {
+            status: 'CONFIRMED',
+            meetUrl: 'https://meet.example.com/feedback',
+            checkedAt: new Date(`2026-11-12T${time}Z`),
+          },
+          { canConfirm: false, canDecline: false },
+        )}
+        actions={detailActions()}
+      />,
+    );
+    expect(Boolean(screen.queryByRole('link', { name: 'Görüşmeye katıl' }))).toBe(joins);
+  });
+
+  it('bitmiş görüşmede ilk saatin beklemesi ile gönderilmiş yanıt birbirinden ayrılır', () => {
+    const appointment = view(
+      {
+        status: 'CONFIRMED',
+        checkedAt: new Date('2026-11-12T07:35:00Z'),
+      },
+      { canConfirm: false, canDecline: false },
+    );
+    const { rerender } = renderUi(
+      <AppointmentDetail appointment={appointment} actions={detailActions()} feedbackNotReady />,
+    );
+    expect(screen.getByText('Form, görüşme bittikten bir saat sonra açılır.')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Formu doldur' })).toBeNull();
+    rerender(
+      <AppointmentDetail
+        appointment={{ ...appointment, checkedAt: new Date('2026-11-12T09:00:00Z') }}
+        actions={detailActions()}
+        feedbackSubmitted
+      />,
+    );
+    expect(screen.getByText('Yanıtın kaydedildi. Karşı tarafın yanıtı bekleniyor.')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Formu doldur' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Yeni randevu iste' })).toBeNull();
   });
   it('bekleyen talepte onay çalışır ve sunucu verisi yenilenir', async () => {
     const actions = detailActions();
@@ -902,7 +964,7 @@ describe('randevu detayı', () => {
     expect(within(path).queryByText(/Görüşme/)).not.toBeInTheDocument();
   });
 
-  it('onaylı online randevuda Meet bağlantısı bilgi kartından ÖNCE gelir ve tek birincil eylemdir', () => {
+  it('süren çevrimiçi randevuda Meet bağlantısı bilgi kartının üstünde ve takvim ikincildir', () => {
     renderUi(
       <AppointmentDetail
         appointment={view(
@@ -912,7 +974,7 @@ describe('randevu detayı', () => {
             decidedAt: new Date('2026-11-08T07:00:00Z'),
             expiresAt: null,
           },
-          { canConfirm: false, canDecline: false, canCancel: true, canDownloadIcs: true },
+          { canConfirm: false, canDecline: false, canDownloadIcs: true },
         )}
         actions={detailActions()}
       />,
@@ -920,10 +982,8 @@ describe('randevu detayı', () => {
     const join = screen.getByRole('link', { name: 'Görüşmeye katıl' });
     const when = screen.getByText('Zaman');
     expect(join.compareDocumentPosition(when) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Diğer eylemler ikincil: takvim bağlantısı ve iptal birincil değildir.
     const ics = screen.getByRole('link', { name: 'Takvime ekle (.ics)' });
     expect(join.className).not.toBe(ics.className);
-    expect(screen.getByRole('button', { name: 'Randevuyu iptal et' })).toBeInTheDocument();
   });
 
   it('ret penceresi isteğe bağlı gerekçeyle gider', async () => {
@@ -1053,10 +1113,9 @@ describe('randevu detayı', () => {
         canRequestAgain
       />,
     );
-    expect(screen.getByRole('link', { name: 'Yeni randevu iste' })).toHaveAttribute(
-      'href',
-      '/randevu-al/u2',
-    );
+    const link = screen.getByRole('link', { name: 'Yeni randevu iste' });
+    expect(link).toHaveAttribute('href', '/randevu-al/u2');
+    expect(link.closest('[data-action-bar]')).not.toBeNull();
   });
 
   it('iptal onay penceresinden sonra gider; sunucu hatası katalog metniyle gösterilir', async () => {

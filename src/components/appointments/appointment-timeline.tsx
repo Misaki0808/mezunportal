@@ -11,6 +11,7 @@ type Props = {
   status: AppointmentView['status'];
   role: AppointmentView['role'];
   feedbackPending: boolean;
+  meetingEnded?: boolean;
 };
 
 const DANGER_STOPS = new Set(['DECLINED', 'NO_SHOW']);
@@ -19,10 +20,15 @@ const DANGER_STOPS = new Set(['DECLINED', 'NO_SHOW']);
  * Randevu yolu: talep → mentor onayı → görüşme → geri bildirim. Renk tek başına anlam taşımaz: her adımın yanında işaret
  * (✓, sayı, ✕) ve ekran okuyucu için durum metni vardır. 360 px'te dört sütun yan yana sığar; etiketler satır kırar.
  */
-export function AppointmentTimeline({ status, role, feedbackPending }: Props) {
+export function AppointmentTimeline({
+  status,
+  role,
+  feedbackPending,
+  meetingEnded = false,
+}: Props) {
   const t = useTranslations('appointments.timeline');
-  const steps = buildTimeline({ status }, feedbackPending);
-  const hint = timelineHint({ status, role }, feedbackPending);
+  const steps = buildTimeline({ status }, feedbackPending, meetingEnded);
+  const hint = meetingEnded ? null : timelineHint({ status, role }, feedbackPending);
   const label = (item: TimelineStep) =>
     item.kind === 'stop' ? t(`stops.${item.id}`) : t(`steps.${item.id}`);
 

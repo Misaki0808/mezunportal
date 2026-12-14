@@ -1046,12 +1046,15 @@ export async function getAppointment(
     const row = await loadParticipantRow(tx, userId, parsed.appointmentId);
     const full = (await fullMonthsForRows(tx, [row], userId)).get(userId) ?? new Set<string>();
     const photos = await photoSources(tx, [nameOf(row, userId).id], { viewerId: userId }, now);
+    const meetingEnded = row.status === 'CONFIRMED' && row.endsAt < now;
     const view: AppointmentDetailView = {
       ...toView(row, userId, now, full, photos),
+      checkedAt: now,
       calendarEventCreated: Boolean(row.calendarEventId),
       canRequestAgain:
         row.menteeId === userId &&
-        (row.status === 'CANCELLED' ||
+        (meetingEnded ||
+          row.status === 'CANCELLED' ||
           row.status === 'COMPLETED' ||
           row.status === 'EXPIRED' ||
           row.status === 'DECLINED') &&
@@ -1065,6 +1068,7 @@ export async function getAppointment(
 }
 
 export type AppointmentDetailView = AppointmentView & {
+  checkedAt: Date;
   calendarEventCreated: boolean;
   canRequestAgain: boolean;
 };
