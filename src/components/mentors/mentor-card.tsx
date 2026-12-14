@@ -28,7 +28,13 @@ export function MentorCard({
   const feedback = useTranslations('feedback');
   // Aynı adlı eylem bağlantıları kartın sahibiyle ayırt edilir: "Profili gör: Ad" (görünen metin değişmez).
   const named = (
-    key: 'card.profile' | 'card.appointment' | 'card.pending' | 'card.contact' | 'card.message',
+    key:
+      | 'card.profile'
+      | 'card.appointment'
+      | 'card.pending'
+      | 'card.contact'
+      | 'card.contactPending'
+      | 'card.message',
   ) => ui('namedAction', { action: t(key), target: mentor.displayName });
   const { availability, capacity } = mentor;
   const topics = mentor.topics.filter((slug) => tags.has(slug as TopicKey));
@@ -150,9 +156,11 @@ export function MentorCard({
         // Kartta tek ileti eylemi: yazılabiliyorsa "Mesaj gönder", yazılamıyorsa (açıksa) "İletişim iste". Profil ikisini de tutar.
         const reach = canMessage
           ? { href: messageHref, key: 'card.message' as const }
-          : mentor.acceptsContactRequests === true
-            ? { href: contactHref, key: 'card.contact' as const }
-            : null;
+          : mentor.acceptsContactRequests !== true
+            ? null
+            : mentor.contactRequestPending === true
+              ? { href: '/hesap/iletisim?box=OUTGOING', key: 'card.contactPending' as const }
+              : { href: contactHref, key: 'card.contact' as const };
         const pendingLink = (className: string) =>
           pending && (
             <Link
@@ -192,6 +200,8 @@ export function MentorCard({
           const primary = cn(buttonClasses({}), 'col-span-2 w-full sm:col-span-1');
           // Mesaj birincil düğmeyken altında ikinci ileti bağlantısı kalmaz; profil düğmesi satırı doldurur.
           const reachLink = messageFirst ? null : reach;
+          // Bekleyen iletişim talebinin yazısı uzun: telefonda yarım sütuna sığmaz, kendi satırında durur.
+          const wideReach = reachLink?.key === 'card.contactPending';
           return (
             <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
               <p className="col-span-2 text-sm text-fg">{slotLine}</p>
@@ -219,7 +229,8 @@ export function MentorCard({
                         buttonClasses({ variant: 'secondary' }),
                         'w-full',
                         // Yanında ileti bağlantısı yoksa satırı doldurur; geniş ekranda birincil düğmenin yanında durur.
-                        !reachLink && (pending ? 'col-span-2' : 'col-span-2 sm:col-span-1'),
+                        (!reachLink || wideReach) &&
+                          (pending ? 'col-span-2' : 'col-span-2 sm:col-span-1'),
                       )
                 }
                 href={profileHref}
@@ -233,7 +244,7 @@ export function MentorCard({
                     'press-control inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4',
                     // Bekleyen talepte "Profili gör" ile aynı satırda kalır; yoksa geniş ekranda alt satıra iner.
                     !pending && 'sm:col-span-2',
-                    profileFirst && 'col-span-2',
+                    (profileFirst || wideReach) && 'col-span-2',
                   )}
                   href={reachLink.href}
                   aria-label={named(reachLink.key)}

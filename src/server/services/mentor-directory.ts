@@ -33,7 +33,7 @@ import { monthRange } from '../rules/appointmentSlots';
 import { computeMentorAvailability } from '../rules/mentorAvailability';
 import { rankSimilar, type PathItem, type PathSignals } from '../rules/similarity';
 import { slotsByMentor, slotsOf, viewerBusyOf } from './appointment-slots';
-import { contactableAmong } from './contactRequest';
+import { contactableAmong, pendingContactTargets } from './contactRequest';
 import { emitEvent, subjectFromActor, usedFilterKeys } from './event';
 import { messageableAmong } from './messaging';
 import { listedMentorUser } from './mentor-listing';
@@ -295,6 +295,7 @@ async function loadCards(
   const messageable = await messageableAmong(deps.db, viewerId, mentorIds, now);
   const openRequests = await openRequestsOf(deps.db, viewerId, mentorIds, now);
   const contactable = await contactableAmong(deps.db, mentorIds);
+  const contactPending = await pendingContactTargets(deps.db, viewerId, mentorIds);
   const ratings = await mentorRatings(deps.db, mentorIds);
   // Sayfadaki bütün mentorlar için tek toplu hesap: sorgu sayısı mentor sayısıyla büyümez. Mentor başına ilk saat
   // bulununca takvim üretimi durur (şirket sayfası bütün mentorları birlikte ister).
@@ -310,6 +311,7 @@ async function loadCards(
             ...toCard(row, used.get(id) ?? 0, now, slots.get(id)!.slots[0]?.startsAt ?? null),
             acceptsMessages: messageable.has(id),
             acceptsContactRequests: contactable.has(id),
+            contactRequestPending: contactPending.has(id),
             ...(openRequests.has(id) ? { openRequestId: openRequests.get(id)! } : {}),
             ...(ratings.has(id) ? { ratingSummary: ratings.get(id)! } : {}),
             ...(photos.has(id) ? { photoSrc: photos.get(id)! } : {}),

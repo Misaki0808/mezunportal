@@ -1646,6 +1646,39 @@ describe('kartta en yakın saat (kart 631)', () => {
       expect((await requestableFieldsOf(db, userId, NOW)).length > 0).toBe(open);
   });
 
+  it('kart yalnız bakanın yanıt bekleyen profil talebini "bekliyor" sayar', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const other = await member(scope.deptA1);
+    const at = () => mentor({ departmentId: scope.deptA1 });
+    const waiting = await at();
+    const answered = await at();
+    const viaPosting = await at();
+    const someoneElses = await at();
+    const request = (requesterId: string, targetId: string, extra = {}) =>
+      db.contactRequest.create({ data: { requesterId, targetId, fields: ['PHONE'], ...extra } });
+    await request(viewer, waiting);
+    await request(viewer, answered, { status: 'REJECTED', decidedAt: NOW });
+    await request(viewer, viaPosting, {
+      source: 'SEEKER_PROFILE',
+      sourceTitle: 'Staj',
+      sourceOrganization: 'Örnek A.Ş.',
+    });
+    await request(other, someoneElses);
+
+    const cards = new Map(
+      (await search(viewer)).items.map((card) => [card.userId, card.contactRequestPending]),
+    );
+    expect(cards).toEqual(
+      new Map([
+        [waiting, true],
+        [answered, false],
+        [viaPosting, false],
+        [someoneElses, false],
+      ]),
+    );
+  });
+
   it('dizinin sorgu sayısı mentor sayısıyla büyümez (1 ve 20 mentor)', async () => {
     const measured = new PrismaClient({
       adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL_TEST! }),

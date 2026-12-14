@@ -252,6 +252,31 @@ describe('mentor kartı', () => {
     });
   });
 
+  it.each([
+    ['saati açık', {}],
+    ['saati yok', { nextSlotAt: null }],
+  ])('bekleyen iletişim talebinde kart yeni talep açtırmaz, bekleyene götürür (%s)', (_, state) => {
+    renderUi(<MentorCard mentor={mentor({ ...state, contactRequestPending: true })} />);
+    expect(screen.queryByRole('link', { name: /^İletişim iste:/ })).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'İletişim isteğin bekliyor: Mert Yıldız' }),
+    ).toHaveAttribute('href', '/hesap/iletisim?box=OUTGOING');
+  });
+
+  it('bekleyen iletişim bağlantısı telefonda kendi satırındadır; yazılabiliyorsa yine mesaj çıkar', () => {
+    const { unmount } = renderUi(<MentorCard mentor={mentor({ contactRequestPending: true })} />);
+    expect(screen.getByRole('link', { name: /^İletişim isteğin bekliyor/ })).toHaveClass(
+      'col-span-2',
+    );
+    expect(screen.getByRole('link', { name: /^Profili gör/ })).toHaveClass('col-span-2');
+    unmount();
+    renderUi(
+      <MentorCard mentor={mentor({ contactRequestPending: true, acceptsMessages: true })} />,
+    );
+    expect(screen.getByRole('link', { name: /^Mesaj gönder/ })).toBeVisible();
+    expect(screen.queryByRole('link', { name: /^İletişim isteğin bekliyor/ })).toBeNull();
+  });
+
   it('kompakt kartta saati olmayan mentorda yalnız profil kalır ve birincildir', () => {
     renderUi(<MentorCard mentor={mentor({ nextSlotAt: null })} compact />);
     expect(screen.getByText('Şu an açık saati yok')).toBeVisible();

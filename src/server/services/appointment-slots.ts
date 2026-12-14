@@ -63,6 +63,12 @@ function byMentor<T extends { mentorId: string }>(rows: readonly T[]) {
   return grouped;
 }
 
+/** Saati tutan randevu: onaylı ya da süresi dolmamış talep. */
+const openAt = (now: Date) =>
+  ({
+    OR: [{ status: 'CONFIRMED' }, { status: 'REQUESTED', expiresAt: { gt: now } }],
+  }) satisfies Prisma.AppointmentWhereInput;
+
 /**
  * Bakan kişinin kendi açık randevuları: onaylılar ve süresi dolmamış talepleri. Bu aralıklarla kesişen saat ona hiçbir
  * mentorda açık görünmez, çünkü veritabanı aynı öğrenciye çakışan iki randevuyu reddeder. Tek sorgu.
@@ -73,11 +79,7 @@ export function viewerBusyOf(
   now: Date,
 ): Promise<BusyInterval[]> {
   return tx.appointment.findMany({
-    where: {
-      menteeId: viewerId,
-      endsAt: { gt: now },
-      OR: [{ status: 'CONFIRMED' }, { status: 'REQUESTED', expiresAt: { gt: now } }],
-    },
+    where: { menteeId: viewerId, endsAt: { gt: now }, ...openAt(now) },
     select: { startsAt: true, endsAt: true },
   });
 }
@@ -105,11 +107,7 @@ export async function slotsByMentor(
   const rules = await tx.availabilityRule.findMany({ where: { mentorId: { in: ids } } });
   const busy = excludeBusy
     ? await tx.appointment.findMany({
-        where: {
-          mentorId: { in: ids },
-          status: { in: ['REQUESTED', 'CONFIRMED'] },
-          endsAt: { gt: now },
-        },
+        where: { mentorId: { in: ids }, endsAt: { gt: now }, ...openAt(now) },
         select: { mentorId: true, startsAt: true, endsAt: true },
       })
     : [];

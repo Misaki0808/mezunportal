@@ -1540,8 +1540,11 @@ Rıza günlüğü yalnız eklenen kayıtları korur. [PostgreSQL işlem görün�
 alındı" deniyordu. Veritabanı aynı öğrenciye çakışan iki randevuyu zaten reddeder; artık saat hesabı bakan kişinin açık
 randevularını (onaylı ya da süresi dolmamış talep) da dolu sayar. Kural tek yardımcıdadır (`viewerBusyOf`); form, kart,
 profil, ana sayfa önerisi ve "Yalnız müsait olanlar" süzgeci aynı yerden okur. Yarışta yine yakalanırsa kod ayrıdır (`APPOINTMENT_MENTEE_OVERLAP`); mentorun
-saati doluysa `APPOINTMENT_SLOT_TAKEN` kalır. Yalnız kişinin randevu **aldığı** kayıtlar sayılır; öğrenci mentorun verdiği
+saati doluysa `APPOINTMENT_SLOT_TAKEN` kalır. Süresi dolan talep süpürme koşmadan da saati tutmaz: listede açılır ve yeni
+talep, kendisini engelleyecek süresi dolmuş satırları aynı işlemde süpürmenin geçişiyle (`expireRequest`) kapatır;
+aksi hâlde kısıtlar o satırı hâlâ saydığı için ekranda açık saat gönderilemiyordu. Yalnız kişinin randevu **aldığı** kayıtlar sayılır; öğrenci mentorun verdiği
 görüşmeler sayılmaz (veritabanı da reddetmez).
 
 Mentor kartında "İletişim iste" ile "Mesaj gönder" yan yana durmaz: yazılabiliyorsa "Mesaj gönder", yazılamıyorsa ve
-mentorun talebe açık alanı varsa "İletişim iste". Profil sayfası ikisini de tutar.
+mentorun talebe açık alanı varsa "İletişim iste". Bakanın yanıt bekleyen profil talebi varsa kart yeni talep açtırmaz,
+"İletişim isteğin bekliyor" ile ona götürür. Profil sayfası ikisini de tutar.

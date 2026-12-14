@@ -1662,3 +1662,58 @@ it('bırak/dön doğrulanmamış ve askıda üyeye yetki vermez (kart 586)', asy
   await expectCode(setMentorActive(h.deps, banned, { isActive: true }), 'AUTH_ACCOUNT_SUSPENDED');
   expect(await db.mentorProfile.count({ where: { userId: { in: [pending, banned] } } })).toBe(0);
 });
+
+// =============================================================================================
+describe('süresi dolan ama süpürülmemiş talep (kart 642)', () => {
+  const at = (iso: string) => new Date(iso);
+  /** `expiresAt` tam "şimdi": süpürme koşmadı, satır hâlâ REQUESTED. */
+  const lapse = (id: string) => db.appointment.update({ where: { id }, data: { expiresAt: NOW } });
+  const listed = async (h: Harness, viewer: string, mentorId: string) =>
+    (await listSlots(h.deps, viewer, { mentorId })).slots.map((slot) => slot.startsAt);
+  const expiredNotices = (id: string) =>
+    db.notificationIntent.count({ where: { key: { startsWith: `appointment:expired:${id}:` } } });
+
+  it('öğrencinin kendi talebi: açılan saat gönderilebilir, eski talep süpürmedeki gibi kapanır', async () => {
+    const h = harness();
+    const [mert, elif, student] = [await mentorWith(), await mentorWith(), await person()];
+    const old = await ask(h, student, mert, WED_10);
+    await lapse(old.id);
+
+    expect(await listed(h, student, elif)).toContainEqual(WED_10);
+    expect((await ask(h, student, elif, WED_10)).status).toBe('REQUESTED');
+    expect((await dbRow(old.id)).status).toBe('EXPIRED');
+    expect(await expiredNotices(old.id)).toBe(2);
+    expect(h.notifier.notices.filter((n) => n.event === 'expired')).toHaveLength(2);
+  });
+
+  it('mentorun başkasından aldığı talep: saat listede açılır ve gönderilebilir', async () => {
+    const h = harness();
+    const [mert, first, second] = [await mentorWith(), await person(), await person()];
+    const old = await ask(h, first, mert, WED_10);
+    expect(await listed(h, second, mert)).not.toContainEqual(WED_10);
+    await lapse(old.id);
+
+    expect(await listed(h, second, mert)).toContainEqual(WED_10);
+    expect((await ask(h, second, mert, WED_10)).status).toBe('REQUESTED');
+    expect((await dbRow(old.id)).status).toBe('EXPIRED');
+  });
+
+  it('aynı mentora yeni talep, süresi dolan açık talebe takılmaz', async () => {
+    const h = harness();
+    const [mert, student] = [await mentorWith(), await person()];
+    const old = await ask(h, student, mert, WED_10);
+    await lapse(old.id);
+
+    expect((await ask(h, student, mert, at('2030-06-26T07:00:00Z'))).status).toBe('REQUESTED');
+    expect((await dbRow(old.id)).status).toBe('EXPIRED');
+  });
+
+  it('süresi dolmamış talep kapatılmaz; yeni talep reddedilirse eskisi de değişmez', async () => {
+    const h = harness();
+    const [mert, elif, student] = [await mentorWith(), await mentorWith(), await person()];
+    const old = await ask(h, student, mert, WED_10);
+    await expectCode(ask(h, student, elif, WED_10), 'APPOINTMENT_MENTEE_OVERLAP');
+    expect((await dbRow(old.id)).status).toBe('REQUESTED');
+    expect(await expiredNotices(old.id)).toBe(0);
+  });
+});

@@ -193,6 +193,8 @@ export const mentorCardSchema = z
     acceptsMessages: z.boolean().optional(),
     /** Mentorun onaylı talebe açık en az bir iletişim alanı var; yoksa (ya da bilinmiyorsa) "İletişim iste" çıkmaz. */
     acceptsContactRequests: z.boolean().optional(),
+    /** Bakanın bu mentora yanıt bekleyen profil talebi var: kart yeni talep yerine bekleyeni gösterir. */
+    contactRequestPending: z.boolean().optional(),
     /** Bakan kişinin bu mentorda yanıt bekleyen (süresi dolmamış) randevu talebi; varsa "Randevu iste" yerine ona gidilir. */
     openRequestId: z.string().optional(),
     ratingSummary: z
