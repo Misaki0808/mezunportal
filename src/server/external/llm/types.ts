@@ -33,7 +33,7 @@ export interface LlmAdapter {
  * Kararlı, sızıntısız hata. Sağlayıcının ham yanıtı, istek gövdesi ya da başlığı mesaja GİRMEZ (CV içeriği ve
  * anahtar olabilir). `retryable`: aynı CV yeniden denenirse geçebilir (geçici kesinti, zaman aşımı).
  */
-export type LlmErrorCode = 'TIMEOUT' | 'UNAVAILABLE' | 'REJECTED';
+export type LlmErrorCode = 'TIMEOUT' | 'UNAVAILABLE' | 'REJECTED' | 'INVALID_OUTPUT';
 
 export class LlmError extends Error {
   readonly code: LlmErrorCode;
@@ -43,6 +43,6 @@ export class LlmError extends Error {
     super(`LLM hatası: ${code}`);
     this.name = 'LlmError';
     this.code = code;
-    this.retryable = code !== 'REJECTED';
+    this.retryable = code === 'TIMEOUT' || code === 'UNAVAILABLE';
   }
 }
