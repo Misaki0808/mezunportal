@@ -2,7 +2,7 @@
 import { useHydrated } from '@/hooks/use-hydrated';
 
 import { useTranslations } from 'next-intl';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import {
   SESSION_MINUTES,
@@ -29,6 +29,7 @@ import {
   Switch,
   Textarea,
   ActionBar,
+  cn,
 } from '@/components/ui';
 import type { ErrorCode } from '@/lib/errors';
 import { userTextLength } from '@/lib/user-text';
@@ -43,6 +44,12 @@ export type MentorSettingsActions = {
   /** Öğrenci mentorun "Mentorluğu bırak" / "Mentorluğa dön" tercihi (kart 572). */
   setActive: (input: SetMentorActiveInput) => Result;
 };
+
+type Section = 'active' | 'general' | 'pause' | 'weekly';
+type SaveOutcome = { section: Section; failed: boolean; text: string };
+/** Kaydırınca ileti sabit eylem çubuğunun ve alt gezinmenin altında kalmasın: pay, çubuğun konumuyla aynı formüldür. */
+const CLEAR_BARS =
+  'scroll-mb-[calc(var(--action-bar-h,0px)+max(calc(4.5rem+env(safe-area-inset-bottom)),var(--bottom-nav-height,0px))+0.5rem)] lg:scroll-mb-4';
 
 type Range = { start: string; end: string; mode: '' | 'ONLINE' | 'IN_PERSON' };
 type Day = { on: boolean; ranges: Range[] };
@@ -82,6 +89,51 @@ function daysFromRules(view: MentorSettingsView): Record<number, Day> {
 /** Bitiş günü sonu (İstanbul): seçilen tarihin 23:59'u. */
 const pauseDate = (value: string) => new Date(`${value}T23:59:00+03:00`);
 const dateInput = (value: Date | null) => (value ? new Date(value).toISOString().slice(0, 10) : '');
+
+/**
+ * Kaydetme sonucu, dokunulan düğmenin yanında (kart 660). Canlı bölge hep bağlıdır: metin sonradan yazılınca bir kez
+ * duyurulur. `reveal`, iletiyi alt çubuk ya da alt gezinme örtüyorsa gerektiği kadar kaydırır; çubuğun içindeki ileti zaten
+ * ekrandadır.
+ */
+function SaveResult({
+  outcome,
+  reveal = true,
+  className,
+}: {
+  outcome: SaveOutcome | undefined;
+  reveal?: boolean;
+  className?: string;
+}) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (outcome && reveal) ref.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [outcome, reveal]);
+  const success = outcome && !outcome.failed;
+  return (
+    <>
+      <p
+        ref={success ? ref : undefined}
+        role="status"
+        className={
+          success
+            ? cn(
+                'rounded-control bg-success-soft p-3 text-base text-on-success-soft',
+                CLEAR_BARS,
+                className,
+              )
+            : 'sr-only'
+        }
+      >
+        {success ? outcome.text : null}
+      </p>
+      {outcome?.failed && (
+        <p ref={ref} role="alert" className={cn('text-base text-danger', CLEAR_BARS, className)}>
+          {outcome.text}
+        </p>
+      )}
+    </>
+  );
+}
 
 /**
  * Mentor ayarları. Mobilde haftalık müsaitlik GÜN LİSTESİdir: her gün bir anahtar + saat aralıkları (tablo/ızgara yok).
@@ -124,22 +176,25 @@ export function MentorSettings({
   // Ayar satırı yoksa mentor dizinde görünmez; ilk kayıt satırı kurar ve bunu kaydetmeden önce söyleriz.
   const [hasProfile, setHasProfile] = useState(settings !== null);
   const [quickNotice, setQuickNotice] = useState<'added' | 'already'>();
+  const quickStatus = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (quickNotice) quickStatus.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [quickNotice]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [error, setError] = useState<ErrorCode>();
-  const [notice, setNotice] = useState<string>();
-  const [pending, setPending] = useState<string>();
+  const [outcome, setOutcome] = useState<SaveOutcome>();
+  const [pending, setPending] = useState<Section>();
   const locked = useRef(false);
 
-  // Yeni bir kaydetme denemesi (doğrulama hatası dahil) önceki "Kaydedildi."/hata iletisini siler: bayat başarı iletisi sonraki
-  // hatanın yanında kalmaz.
+  // Yeni bir kaydetme denemesi (doğrulama hatası dahil) ya da herhangi bir alanın değişmesi önceki "Kaydedildi."/hata iletisini
+  // siler: bayat başarı iletisi sonraki hatanın ya da kaydedilmemiş bir değişikliğin yanında kalmaz.
   function clearResult() {
-    setNotice(undefined);
-    setError(undefined);
+    setOutcome(undefined);
     setQuickNotice(undefined);
   }
+  const outcomeFor = (section: Section) => (outcome?.section === section ? outcome : undefined);
 
   async function run(
-    section: string,
+    section: Section,
     action: () => Result,
     onFailure?: (failure: ActionFailure) => boolean,
     successNotice?: string,
@@ -147,13 +202,13 @@ export function MentorSettings({
     if (locked.current) return false;
     locked.current = true;
     setPending(section);
-    setError(undefined);
-    setNotice(undefined);
+    setOutcome(undefined);
+    const fail = (code: ErrorCode) => setOutcome({ section, failed: true, text: errors(code) });
     let ok = false;
     try {
       const result = await action();
       ok = result.ok;
-      if (result.ok) setNotice(successNotice ?? t('saved'));
+      if (result.ok) setOutcome({ section, failed: false, text: successNotice ?? t('saved') });
       else if (section === 'general' && result.fieldErrors?.monthlyCapacity) {
         setFieldErrors({ capacity: t('errors.capacity') });
         capacityField.current?.focus();
@@ -163,9 +218,9 @@ export function MentorSettings({
       } else if (section === 'general' && result.fieldErrors?.inPersonNote) {
         setFieldErrors({ note: t('errors.note') });
         noteField.current?.focus();
-      } else if (!onFailure?.(result)) setError(result.errorCode);
+      } else if (!onFailure?.(result)) fail(result.errorCode);
     } catch {
-      setError('SERVER_UNEXPECTED');
+      fail('SERVER_UNEXPECTED');
     } finally {
       locked.current = false;
       setPending(undefined);
@@ -351,8 +406,11 @@ export function MentorSettings({
     );
   }
 
-  const updateDay = (weekday: number, patch: Partial<Day>) =>
+  const updateDay = (weekday: number, patch: Partial<Day>) => {
+    // Aralık ekleme/silme düğmeleri `change` olayı üretmez; ileti burada da silinir.
+    setOutcome(undefined);
     setDays((current) => ({ ...current, [weekday]: { ...current[weekday]!, ...patch } }));
+  };
   const updateRange = (weekday: number, index: number, patch: Partial<Range>) => {
     const key = `d${weekday}r${index}`;
     setFieldErrors((current) => {
@@ -379,22 +437,10 @@ export function MentorSettings({
   return (
     <div
       data-hydrated={hydrated ? 'true' : undefined}
+      onChange={() => setOutcome(undefined)}
       className="[&_.text-sm]:text-base flex w-full max-w-2xl flex-col gap-8"
     >
       <PageHeader eyebrow={t('eyebrow')} title={t('title')} description={t('description')} />
-
-      {(notice || error) && (
-        <p
-          role={error ? 'alert' : 'status'}
-          className={
-            error
-              ? 'text-base text-danger'
-              : 'rounded-control bg-success-soft p-3 text-base text-on-success-soft'
-          }
-        >
-          {error ? errors(error) : notice}
-        </p>
-      )}
 
       {initial.studentMentor && (
         <section aria-labelledby="student-title">
@@ -422,6 +468,7 @@ export function MentorSettings({
             >
               {t(isActive ? 'student.leave' : 'student.resume')}
             </Button>
+            <SaveResult outcome={outcomeFor('active')} />
           </Card>
         </section>
       )}
@@ -517,6 +564,7 @@ export function MentorSettings({
         >
           {t('saveGeneral')}
         </Button>
+        <SaveResult outcome={outcomeFor('general')} />
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="pause-title">
@@ -551,6 +599,7 @@ export function MentorSettings({
         >
           {t('pauseSave')}
         </Button>
+        <SaveResult outcome={outcomeFor('pause')} />
       </section>
 
       <section
@@ -571,7 +620,7 @@ export function MentorSettings({
               </Button>
             ))}
           </div>
-          <p role="status" className="text-base text-fg-muted">
+          <p ref={quickStatus} role="status" className={cn('text-base text-fg-muted', CLEAR_BARS)}>
             {quickNotice ? t(`quick.${quickNotice}`) : ''}
           </p>
         </div>
@@ -728,6 +777,8 @@ export function MentorSettings({
               {t('firstSave')}
             </p>
           )}
+          {/* Telefonda düğme ekranın altına sabittir: sonuç da çubuğun içinde, düğmenin hemen üstünde görünür. */}
+          <SaveResult outcome={outcomeFor('weekly')} reveal={false} className="mb-2" />
           <Button
             size="lg"
             fullWidth
