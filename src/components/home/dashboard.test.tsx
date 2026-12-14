@@ -1,12 +1,18 @@
 import Link from 'next/link';
 // @vitest-environment jsdom
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/render';
 import type { AppointmentView } from '@/contracts/appointment';
 import type { HomeDashboardProps } from './dashboard';
 import { HomeDashboard } from './dashboard';
 import { HomeStoryBand, type HomePanels } from './widgets';
+
+const refresh = vi.fn();
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh }),
+}));
 
 const now = new Date('2026-11-16T18:00:00Z');
 const base: HomeDashboardProps['summary'] = {
@@ -25,6 +31,7 @@ const panels = (): HomePanels => ({
   completion: { percent: 60, missing: ['GOALS', 'VISIBILITY'] },
   appointments: { ok: true, data: { items: [], nextCursor: null } },
   mentors: { ok: true, data: { items: [] } },
+  mine: { ok: true, data: { items: [], nextCursor: null } },
   jobs: { ok: true, data: [] },
   settings: {
     ok: true,
@@ -551,5 +558,42 @@ describe('öğrenci: "Bir mentorla konuş" kartı (kart 618)', () => {
     expect(screen.getByRole('region', { name: 'Yaklaşan randevu' })).toHaveTextContent(
       'Bir Mentor ile randevu',
     );
+  });
+});
+
+describe('öğrenci kartı: okunamayan veri boş sonuç değildir', () => {
+  it.each([
+    [
+      'randevular kodlu hata verdi',
+      { mine: { ok: false as const, errorCode: 'AUTH_FORBIDDEN' as const } },
+    ],
+    ['randevu okuması düştü', { mine: null }],
+  ])('%s: hata ve "Tekrar dene"; randevu bilinmeden öneri gösterilmez', async (_name, over) => {
+    refresh.mockClear();
+    const { user } = show({
+      panels: {
+        ...panels(),
+        mentors: suggestions(suggestion('m1', 'Önerilen Mentor')),
+        ...over,
+      },
+    });
+    const card = mentorCard();
+    expect(card.getByRole('alert')).toBeVisible();
+    expect(card.queryByRole('link', { name: /^Randevu iste/ })).toBeNull();
+    expect(card.queryByText('Şu an randevuya açık bir mentor yok.')).toBeNull();
+    await user.click(card.getByRole('button', { name: 'Tekrar dene' }));
+    expect(refresh).toHaveBeenCalledOnce();
+    // Odak kartın başlığında kalır (yeniden deneme düğmesi kalkabilir).
+    expect(screen.getByRole('heading', { name: 'Bir mentorla konuş' })).toHaveFocus();
+  });
+
+  it('öneri okuması düştüyse hata; yaklaşan randevu varsa o yine gösterilir', () => {
+    const first = show({ panels: { ...panels(), mentors: null } });
+    expect(mentorCard().getByRole('alert')).toBeVisible();
+    expect(mentorCard().queryByText('Şu an randevuya açık bir mentor yok.')).toBeNull();
+    first.unmount();
+    show({ panels: { ...panels(), mentors: null, mine: mineOf(appointment()) } });
+    expect(mentorCard().queryByRole('alert')).toBeNull();
+    expect(mentorCard().getByText('Sıradaki randevun')).toBeVisible();
   });
 });

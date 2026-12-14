@@ -1,10 +1,11 @@
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 
-import { Avatar, Card, ErrorState, buttonClasses } from '@/components/ui';
+import { Avatar, Card, buttonClasses } from '@/components/ui';
 import type { AppointmentView } from '@/contracts/appointment';
 
 import { homeDate } from './presentation';
+import { RetryError } from './retry-error';
 import type { HomePanels } from './widgets';
 
 /** Kartta en çok üç mentor: dördüncüsü düğmeyi ekranın altına iter. */
@@ -39,6 +40,9 @@ export function MentorFirstCard({
   const next = items
     .filter((item) => item.status === 'CONFIRMED' && item.endsAt > now)
     .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())[0];
+  // Okunamayan liste boş liste değildir: randevular bilinmeden öneri gösterilmez.
+  const failed = !mine?.ok ? mine : !next && !mentors?.ok ? mentors : undefined;
+  const hasError = !mine?.ok || (!next && !mentors?.ok);
   const waiting = items.filter((item) => item.status === 'REQUESTED');
   const waitingWith = new Set(waiting.map((item) => item.counterpart.userId));
   const suggestions = mentors?.ok
@@ -54,6 +58,7 @@ export function MentorFirstCard({
     >
       <h2
         id="home-mentor-first"
+        tabIndex={-1}
         className="flex items-center gap-2 font-heading text-xl font-extrabold"
       >
         <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-accent" />
@@ -72,7 +77,12 @@ export function MentorFirstCard({
         </Link>
       )}
 
-      {next ? (
+      {hasError ? (
+        <RetryError
+          errorCode={failed && !failed.ok ? failed.errorCode : 'SERVER_UNEXPECTED'}
+          focusId="home-mentor-first"
+        />
+      ) : next ? (
         <div className="mt-3">
           <p className="text-fg-muted">{t('next')}</p>
           <h3 className="break-words text-lg font-semibold">
@@ -107,8 +117,6 @@ export function MentorFirstCard({
             </Link>
           </div>
         </div>
-      ) : mentors && !mentors.ok ? (
-        <ErrorState errorCode={mentors.errorCode} />
       ) : suggestions.length ? (
         <>
           <p className="mt-1 text-fg-muted">{t('lead')}</p>
@@ -154,7 +162,7 @@ export function MentorFirstCard({
       )}
 
       {/* Boş durumda birincil düğme zaten dizine gider; aynı bağlantı yinelenmez. */}
-      {(next || suggestions.length > 0 || (mentors && !mentors.ok)) && (
+      {(hasError || next || suggestions.length > 0) && (
         <Link href="/mentorlar" className={textLink + ' mt-1'}>
           {t('all')}
         </Link>

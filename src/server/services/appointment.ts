@@ -37,7 +37,6 @@ import {
   type SlotList,
   type AppointmentIdInput,
 } from '@/contracts/appointment';
-import type { MeetingModeName } from '@/contracts/mentor-directory';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import { codedConflict, codedForbidden, codedNotFound, codedValidation } from '@/lib/errors';
 
@@ -52,7 +51,7 @@ import {
   isExpired,
   needsImmediateReminder,
 } from '../rules/appointmentLifecycle';
-import { findSlot, generateSlots, monthKey, monthRange } from '../rules/appointmentSlots';
+import { findSlot, monthKey } from '../rules/appointmentSlots';
 import { evaluateAccess } from '../rules/authorization';
 import { computeClassStanding } from '../rules/classYear';
 import { studentMentorEligibility } from '../rules/profileCompletion';
@@ -60,7 +59,7 @@ import { buildIcs } from '../rules/ics';
 import type { AppointmentNotice, AppointmentNotifier } from './appointment-notifier';
 import { stageAppointmentNotices } from './notification-intent';
 import { viewerUniversityIds } from './search';
-import { CAPACITY_STATUSES } from './mentor-load';
+import { confirmedInMonth, slotsOf } from './appointment-slots';
 import { setMentorProfileActive } from './mentor-status';
 import { consumeRateLimit } from './rateLimit';
 import { visibleMentorWhere } from './mentor-directory';
@@ -142,27 +141,6 @@ const appointmentSelect = {
 } satisfies Prisma.AppointmentSelect;
 export type AppointmentRow = Prisma.AppointmentGetPayload<{ select: typeof appointmentSelect }>;
 export { appointmentSelect };
-
-async function confirmedInMonth(tx: Tx, mentorId: string, date: Date): Promise<number> {
-  const { from, to } = monthRange(date);
-  return tx.appointment.count({
-    where: { mentorId, status: { in: [...CAPACITY_STATUSES] }, startsAt: { gte: from, lt: to } },
-  });
-}
-
-/** Önümüzdeki ufuktaki takvim aylarından kapasitesi dolmuş olanlar. */
-async function fullMonthsOf(tx: Tx, mentorId: string, monthlyCapacity: number, now: Date) {
-  const full = new Set<string>();
-  const seen = new Set<string>();
-  for (let day = 0; day <= SLOT_HORIZON_DAYS + 1; day += 7) {
-    const date = new Date(now.getTime() + day * DAY);
-    const key = monthKey(date);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    if (!hasCapacity(await confirmedInMonth(tx, mentorId, date), monthlyCapacity)) full.add(key);
-  }
-  return full;
-}
 
 function nameOf(row: AppointmentRow, viewerId: string) {
   return row.mentorId === viewerId ? row.mentee : row.mentor;
@@ -467,44 +445,6 @@ async function loadVisibleMentor(tx: Tx, actor: Actor, mentorId: string, now: Da
   });
   if (!mentor) throw codedNotFound('RESOURCE_NOT_FOUND');
   return mentor;
-}
-
-async function slotsOf(
-  tx: Tx,
-  mentor: Awaited<ReturnType<typeof loadVisibleMentor>>,
-  now: Date,
-  excludeBusy = true,
-) {
-  const rules = await tx.availabilityRule.findMany({ where: { mentorId: mentor.userId } });
-  const busy = await (excludeBusy
-    ? tx.appointment.findMany({
-        where: {
-          mentorId: mentor.userId,
-          status: { in: ['REQUESTED', 'CONFIRMED'] },
-          endsAt: { gt: now },
-        },
-        select: { startsAt: true, endsAt: true },
-      })
-    : Promise.resolve([]));
-  const fullMonths = await fullMonthsOf(tx, mentor.userId, mentor.monthlyCapacity, now);
-  return {
-    rules,
-    fullMonths,
-    slots: generateSlots({
-      rules: rules.map((rule) => ({
-        weekday: rule.weekday,
-        startMinute: rule.startMinute,
-        endMinute: rule.endMinute,
-        mode: rule.mode,
-      })),
-      sessionMinutes: mentor.sessionMinutes,
-      meetingModes: mentor.meetingModes as MeetingModeName[],
-      now,
-      busy,
-      pausedUntil: mentor.pausedUntil,
-      fullMonths,
-    }),
-  };
 }
 
 export async function listSlots(

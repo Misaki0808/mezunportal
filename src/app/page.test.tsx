@@ -309,11 +309,10 @@ it('öğrenci panosu tek toplu randevu ve mentor çağrısıyla gerçek boş dur
   mocks.getHomeSummary.mockResolvedValue(summary());
   renderUi(await HomePage());
   // Mentor olmayan öğrencide ayrı randevu paneli yoktur: yalnız kendi istekleri sorulur (kart 618).
-  expect(mocks.listMyAppointments).toHaveBeenCalledExactlyOnceWith({
-    role: 'MENTEE',
-    statuses: ['CONFIRMED', 'REQUESTED'],
-    limit: 20,
-  });
+  expect(mocks.listMyAppointments.mock.calls.map(([input]) => input)).toEqual([
+    { role: 'MENTEE', statuses: ['CONFIRMED'], limit: 20 },
+    { role: 'MENTEE', statuses: ['REQUESTED'], limit: 20 },
+  ]);
   expect(mocks.getSuggestedMentors).toHaveBeenCalledOnce();
   expect(mocks.getSuggestedJobs).toHaveBeenCalledOnce();
   expect(screen.getByRole('region', { name: 'Bir mentorla konuş' })).toBeVisible();
@@ -330,7 +329,8 @@ it('mentor olan öğrencide kendi istekleri ve verdiği görüşmeler ayrı ayr�
   });
   renderUi(await HomePage());
   expect(mocks.listMyAppointments.mock.calls.map(([input]) => input)).toEqual([
-    { role: 'MENTEE', statuses: ['CONFIRMED', 'REQUESTED'], limit: 20 },
+    { role: 'MENTEE', statuses: ['CONFIRMED'], limit: 20 },
+    { role: 'MENTEE', statuses: ['REQUESTED'], limit: 20 },
     { role: 'MENTOR', statuses: ['CONFIRMED'], limit: 2 },
   ]);
 });
@@ -353,4 +353,38 @@ it('mentor panosu ilan/mentor önerisi istemez, randevu rolü sunucu uygunluğun
     limit: 2,
   });
   expect(screen.getByRole('region', { name: 'Bu ayki kapasiten' })).toBeVisible();
+});
+
+it('öğrencide onaylı randevu bekleyenlerden ayrı okunur: yirmi istek onu kartın dışına itemez', async () => {
+  const at = (days: number) => new Date(Date.now() + days * 86_400_000);
+  const row = (id: string, status: 'CONFIRMED' | 'REQUESTED') => ({
+    id,
+    status,
+    role: 'MENTEE',
+    counterpart: { userId: `u-${id}`, displayName: `Mentor ${id}` },
+    startsAt: at(2),
+    endsAt: at(2.02),
+    mode: 'ONLINE',
+    meetUrl: null,
+  });
+  // Servis gibi: bekleyenler listenin başındadır ve sayfa yirmi satırdır.
+  mocks.listMyAppointments.mockImplementation(async ({ statuses }: { statuses: string[] }) => {
+    const rows = [
+      ...(statuses.includes('REQUESTED')
+        ? Array.from({ length: 20 }, (_, index) => row(`r${index}`, 'REQUESTED'))
+        : []),
+      ...(statuses.includes('CONFIRMED') ? [row('onayli', 'CONFIRMED')] : []),
+    ];
+    return { ok: true, data: { items: rows.slice(0, 20), nextCursor: null } };
+  });
+  mocks.requireUser.mockResolvedValue({ facts: { memberships: [] } });
+  mocks.getVerificationState.mockResolvedValue({ ok: true, data: { status: 'VERIFIED' } });
+  mocks.getOnboardingState.mockResolvedValue({ ok: true, data: completedOnboarding });
+  mocks.getHomeSummary.mockResolvedValue(summary());
+  renderUi(await HomePage());
+  expect(screen.getByText('Sıradaki randevun')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Randevuyu aç' })).toHaveAttribute(
+    'href',
+    '/randevular/onayli',
+  );
 });

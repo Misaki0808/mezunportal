@@ -32,6 +32,7 @@ import { normalizeName } from '../rules/dictionary';
 import { monthRange } from '../rules/appointmentSlots';
 import { computeMentorAvailability } from '../rules/mentorAvailability';
 import { rankSimilar, type PathItem, type PathSignals } from '../rules/similarity';
+import { slotsOf } from './appointment-slots';
 import { emitEvent, subjectFromActor, usedFilterKeys } from './event';
 import { listedMentorUser } from './mentor-listing';
 import { approvedCountsThisMonth, type ApprovedCounts } from './mentor-load';
@@ -469,6 +470,8 @@ async function availableCandidates(
       userId: true,
       monthlyCapacity: true,
       pausedUntil: true,
+      sessionMinutes: true,
+      meetingModes: true,
       user: {
         select: {
           ...signalSelect,
@@ -507,6 +510,7 @@ async function availableCandidates(
     viewerSignals,
     used,
     signals: available.map((row) => ({ id: row.userId, signals: signalsOf(row.user) })),
+    pool: available,
   };
 }
 
@@ -542,23 +546,39 @@ export async function getSimilarMentors(
   });
 }
 
+/** Ana sayfa önerisinde saat hesabı en çok bu kadar aday için yapılır: sorgu sayısının üst sınırı. */
+const SUGGESTION_CHECK_MAX = 10;
+
 /**
  * Ana sayfa "Bir mentorla konuş" (kart 618): önce benzer mentorlar, kalan yer diğer müsait mentorlarla dolar; profil işareti
- * olmayan öğrenci de boş kart görmez. Yalnız saat açmış mentorlar gelir (yoksa randevu formu boş çıkar). Dizin araması
- * değildir: ölçüm olayı yazmaz.
+ * olmayan öğrenci de boş kart görmez. Yalnız randevu formunda ŞU AN seçilebilir saati olan mentor gelir (aynı kural,
+ * `slotsOf`). Zaten yanıt bekleyen isteğin olan mentor ve iki yönden biri mesaj engeli koyduysa o kişi önerilmez; engel
+ * dizin ve randevu kurallarını değiştirmez. Dizin araması değildir: ölçüm olayı yazmaz.
  */
 export async function getSuggestedMentors(
   deps: MentorDirectoryDeps,
   actor: Actor,
 ): Promise<SuggestedMentors> {
-  const { now, universityIds, viewerSignals, used, signals } = await availableCandidates(
+  const { now, universityIds, viewerSignals, used, signals, pool } = await availableCandidates(
     deps,
     actor,
-    { user: { availabilityRules: { some: {} } } },
+    {
+      user: {
+        availabilityRules: { some: {} },
+        mentorAppointments: { none: { menteeId: actor.userId, status: 'REQUESTED' } },
+        blocksGiven: { none: { blockedId: actor.userId } },
+        blocksReceived: { none: { blockerId: actor.userId } },
+      },
+    },
   );
-  const similar = rankSimilar(viewerSignals, signals, SUGGESTED_MENTORS_MAX).map((m) => m.id);
+  const similar = rankSimilar(viewerSignals, signals, SUGGESTION_CHECK_MAX).map((m) => m.id);
   const others = signals.map((row) => row.id).filter((id) => !similar.includes(id));
-  const ids = [...similar, ...others].slice(0, SUGGESTED_MENTORS_MAX);
+  const byId = new Map(pool.map((row) => [row.userId, row]));
+  const ids: string[] = [];
+  for (const id of [...similar, ...others].slice(0, SUGGESTION_CHECK_MAX)) {
+    if ((await slotsOf(deps.db, byId.get(id)!, now)).slots.length) ids.push(id);
+    if (ids.length === SUGGESTED_MENTORS_MAX) break;
+  }
   const cards = new Map(
     (await loadCards(deps, universityIds, ids, now, used)).map((card) => [card.userId, card]),
   );

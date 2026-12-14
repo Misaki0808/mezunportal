@@ -247,7 +247,7 @@ export type SimilarMentors = z.infer<typeof similarMentorsSchema>;
 // ---------------------------------------------------------------------------------------------
 
 /** Kartta üçü gösterilir; fazlası yanıt bekleyen talebi olanlar elendiğinde yerini alır. */
-export const SUGGESTED_MENTORS_MAX = 6;
+export const SUGGESTED_MENTORS_MAX = 3;
 export const suggestedMentorsSchema = z
   .object({ items: z.array(mentorCardSchema).max(SUGGESTED_MENTORS_MAX) })
   .strict();

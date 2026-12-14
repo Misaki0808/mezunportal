@@ -77,7 +77,7 @@ Mercan, Nane, yazı tipleri). Ölçü ilkeleri (değerler `globals.css`'te):
   çubuktaki avatar da götürür.
 - **Mentor önce (bilgisayar):** aynı hedef yan menünün en üstünde İris zeminli satırdır (yükseltilmiş yuvarlak yok) ve düz listede yinelenmez.
 - **Öğrenci ana sayfası:** başlığın altında tek birincil kart "Bir mentorla konuş": yaklaşan randevu varsa zamanı ve katılma bağlantısı, yoksa en
-  çok üç müsait mentor (benzerler önde; yalnız saat açmış olanlar) ve her birinde "Randevu iste" (randevu formuna tek dokunuş). Yanıt bekleyen talep ayrı satırdır. Sayaç kutuları
+  çok üç müsait mentor (benzerler önde; yalnız formda seçilebilir saati olanlar) ve her birinde "Randevu iste" (randevu formuna tek dokunuş). Yanıt bekleyen talep ayrı satırdır. Sayaç kutuları
   yoktur; CV'den doldurma profil kartındadır.
 - **İçerik genişliği:** `AppShellClient` içeriği en çok 1280 px, telefonda 16 px, bilgisayarda 28/32 px dolguyla verir ve **masaüstünde ortalar** (yan menünün
   sağındaki alanda sola yaslı değil; kullanıcı sağ boşluğu "bomboş" buldu, kart 561). Kabın doğrudan çocukları `mx-auto` alır: dar sayfa kökleri

@@ -24,6 +24,8 @@ import {
   searchMentors,
   type MentorDirectoryDeps,
 } from './mentor-directory';
+import { listSlots } from './appointment';
+import { createRecordingNotifier } from './appointment-notifier';
 
 const db = createTestPrisma();
 afterAll(() => db.$disconnect());
@@ -1044,7 +1046,7 @@ describe('getSuggestedMentors (ana sayfa, kart 618)', () => {
     expect(await db.event.count({ where: { userId: viewer } })).toBe(0);
   });
 
-  it('benzer mentor öne gelir, kalan yer diğerleriyle dolar; en çok altı', async () => {
+  it('benzer mentor öne gelir, kalan yer diğerleriyle dolar; en çok üç', async () => {
     const scope = await createInstitution(db);
     const viewer = await member(scope.deptA1);
     await attachTags(viewer, [{ kind: 'INTEREST', slug: 'data' }]);
@@ -1056,6 +1058,91 @@ describe('getSuggestedMentors (ana sayfa, kart 618)', () => {
     expect(result).toHaveLength(SUGGESTED_MENTORS_MAX);
     expect(result[0]).toBe(similar);
     expect(new Set(result).size).toBe(result.length);
+  });
+
+  const slotsFor = async (viewer: string, mentorId: string) =>
+    (
+      await listSlots(
+        { db, now: () => NOW, calendar: null, notifier: createRecordingNotifier() },
+        viewer,
+        { mentorId },
+      )
+    ).slots;
+  const hour = (mentorId: string, endMinute = 630) =>
+    db.availabilityRule.create({
+      data: { mentorId, weekday: 2, startMinute: 600, endMinute, mode: null },
+    });
+
+  it('formda seçilebilir saati kalmayan mentor önerilmez: bekleyen istekler bütün saatleri doldurmuş', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const busy = await mentor({ departmentId: scope.deptA1 });
+    await hour(busy);
+    expect(await suggested(viewer)).toEqual([busy]);
+    const slots = await slotsFor(viewer, busy);
+    expect(slots.length).toBeGreaterThan(0);
+    for (const slot of slots)
+      await db.appointment.create({
+        data: {
+          mentorId: busy,
+          menteeId: await member(scope.deptA1),
+          startsAt: slot.startsAt,
+          endsAt: new Date(slot.startsAt.getTime() + 30 * 60_000),
+          mode: 'ONLINE',
+          status: 'REQUESTED',
+          expiresAt: new Date(NOW.getTime() + DAY),
+        },
+      });
+    expect(await slotsFor(viewer, busy)).toEqual([]);
+    expect(await suggested(viewer)).toEqual([]);
+  });
+
+  it('yanıt bekleyen isteğin olan ve iki yönden biriyle mesaj engelli mentor önerilmez; dizin değişmez', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const [asked, iBlocked, blockedMe, free] = [
+      await withHours({ departmentId: scope.deptA1 }),
+      await withHours({ departmentId: scope.deptA1 }),
+      await withHours({ departmentId: scope.deptA1 }),
+      await withHours({ departmentId: scope.deptA1 }),
+    ];
+    await db.appointment.create({
+      data: {
+        mentorId: asked,
+        menteeId: viewer,
+        startsAt: new Date(NOW.getTime() + 2 * DAY),
+        endsAt: new Date(NOW.getTime() + 2 * DAY + 30 * 60_000),
+        mode: 'ONLINE',
+        status: 'REQUESTED',
+        expiresAt: new Date(NOW.getTime() + DAY),
+      },
+    });
+    await db.messageBlock.createMany({
+      data: [
+        { blockerId: viewer, blockedId: iBlocked },
+        { blockerId: blockedMe, blockedId: viewer },
+      ],
+    });
+    expect(await suggested(viewer)).toEqual([free]);
+    expect(ids(await search(viewer))).toEqual(
+      expect.arrayContaining([asked, iBlocked, blockedMe, free]),
+    );
+  });
+
+  it('saat hesabı sıradaki en çok on aday için yapılır', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const oldest = await withHours({ departmentId: scope.deptA1 });
+    // Kuralı var ama görüşme süresi sığmıyor: saat üretmez.
+    const empty: string[] = [];
+    for (let index = 0; index < 10; index += 1) {
+      const id = await mentor({ departmentId: scope.deptA1 });
+      await hour(id, 610);
+      empty.push(id);
+    }
+    expect(await suggested(viewer)).toEqual([]);
+    await db.mentorProfile.update({ where: { userId: empty[0]! }, data: { isActive: false } });
+    expect(await suggested(viewer)).toEqual([oldest]);
   });
 
   it('doğrulanmamış izleyici kullanamaz', async () => {

@@ -32,6 +32,9 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+const listMine = (status: 'CONFIRMED' | 'REQUESTED') =>
+  listMyAppointments({ role: 'MENTEE', statuses: [status], limit: 20 }).catch(() => null);
+
 export default async function HomePage() {
   const [t, auth] = await Promise.all([
     getTranslations('home'),
@@ -57,7 +60,7 @@ export default async function HomePage() {
         getCurrentStory().catch(() => null),
         getMyMentorSettings().catch(() => null),
       ])
-    : [null, null, null, null];
+    : [null, null, null, null, null];
   const showOnboarding = onboarding?.ok && onboarding.data.step !== 'COMPLETE';
   const storyTexts = await getTranslations('alumniStory');
   const isAlumnus = actor.facts.memberships.some(
@@ -83,18 +86,14 @@ export default async function HomePage() {
   // randevular sayfasıyla aynı sunucu uygunluk kararını kullanır. Başvuru sayısı üretilmez.
   const student = summary?.ok && summary.data.role === 'STUDENT';
   const canMentor = Boolean(settings?.ok && settings.data.eligible);
-  const [suggestedJobs, mentors, mine, appointments] = summary?.ok
+  const [suggestedJobs, mentors, confirmed, requested, appointments] = summary?.ok
     ? await Promise.all([
         student ? getSuggestedJobs().catch(() => null) : null,
         student ? getSuggestedMentors().catch(() => null) : null,
-        // Öğrencinin kendi istediği randevular "Bir mentorla konuş" kartını besler.
-        student
-          ? listMyAppointments({
-              role: 'MENTEE',
-              statuses: ['CONFIRMED', 'REQUESTED'],
-              limit: 20,
-            }).catch(() => null)
-          : null,
+        // Öğrencinin kendi istediği randevular "Bir mentorla konuş" kartını besler. Onaylı ve yanıt bekleyen AYRI sorgulanır:
+        // liste bekleyenleri önce verdiği için ortak sayfada onaylı randevu dışarıda kalabilirdi.
+        student ? listMine('CONFIRMED') : null,
+        student ? listMine('REQUESTED') : null,
         // Mentor olmayan öğrencide ayrı randevu paneli yoktur; ikinci kez sorulmaz.
         student && !canMentor
           ? null
@@ -104,7 +103,19 @@ export default async function HomePage() {
               limit: 2,
             }).catch(() => null),
       ])
-    : [null, null, null, null];
+    : [null, null, null, null, null];
+  // Biri okunamadıysa kart bunu hata olarak söyler; boş liste gibi davranmaz.
+  const mine =
+    !confirmed || !requested
+      ? null
+      : !confirmed.ok
+        ? confirmed
+        : !requested.ok
+          ? requested
+          : {
+              ok: true as const,
+              data: { items: [...requested.data.items, ...confirmed.data.items], nextCursor: null },
+            };
   const onboardingBanner = showOnboarding ? (
     <Link
       href="/baslangic"
