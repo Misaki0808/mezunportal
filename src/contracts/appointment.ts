@@ -13,12 +13,14 @@ import { MEETING_MODES } from './mentor-directory';
  * Kurallar (sunucuda zorlanır, ekran ipucu olarak `actions` bayraklarını kullanır):
  *  - Saatler `Europe/Istanbul` (UTC+3, yaz saati yok); yayınlanan zamanlar UTC anıdır, haftalık müsaitlik yerel dakikadır.
  *  - Slot: önümüzdeki 21 gün, en az 24 saat sonrası, mentorun görüşme süresi adımıyla; dolu (REQUESTED/CONFIRMED),
- *    "müsait değilim" tarihine düşen ve kapasitesi dolu aya ait slotlar çıkarılır. Talep yalnız üretilen bir slota yapılır.
+ *    bakan öğrencinin kendi açık randevusuyla çakışan, "müsait değilim" tarihine düşen ve kapasitesi dolu aya ait slotlar
+ *    çıkarılır. Talep yalnız üretilen bir slota yapılır.
  *  - Durum makinesi: REQUESTED → CONFIRMED | DECLINED | CANCELLED (talep eden geri çeker) | EXPIRED (sistem);
  *    CONFIRMED → CANCELLED (iki taraf). COMPLETED/NO_SHOW görüşme sonrası formla gelir (P1-14).
  *  - D11: talep, talepten 72 saat sonra ya da başlangıçtan 12 saat önce, hangisi erkense EXPIRED olur.
  *  - Onayda kapasite: randevunun TAKVİM AYINDAKİ onaylı randevu sayısı < aylık kapasite (`APPOINTMENT_CAPACITY_FULL`);
- *    çakışmanın son sözü veritabanı exclusion constraint'idir (`APPOINTMENT_SLOT_TAKEN`).
+ *    çakışmanın son sözü veritabanı exclusion constraint'idir (mentorun saati doluysa `APPOINTMENT_SLOT_TAKEN`,
+ *    öğrencinin kendi randevusuyla çakışıyorsa `APPOINTMENT_MENTEE_OVERLAP`).
  *  - Online onayda takvim etkinliği + Meet linki arka planda oluşturulur; hata/kapalı adaptör/rıza yoksa randevu YİNE
  *    onaylıdır ve `linkNeeded` doğru olur: mentor `setMeetLink` ile elle link ekler.
  *  - Randevu onayında iki tarafın e-posta adresi takvim davetinde paylaşılır; talep ekranı bunu önceden söyler
@@ -388,6 +390,7 @@ export const APPOINTMENT_ACTION_ERRORS = {
     'RATE_LIMITED',
     'APPOINTMENT_SLOT_INVALID',
     'APPOINTMENT_SLOT_TAKEN',
+    'APPOINTMENT_MENTEE_OVERLAP',
     'APPOINTMENT_MENTOR_UNAVAILABLE',
     'APPOINTMENT_OPEN_REQUEST_EXISTS',
     'APPOINTMENT_CAPACITY_FULL',
@@ -400,6 +403,7 @@ export const APPOINTMENT_ACTION_ERRORS = {
     'APPOINTMENT_EXPIRED',
     'APPOINTMENT_CAPACITY_FULL',
     'APPOINTMENT_SLOT_TAKEN',
+    'APPOINTMENT_MENTEE_OVERLAP',
   ],
   cancelAppointment: [
     ...authErrors,

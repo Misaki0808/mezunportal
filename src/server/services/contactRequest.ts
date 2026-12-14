@@ -133,13 +133,7 @@ export async function previewContactTarget(
   );
   if (requestableFields.length === 0) return CONTACT_TARGET_NOT_REQUESTABLE;
   const pending = await db.contactRequest.findFirst({
-    where: {
-      requesterId,
-      targetId: target.id,
-      source: 'PROFILE',
-      jobPostingId: null,
-      status: 'PENDING',
-    },
+    where: { requesterId, targetId: target.id, ...pendingProfileRequest },
     select: { id: true },
   });
   return {
@@ -354,6 +348,41 @@ export async function listContactRequests(
     if (item.counterpart && photos.has(item.counterpart.userId))
       item.counterpart.photoSrc = photos.get(item.counterpart.userId);
   return { items: page, nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null };
+}
+
+/** Profilden açılıp yanıt bekleyen talep (ilan bağlamı ayrı); form önizlemesi de kart da bu tanımı kullanır. */
+const pendingProfileRequest = {
+  source: 'PROFILE',
+  jobPostingId: null,
+  status: 'PENDING',
+} as const;
+
+/** Bakanın bu kişilerden yanıt beklediği profil talepleri; tek sorgu. */
+export async function pendingContactTargets(
+  db: Pick<PrismaClient, 'contactRequest'>,
+  requesterId: string,
+  targetIds: readonly string[],
+): Promise<Set<string>> {
+  const rows = await db.contactRequest.findMany({
+    where: { requesterId, targetId: { in: [...targetIds] }, ...pendingProfileRequest },
+    select: { targetId: true },
+  });
+  return new Set(rows.map((row) => row.targetId));
+}
+
+/** `requestableFieldsOf`un toplu hâli: onaylı talebe açık en az bir alanı olanlar. Görünürlük süzgeci çağırandadır. */
+export async function contactableAmong(
+  db: Pick<PrismaClient, 'fieldVisibility'>,
+  userIds: readonly string[],
+): Promise<Set<string>> {
+  const levels = await loadVisibilityLevels(db, userIds);
+  return new Set(
+    userIds.filter((id) =>
+      CONTACT_FIELDS.some(
+        (field) => effectiveLevel(field, levels.get(id) ?? new Map()) === 'ON_APPROVED_REQUEST',
+      ),
+    ),
+  );
 }
 
 /**

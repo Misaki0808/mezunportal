@@ -8,6 +8,7 @@ import {
   appointmentSelect,
   lockUsers,
   dispatchNotices,
+  expireRequest,
   noticeFor,
   nowOf,
   tryDeleteEvent,
@@ -46,20 +47,11 @@ export async function expireDueRequests(
   });
   let expired = 0;
   for (const { id, mentorId, menteeId } of due) {
-    let notices: AppointmentNotice[] = [];
-    const changed = await deps.db.$transaction(async (tx) => {
+    const notices = await deps.db.$transaction(async (tx) => {
       await lockUsers(tx, [mentorId, menteeId]);
-      await tx.$queryRaw`SELECT "id" FROM "Appointment" WHERE "id" = ${id} FOR UPDATE`;
-      const row = await tx.appointment.findUnique({ where: { id }, select: appointmentSelect });
-      // Yarış: mentor az önce yanıtladıysa dokunma.
-      if (!row || row.status !== 'REQUESTED' || row.expiresAt.getTime() > now.getTime())
-        return false;
-      await tx.appointment.update({ where: { id }, data: { status: 'EXPIRED' } });
-      notices = [noticeFor('expired', row, 'MENTEE'), noticeFor('expired', row, 'MENTOR')];
-      await stageAppointmentNotices(tx, notices);
-      return true;
+      return expireRequest(tx, id, now);
     });
-    if (changed) {
+    if (notices.length > 0) {
       expired += 1;
       await dispatchNotices(deps, notices);
     }

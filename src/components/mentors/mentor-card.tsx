@@ -28,7 +28,13 @@ export function MentorCard({
   const feedback = useTranslations('feedback');
   // Aynı adlı eylem bağlantıları kartın sahibiyle ayırt edilir: "Profili gör: Ad" (görünen metin değişmez).
   const named = (
-    key: 'card.profile' | 'card.appointment' | 'card.pending' | 'card.contact' | 'card.message',
+    key:
+      | 'card.profile'
+      | 'card.appointment'
+      | 'card.pending'
+      | 'card.contact'
+      | 'card.contactPending'
+      | 'card.message',
   ) => ui('namedAction', { action: t(key), target: mentor.displayName });
   const { availability, capacity } = mentor;
   const topics = mentor.topics.filter((slug) => tags.has(slug as TopicKey));
@@ -147,6 +153,14 @@ export function MentorCard({
         const contactHref = withReturnPath(`/iletisim-iste/${mentor.userId}`, returnTo);
         const messageHref = `/mesajlar/yeni?kime=${encodeURIComponent(mentor.userId)}`;
         const canMessage = mentor.acceptsMessages === true;
+        // Kartta tek ileti eylemi: yazılabiliyorsa "Mesaj gönder", yazılamıyorsa (açıksa) "İletişim iste". Profil ikisini de tutar.
+        const reach = canMessage
+          ? { href: messageHref, key: 'card.message' as const }
+          : mentor.acceptsContactRequests !== true
+            ? null
+            : mentor.contactRequestPending === true
+              ? { href: '/hesap/iletisim?box=OUTGOING', key: 'card.contactPending' as const }
+              : { href: contactHref, key: 'card.contact' as const };
         const pendingLink = (className: string) =>
           pending && (
             <Link
@@ -184,6 +198,10 @@ export function MentorCard({
           const messageFirst = !pending && !canBook && canMessage;
           const profileFirst = !pending && !canBook && !canMessage;
           const primary = cn(buttonClasses({}), 'col-span-2 w-full sm:col-span-1');
+          // Mesaj birincil düğmeyken altında ikinci ileti bağlantısı kalmaz; profil düğmesi satırı doldurur.
+          const reachLink = messageFirst ? null : reach;
+          // Bekleyen iletişim talebinin yazısı uzun: telefonda yarım sütuna sığmaz, kendi satırında durur.
+          const wideReach = reachLink?.key === 'card.contactPending';
           return (
             <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
               <p className="col-span-2 text-sm text-fg">{slotLine}</p>
@@ -205,32 +223,33 @@ export function MentorCard({
               )}
               <Link
                 className={
-                  profileFirst ? primary : cn(buttonClasses({ variant: 'secondary' }), 'w-full')
+                  profileFirst
+                    ? primary
+                    : cn(
+                        buttonClasses({ variant: 'secondary' }),
+                        'w-full',
+                        // Yanında ileti bağlantısı yoksa satırı doldurur; geniş ekranda birincil düğmenin yanında durur.
+                        (!reachLink || wideReach) &&
+                          (pending ? 'col-span-2' : 'col-span-2 sm:col-span-1'),
+                      )
                 }
                 href={profileHref}
                 aria-label={named('card.profile')}
               >
                 {t('card.profile')}
               </Link>
-              <Link
-                className={cn(
-                  'press-control inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4',
-                  // Bekleyen talepte "Profili gör" ile aynı satırda kalır; yoksa geniş ekranda alt satıra iner.
-                  !pending && 'sm:col-span-2',
-                  profileFirst && 'col-span-2',
-                )}
-                href={contactHref}
-                aria-label={named('card.contact')}
-              >
-                {t('card.contact')}
-              </Link>
-              {canMessage && !messageFirst && (
+              {reachLink && (
                 <Link
-                  className="press-control col-span-2 inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4"
-                  href={messageHref}
-                  aria-label={named('card.message')}
+                  className={cn(
+                    'press-control inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4',
+                    // Bekleyen talepte "Profili gör" ile aynı satırda kalır; yoksa geniş ekranda alt satıra iner.
+                    !pending && 'sm:col-span-2',
+                    (profileFirst || wideReach) && 'col-span-2',
+                  )}
+                  href={reachLink.href}
+                  aria-label={named(reachLink.key)}
                 >
-                  {t('card.message')}
+                  {t(reachLink.key)}
                 </Link>
               )}
             </div>
@@ -239,13 +258,15 @@ export function MentorCard({
         return (
           <div className="mt-auto flex flex-wrap gap-2 pt-4">
             {pendingLink(buttonClasses({}))}
-            <Link
-              className={buttonClasses({ variant: 'secondary' })}
-              href={contactHref}
-              aria-label={named('card.contact')}
-            >
-              {t('card.contact')}
-            </Link>
+            {reach && (
+              <Link
+                className={buttonClasses({ variant: 'secondary' })}
+                href={reach.href}
+                aria-label={named(reach.key)}
+              >
+                {t(reach.key)}
+              </Link>
+            )}
             <Link
               className={buttonClasses({ variant: 'secondary' })}
               href={profileHref}
@@ -253,15 +274,6 @@ export function MentorCard({
             >
               {t('card.profile')}
             </Link>
-            {canMessage && (
-              <Link
-                className={buttonClasses({ variant: 'secondary' })}
-                href={messageHref}
-                aria-label={named('card.message')}
-              >
-                {t('card.message')}
-              </Link>
-            )}
           </div>
         );
       })()}
