@@ -23,17 +23,31 @@ test('mentor bul: liste, mobil filtre alt sayfası, çip, boş durum ve geçersi
   const quickFilters = page.getByRole('group', { name: 'Hızlı filtreler' });
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 });
-    const fits = await quickFilters.evaluate((group) => group.scrollWidth <= group.clientWidth + 1);
-    expect(fits, `${width} px hızlı filtreler`).toBe(true);
+    const overflows = await quickFilters.evaluate((group) => group.scrollWidth > group.clientWidth);
+    expect(overflows, `${width} px tek satır hızlı filtreler`).toBe(true);
+    await expect(quickFilters.getByLabel('Sektör')).toBeHidden();
+    const arrow = page.getByRole('button', { name: 'Sonraki hızlı filtreler' });
+    const arrowBox = (await arrow.boundingBox())!;
+    expect(arrowBox.width).toBeGreaterThanOrEqual(44);
+    expect(arrowBox.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     for (const chip of await quickFilters.getByRole('button').all()) {
       const box = await chip.boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.y).toBe(arrowBox.y);
     }
+    await arrow.click();
+    const back = page.getByRole('button', { name: 'Önceki hızlı filtreler' });
+    await expect(back).toBeVisible();
+    await back.click();
+    await expect.poll(() => quickFilters.evaluate((group) => group.scrollLeft)).toBe(0);
   }
 
   // Mobilde alt sayfa: geçersiz girdi alt sayfayı kapatmaz, hata alanın altında görünür.
   await page.getByRole('button', { name: 'Filtreler', exact: true }).click();
   const sheet = page.getByRole('dialog');
+  await expect(sheet.getByLabel('Sektör')).toBeVisible();
   await sheet.getByLabel('Şirket').fill('a');
   await sheet.getByRole('button', { name: 'Uygula' }).click();
   await expect(sheet.getByText('En az 2 karakter yaz.')).toBeVisible();
@@ -73,6 +87,23 @@ test('mentor bul: liste, mobil filtre alt sayfası, çip, boş durum ve geçersi
   await page.waitForLoadState('networkidle');
   await page.getByRole('link', { name: 'Profili gör' }).first().click();
   await expect(page).toHaveURL(/\/uye\/[A-Za-z0-9-]+$/);
+});
+
+test('mentor bul: 390×664 ilk ekranda randevu isteği alt çubuğun üzerinde', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await login(page, 'student');
+  await page.goto('/mentorlar', { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const first = page.locator('main article').first();
+  await expect(first.getByRole('heading').first()).toBeInViewport({ ratio: 1 });
+  const action = first.getByRole('link', { name: /^Randevu iste/ });
+  await expect(action).toBeInViewport({ ratio: 1 });
+  const actionBox = (await action.boundingBox())!;
+  const nav = page.getByRole('navigation', { name: 'Ana gezinme' });
+  expect(actionBox.y + actionBox.height).toBeLessThanOrEqual((await nav.boundingBox())!.y);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await action.click();
+  await expect(page).toHaveURL(/\/randevu-al\/[^/?]+$/);
 });
 
 test('inceleyici: uzun beceri/gerekçe taşmaz ve bekleyen filtre isteği tekrarlanmaz', async ({

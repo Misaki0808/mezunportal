@@ -152,6 +152,56 @@ describe('A görünümü kişisel pano', () => {
     );
     expect(screen.queryByRole('region', { name: 'Ayın mezunu' })).toBeNull();
   });
+  it('öğrenci mentorun gelen isteği ilk mentor kartının altında ad, saat ve Yanıtla ile açılır', () => {
+    const incoming = appointment({
+      id: 'from-student',
+      status: 'REQUESTED',
+      role: 'MENTOR',
+      counterpart: { userId: 'student1', displayName: 'Aylin Kaya' },
+    });
+    const fixture = panels();
+    show({
+      summary: { ...base, pending: { ...base.pending, appointmentRequests: 1, feedbackForms: 2 } },
+      panels: {
+        ...fixture,
+        incoming: mineOf(incoming),
+        settings: {
+          ok: true,
+          data: {
+            eligible: true,
+            studentMentor: true,
+            openAppointments: 1,
+            settings: null,
+            rules: [],
+          },
+        },
+      },
+    });
+    const first = screen.getByRole('region', { name: 'Bir mentorla konuş' });
+    const inbox = screen.getByRole('region', { name: 'Yanıtını bekleyen 1 istek' });
+    expect(first.nextElementSibling).toBe(inbox);
+    expect(within(inbox).getByRole('link', { name: /Aylin Kaya.*10:00.*Yanıtla/ })).toHaveAttribute(
+      'href',
+      '/randevular/from-student',
+    );
+    const pending = within(screen.getByRole('region', { name: 'Bekleyen işlerin' }));
+    expect(pending.queryByRole('link', { name: /randevu talebi/ })).toBeNull();
+    expect(pending.getByRole('link', { name: /görüşme/ })).toBeVisible();
+  });
+
+  it('bekleyen istekler bütün mentorları tüketince başka mentor kalmadığını söyler', () => {
+    show({
+      panels: {
+        ...panels(),
+        mine: mineOf(appointment({ status: 'REQUESTED' })),
+        mentors: suggestions(suggestion('mentor1', 'Bir Mentor')),
+      },
+    });
+    const card = mentorCard();
+    expect(card.getByText('Randevu isteyebileceğin başka mentor yok.')).toBeVisible();
+    expect(card.queryByText('Şu an randevuya açık bir mentor yok.')).toBeNull();
+  });
+
   it('hata alınan kutu veri yokmuş gibi gösterilmez', () => {
     show({
       panels: {

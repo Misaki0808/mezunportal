@@ -101,6 +101,8 @@ export default async function HomePage() {
   const student = summary?.ok && summary.data.role === 'STUDENT';
   const canMentor = Boolean(settings?.ok && settings.data.eligible);
   const inbox = !student && canMentor;
+  const readIncoming =
+    canMentor && (inbox || (summary?.ok && summary.data.pending.appointmentRequests > 0));
   const [suggestedJobs, mentors, confirmed, requested, appointments, incoming] = summary?.ok
     ? await Promise.all([
         student ? getSuggestedJobs().catch(() => null) : null,
@@ -117,8 +119,8 @@ export default async function HomePage() {
               statuses: ['CONFIRMED'],
               limit: inbox ? INBOX_PAGE_SIZE : 2,
             }).catch(() => null),
-        // Mezun/akademisyen mentorun gelen kutusu: bekleyenler de onaylılardan ayrı okunur.
-        inbox ? listOf('MENTOR', 'REQUESTED') : null,
+        // Yanıt bekleyenler onaylılardan ayrı okunur. Öğrenci mentorda yalnız bekleyen istek varsa okunur.
+        readIncoming ? listOf('MENTOR', 'REQUESTED') : null,
       ])
     : [null, null, null, null, null, null];
   const mine = student ? together(requested, confirmed) : null;
@@ -170,6 +172,7 @@ export default async function HomePage() {
           panels={{
             completion: onboarding?.ok ? onboarding.data.completion : null,
             appointments: inbox ? together(incoming, appointments) : appointments,
+            incoming: student ? incoming : null,
             jobs: suggestedJobs,
             mentors,
             mine,

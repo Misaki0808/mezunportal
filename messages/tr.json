@@ -380,6 +380,7 @@
       "next": "Sıradaki randevun",
       "waiting": "{count, plural, =0 {{name} ile talebin yanıt bekliyor} other {{name} ile talebin ve # talep daha yanıt bekliyor}}",
       "none": "Şu an randevuya açık bir mentor yok.",
+      "noneWithWaiting": "Randevu isteyebileceğin başka mentor yok.",
       "find": "Mentor bul"
     },
     "mentorInbox": {
@@ -758,7 +759,9 @@
       "skill": "Beceri",
       "more": "Diğer filtreler",
       "button": "Filtreler",
-      "quick": "Hızlı filtreler"
+      "quick": "Hızlı filtreler",
+      "quickNext": "Sonraki hızlı filtreler",
+      "quickPrevious": "Önceki hızlı filtreler"
     },
     "types": {
       "ALUMNI": "Mezun",

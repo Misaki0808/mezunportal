@@ -4,7 +4,7 @@ import { userTextLength } from '@/lib/user-text';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { type RefObject, useRef, useState, useTransition } from 'react';
 
 import { EXPERIENCE_TYPES } from '@/contracts/experience';
 import {
@@ -40,6 +40,7 @@ import {
 } from '@/components/directory/use-search-result-focus';
 
 import { MentorCard } from './mentor-card';
+import { MentorQuickFilterRail } from './quick-filter-rail';
 import { SimilarMentors as SimilarSection } from './similar-mentors';
 
 type Filter = SearchMentorsInput;
@@ -59,11 +60,13 @@ const BASE_PATH = '/mentorlar';
 /** Mentor bul: filtreler URL'de; mobilde alt sayfa, geniş ekranda kenar paneli (ortak `FilterShell`). */
 export function MentorDirectory(props: Props) {
   const { ref, searchPending, submitSearch } = useSearchResultFocus();
+  const quickScrollPositionRef = useRef(0);
   return (
     <MentorDirectoryContent
       key={mentorFilterToParams(props.filter).toString()}
       {...props}
       ref={ref}
+      quickScrollPositionRef={quickScrollPositionRef}
       searchPending={searchPending}
       submitSearch={submitSearch}
     />
@@ -77,9 +80,10 @@ function MentorDirectoryContent({
   similar,
   canOpenMentoring = false,
   ref,
+  quickScrollPositionRef,
   searchPending,
   submitSearch,
-}: Props & SearchResultFocusProps) {
+}: Props & SearchResultFocusProps & { quickScrollPositionRef: RefObject<number> }) {
   const t = useTranslations('mentors');
   const directory = useTranslations('directory');
   const experienceTypes = useTranslations('experiences.types');
@@ -321,7 +325,7 @@ function MentorDirectoryContent({
     go(next);
   };
   const chipClass = (selected: boolean) =>
-    `press-control inline-flex min-h-11 shrink-0 items-center rounded-full border px-2 text-sm font-semibold lg:px-3 focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'border-primary bg-primary text-on-primary' : 'border-border-control bg-surface text-fg'}`;
+    `press-control inline-flex min-h-11 shrink-0 items-center rounded-full border px-2 text-sm font-semibold lg:px-3 max-lg:focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'border-primary bg-primary text-on-primary' : 'border-border-control bg-surface text-fg'}`;
   const close = () => {
     setDraft(filter);
     setOpen(false);
@@ -336,8 +340,13 @@ function MentorDirectoryContent({
   };
   return (
     <div className="w-full">
-      <PageHeader eyebrow={t('eyebrow')} title={t('title')} description={t('description')} />
-      <div className="mt-4 flex min-w-0 flex-wrap items-start gap-2 sm:mt-6">
+      <PageHeader
+        className="max-lg:[&>div>p]:hidden max-lg:[&>div>h1]:mt-0"
+        eyebrow={t('eyebrow')}
+        title={t('title')}
+        description={t('description')}
+      />
+      <div className="mt-3 flex min-w-0 flex-wrap items-start gap-2 lg:mt-6">
         <SearchBar
           className="min-w-0 flex-[1_1_100%] !rounded-none !border-0 !bg-transparent !p-0 !shadow-none lg:flex-[1_1_15rem]"
           label={t('search')}
@@ -370,11 +379,7 @@ function MentorDirectoryContent({
             },
           }}
         />
-        <div
-          className="flex min-w-0 flex-[1_1_100%] flex-wrap items-center gap-1.5 lg:flex-[2_1_38rem] lg:flex-nowrap lg:gap-2 lg:overflow-x-auto lg:pb-2"
-          role="group"
-          aria-label={t('filters.quick')}
-        >
+        <MentorQuickFilterRail scrollPositionRef={quickScrollPositionRef}>
           <button
             type="button"
             aria-label={t('filters.onlyAvailable')}
@@ -399,7 +404,7 @@ function MentorDirectoryContent({
             </button>
           ))}
           {sectors.length > 0 && (
-            <label className="flex min-h-11 shrink-0 items-center gap-2 text-sm font-semibold">
+            <label className="hidden min-h-11 shrink-0 items-center gap-2 text-sm font-semibold lg:flex">
               <span>{t('filters.sector')}</span>
               <span className="relative inline-flex">
                 <select
@@ -431,7 +436,7 @@ function MentorDirectoryContent({
               </span>
             </label>
           )}
-        </div>
+        </MentorQuickFilterRail>
       </div>
       <details className="mt-2 hidden lg:block">
         <summary className="press-control inline-flex min-h-11 cursor-pointer items-center font-semibold text-primary">

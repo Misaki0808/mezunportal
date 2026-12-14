@@ -19,10 +19,17 @@ const textLink =
 const when = (date: Date) =>
   `${homeDate(date, { weekday: 'long', day: 'numeric', month: 'long' })} · ${homeDate(date, { timeStyle: 'short' })}`;
 
+export function mentorInboxRequests(appointments: HomePanels['incoming'], now: Date) {
+  const items = appointments?.ok ? appointments.data.items : [];
+  // Süresi dolmuş ama henüz süpürülmemiş istek yanıtlanamaz; bekleyen sayılmaz.
+  return items.filter(
+    (item) => item.status === 'REQUESTED' && !(item.expiresAt && item.expiresAt <= now),
+  );
+}
+
 /**
- * Mezun/akademisyen ana sayfasının ilk ve birincil kartı (kart 628). Sırayla tek bir durum gösterir: yanıt bekleyen istekler
- * (her biri tek dokunuşla ayrıntıya; onay/ret oradadır), yoksa sıradaki randevu, o da yoksa ve öğrenci randevu isteyemiyorsa
- * saat açma uyarısı.
+ * Mezun/akademisyen mentorun ilk kartı ve öğrenci mentorun gelen istek satırları. Sırayla tek durum gösterir:
+ * yanıt bekleyen istekler, sıradaki randevu veya uygun saat/bekleyen istek durumu.
  */
 export function MentorInboxCard({
   appointments,
@@ -41,10 +48,7 @@ export function MentorInboxCard({
   const student = useTranslations('home.mentorFirst');
   const detail = useTranslations('appointments.detail');
   const items: readonly AppointmentView[] = appointments?.ok ? appointments.data.items : [];
-  // Süresi dolmuş ama henüz süpürülmemiş istek yanıtlanamaz; bekleyen sayılmaz.
-  const requests = items.filter(
-    (item) => item.status === 'REQUESTED' && !(item.expiresAt && item.expiresAt <= now),
-  );
+  const requests = mentorInboxRequests(appointments, now);
   const count =
     requests.length >= INBOX_PAGE_SIZE ? Math.max(pendingCount, requests.length) : requests.length;
   // Süren randevunun bağlantısı da görünür kalsın diye ölçü bitiş saatidir.

@@ -354,45 +354,53 @@ it('mentor panosu ilan/mentor önerisi istemez, randevu rolü sunucu uygunluğun
   expect(screen.getByRole('region', { name: 'Bu ayki kapasiten' })).toBeVisible();
 });
 
-it('mentorun bekleyen isteği ayrı okunsa da gelen kutusuna ulaşır', async () => {
-  const startsAt = new Date(Date.now() + 2 * 86_400_000);
-  mocks.listMyAppointments.mockImplementation(async ({ statuses }: { statuses: string[] }) => ({
-    ok: true,
-    data: {
-      items: statuses.includes('REQUESTED')
-        ? [
-            {
-              id: 'bekleyen',
-              status: 'REQUESTED',
-              role: 'MENTOR',
-              counterpart: { userId: 'u1', displayName: 'Deniz Öğrenci' },
-              startsAt,
-              endsAt: new Date(startsAt.getTime() + 1_800_000),
-              expiresAt: startsAt,
-              mode: 'ONLINE',
-              meetUrl: null,
-              note: null,
-            },
-          ]
-        : [],
-      nextCursor: null,
-    },
-  }));
-  mocks.requireUser.mockResolvedValue({ facts: { memberships: [] } });
-  mocks.getVerificationState.mockResolvedValue({ ok: true, data: { status: 'VERIFIED' } });
-  mocks.getOnboardingState.mockResolvedValue({ ok: true, data: completedOnboarding });
-  mocks.getHomeSummary.mockResolvedValue(summary({ role: 'MENTOR' }));
-  mocks.getMyMentorSettings.mockResolvedValue({
-    ok: true,
-    data: { eligible: true, settings: { monthlyCapacity: 6, isActive: true }, rules: [] },
-  });
-  renderUi(await HomePage());
-  expect(screen.getByRole('region', { name: 'Yanıtını bekleyen 1 istek' })).toBeVisible();
-  expect(screen.getByRole('link', { name: /Deniz Öğrenci/ })).toHaveAttribute(
-    'href',
-    '/randevular/bekleyen',
-  );
-});
+it.each(['MENTOR', 'STUDENT'] as const)(
+  '%s: mentorun bekleyen isteği ayrı okunsa da gelen kutusuna ulaşır',
+  async (role) => {
+    const startsAt = new Date(Date.now() + 2 * 86_400_000);
+    mocks.listMyAppointments.mockImplementation(
+      async ({ role: listRole, statuses }: { role: string; statuses: string[] }) => ({
+        ok: true,
+        data: {
+          items:
+            listRole === 'MENTOR' && statuses.includes('REQUESTED')
+              ? [
+                  {
+                    id: 'bekleyen',
+                    status: 'REQUESTED',
+                    role: 'MENTOR',
+                    counterpart: { userId: 'u1', displayName: 'Deniz Öğrenci' },
+                    startsAt,
+                    endsAt: new Date(startsAt.getTime() + 1_800_000),
+                    expiresAt: startsAt,
+                    mode: 'ONLINE',
+                    meetUrl: null,
+                    note: null,
+                  },
+                ]
+              : [],
+          nextCursor: null,
+        },
+      }),
+    );
+    mocks.requireUser.mockResolvedValue({ facts: { memberships: [] } });
+    mocks.getVerificationState.mockResolvedValue({ ok: true, data: { status: 'VERIFIED' } });
+    mocks.getOnboardingState.mockResolvedValue({ ok: true, data: completedOnboarding });
+    mocks.getHomeSummary.mockResolvedValue(
+      summary({ role, pending: { ...summary().data.pending, appointmentRequests: 1 } }),
+    );
+    mocks.getMyMentorSettings.mockResolvedValue({
+      ok: true,
+      data: { eligible: true, settings: { monthlyCapacity: 6, isActive: true }, rules: [] },
+    });
+    renderUi(await HomePage());
+    expect(screen.getByRole('region', { name: 'Yanıtını bekleyen 1 istek' })).toBeVisible();
+    expect(screen.getByRole('link', { name: /Deniz Öğrenci/ })).toHaveAttribute(
+      'href',
+      '/randevular/bekleyen',
+    );
+  },
+);
 
 it('öğrencide onaylı randevu bekleyenlerden ayrı okunur: yirmi istek onu kartın dışına itemez', async () => {
   const at = (days: number) => new Date(Date.now() + days * 86_400_000);

@@ -44,6 +44,7 @@ export function MentorFirstCard({
   const failed = !mine?.ok ? mine : !next && !mentors?.ok ? mentors : undefined;
   const hasError = !mine?.ok || (!next && !mentors?.ok);
   const waiting = items.filter((item) => item.status === 'REQUESTED');
+  const hasPendingRequest = waiting.some((item) => !item.expiresAt || item.expiresAt > now);
   const waitingWith = new Set(waiting.map((item) => item.counterpart.userId));
   const suggestions = mentors?.ok
     ? mentors.data.items.filter((mentor) => !waitingWith.has(mentor.userId)).slice(0, SHOWN_MENTORS)
@@ -151,7 +152,7 @@ export function MentorFirstCard({
         </>
       ) : (
         <>
-          <p className="mt-1 text-fg-muted">{t('none')}</p>
+          <p className="mt-1 text-fg-muted">{t(hasPendingRequest ? 'noneWithWaiting' : 'none')}</p>
           <Link
             href="/mentorlar"
             className={buttonClasses({ size: 'lg' }) + ' mt-4 w-full sm:w-auto'}

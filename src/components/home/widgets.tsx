@@ -29,6 +29,8 @@ export type JobsResult = Awaited<ReturnType<typeof getSuggestedJobs>>;
 export type HomePanels = {
   completion: ProfileCompletion | null;
   appointments: ActionResult<AppointmentPage> | null;
+  /** Öğrenci mentorun yanıt bekleyen istekleri; onaylı randevular ayrı panelde kalır. */
+  incoming?: ActionResult<AppointmentPage> | null;
   mentors?: ActionResult<SuggestedMentors> | null;
   jobs?: JobsResult | null;
   settings?: ActionResult<MentorSettingsView> | null;
