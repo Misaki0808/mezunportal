@@ -393,7 +393,8 @@ export function SlotPicker({ list, request, messageMode = null, preset }: Props)
                     setNeedSlot(false);
                     setMissed(false);
                   }}
-                  className="min-h-12 scroll-mb-[calc(var(--action-bar-h,0px)+var(--bottom-nav-height,5rem))] lg:scroll-mb-4"
+                  // Kaydırınca çip sabit eylem çubuğunun altında kalmasın: pay, çubuğun konumuyla aynı formüldür.
+                  className="min-h-12 scroll-mb-[calc(var(--action-bar-h,0px)+max(calc(4.5rem+env(safe-area-inset-bottom)),var(--bottom-nav-height,0px))+0.5rem)] lg:scroll-mb-4"
                 >
                   {timeLabel(item.startsAt)}
                 </RadioChip>

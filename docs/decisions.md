@@ -1590,6 +1590,7 @@ uygulama içidir ve iki hedef de katılımcıyı oturumdan doğrular. Kapanan ra
 yeni istek açabilir. Bu giriş, mentor görünür ve açık olduğunda, bekleyen bir istek bulunmadığında ve
 öğrenci formda seçilebilir bir saat görebildiğinde sunulur. Google aktarım açıklaması, davet etkinliği
 oluşturulmuş çevrimiçi randevu ayrıntısında görünür.
+
 ## 2026-12-15 · Görülen saat randevu formunda seçili gelir
 
 Kartta "En yakın: …" yazıyordu ama "Randevu iste" formu saat seçilmemiş açılıyor, kişi aynı saati bir daha arayıp
