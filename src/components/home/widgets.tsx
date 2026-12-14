@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { AppointmentPage, MentorSettingsView } from '@/contracts/appointment';
 import { appointmentIcsHref } from '@/contracts/appointment';
 import type { ProfileCompletion } from '@/contracts/profile';
-import type { SimilarMentors } from '@/contracts/mentor-directory';
+import type { SuggestedMentors } from '@/contracts/mentor-directory';
 import type { PublishedStory } from '@/contracts/alumni-story';
 import type { ActionResult } from '@/contracts/result';
 import type { getSuggestedJobs } from '@/server/actions/home';
@@ -18,7 +18,6 @@ import {
   EmptyState,
   ErrorState,
   IconChip,
-  UsersIcon,
   buttonClasses,
 } from '@/components/ui';
 import { homeDate } from './presentation';
@@ -30,9 +29,11 @@ export type JobsResult = Awaited<ReturnType<typeof getSuggestedJobs>>;
 export type HomePanels = {
   completion: ProfileCompletion | null;
   appointments: ActionResult<AppointmentPage> | null;
-  mentors?: ActionResult<SimilarMentors> | null;
+  mentors?: ActionResult<SuggestedMentors> | null;
   jobs?: JobsResult | null;
   settings?: ActionResult<MentorSettingsView> | null;
+  /** Öğrencinin kendi istediği randevular (`MENTEE`; onaylı ve yanıt bekleyen): "Bir mentorla konuş" kartı. */
+  mine?: ActionResult<AppointmentPage> | null;
   /** Başlangıç adımları bitmediyse profil kartının bağlantısı "Başlangıca devam et" olur. */
   continueOnboarding?: boolean;
 };
@@ -172,9 +173,12 @@ export function UpcomingPanel({
 export function ProfilePanel({
   completion,
   continueOnboarding = false,
+  offerCv = false,
 }: {
   completion: ProfileCompletion | null;
   continueOnboarding?: boolean;
+  /** Eksik profilde "CV’den profilini doldur" (yalnız öğrenci; kart 618'de başlıktan buraya indi). */
+  offerCv?: boolean;
 }) {
   const t = useTranslations('home.dashboard');
   return (
@@ -206,6 +210,14 @@ export function ProfilePanel({
             />
           </div>
           <p className="mt-4 text-fg-muted">{t('profile.hint')}</p>
+          {offerCv && completion.percent < 100 && (
+            <Link
+              href="/profil/cv"
+              className={buttonClasses({ variant: 'secondary' }) + ' mt-3 w-full sm:w-auto'}
+            >
+              {t('actions.cv')}
+            </Link>
+          )}
           {completion.missing.length ? (
             <ul className="mt-3 space-y-2">
               {completion.missing.map((step) => (
@@ -272,51 +284,6 @@ export function JobsPanel({ result }: { result: HomePanels['jobs'] }) {
           action={
             <Link className={buttonClasses({ variant: 'secondary' })} href="/profil">
               {old('profile')}
-            </Link>
-          }
-        />
-      )}
-    </Panel>
-  );
-}
-
-export function MentorsPanel({ result }: { result: HomePanels['mentors'] }) {
-  const t = useTranslations('home.dashboard');
-  return (
-    <Panel id="home-mentors" title={t('mentors.title')} href="/mentorlar" action={t('mentors.all')}>
-      {!result?.ok ? (
-        <ErrorState errorCode={result && !result.ok ? result.errorCode : 'SERVER_UNEXPECTED'} />
-      ) : result.data.items.length ? (
-        <ul className="divide-y divide-border">
-          {result.data.items.slice(0, 3).map(({ mentor }) => (
-            <li key={mentor.userId}>
-              <Link
-                href={`/uye/${mentor.userId}`}
-                className="press-row flex min-h-20 items-center gap-3 py-3"
-              >
-                <Avatar name={mentor.displayName} decorative />
-                <span className="min-w-0 flex-1">
-                  <span className="block break-words font-semibold">{mentor.displayName}</span>
-                  <span className="block break-words text-fg-muted">
-                    {mentor.position?.company ?? mentor.departmentName}
-                  </span>
-                </span>
-                {mentor.availability.available && (
-                  <Badge tone="success">{t('mentors.available')}</Badge>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <EmptyState
-          className={COMPACT_EMPTY}
-          icon={<UsersIcon />}
-          title={t('mentors.empty')}
-          description={t('mentors.emptyDescription')}
-          action={
-            <Link className={buttonClasses({ variant: 'secondary' })} href="/mentorlar">
-              {t('actions.mentors')}
             </Link>
           }
         />

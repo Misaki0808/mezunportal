@@ -513,6 +513,28 @@ test.describe("WebKit iPhone: Safari'ye özgü davranışlar", () => {
 });
 
 test.describe('WebKit iPhone: etkileşimli akışlar', () => {
+  test('mentor önce (kart 618): ana sayfadan tek dokunuşla randevu formu', async ({ page }) => {
+    test.setTimeout(150_000);
+    const student = await db.user.findUniqueOrThrow({
+      where: { email: 'student@test.mezunportal.local' },
+    });
+    await db.appointment.deleteMany({
+      where: { menteeId: student.id, status: { in: ['REQUESTED', 'CONFIRMED'] } },
+    });
+    await loginAs(page, 'student');
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const request = page
+      .getByRole('region', { name: 'Bir mentorla konuş' })
+      .getByRole('link', { name: /^Randevu iste: / })
+      .first();
+    await expect(request).toBeInViewport({ ratio: 1 });
+    const nav = (await page.locator('[data-bottom-nav]').boundingBox())!;
+    expect(nav.height).toBeLessThanOrEqual(64 + 34); // iPhone güvenli alanı dahil.
+    const target = (await request.getAttribute('href'))!;
+    await request.tap();
+    await expect(page).toHaveURL(new RegExp(`${target}$`));
+  });
+
   test('randevu iste: mentor tarih/saat arayüzüyle müsaitlik açar, öğrenci slot seçip talep eder', async ({
     browser,
   }) => {

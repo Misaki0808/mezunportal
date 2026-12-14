@@ -8,13 +8,14 @@ import { loginAs } from './login';
  * Menü'sü aynı kurala uyar. Görünen ama açılmayan öğe bu testi kırar.
  */
 const WARNING = /Bu sayfa senin rolün için değil|Aradığın sayfa bulunamadı|Giriş yapman gerekiyor/;
+// `menu`: telefonda alt sayfayı açan düğmenin adı. Yönetici gezinmesi "Menü" kalır (kart 618).
 const PERSONAS = [
-  { persona: 'student', courseGuide: true },
-  { persona: 'seniorMentor', courseGuide: true },
-  { persona: 'alumniMentor', courseGuide: false },
-  { persona: 'academic', courseGuide: false },
-  { persona: 'departmentAdmin', courseGuide: false },
-  { persona: 'systemAdmin', courseGuide: false },
+  { persona: 'student', courseGuide: true, menu: 'Daha fazla' },
+  { persona: 'seniorMentor', courseGuide: true, menu: 'Daha fazla' },
+  { persona: 'alumniMentor', courseGuide: false, menu: 'Daha fazla' },
+  { persona: 'academic', courseGuide: false, menu: 'Daha fazla' },
+  { persona: 'departmentAdmin', courseGuide: false, menu: 'Menü' },
+  { persona: 'systemAdmin', courseGuide: false, menu: 'Menü' },
 ] as const;
 
 async function sideHrefs(page: Page) {
@@ -28,7 +29,7 @@ async function sideHrefs(page: Page) {
     );
 }
 
-for (const { persona, courseGuide } of PERSONAS) {
+for (const { persona, courseGuide, menu: menuName } of PERSONAS) {
   test(`${persona}: yan menüdeki her bağlantı açılır; "Ders rehberi" ${courseGuide ? 'var' : 'yok'} (1440 + 390 Menü)`, async ({
     page,
   }) => {
@@ -57,9 +58,9 @@ for (const { persona, courseGuide } of PERSONAS) {
     await page.goto('/', { waitUntil: 'networkidle' });
     await page
       .getByRole('navigation', { name: 'Ana gezinme' })
-      .getByRole('button', { name: 'Menü' })
+      .getByRole('button', { name: menuName })
       .click();
-    const menu = page.getByRole('dialog', { name: 'Menü' });
+    const menu = page.getByRole('dialog', { name: menuName });
     await expect(menu).toBeVisible();
     expect(
       (await menu.getByRole('link', { name: 'Ders rehberi' }).count()) > 0,

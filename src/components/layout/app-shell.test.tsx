@@ -709,3 +709,139 @@ describe('AppShell: telefon Menü alt sayfası (kart 387)', () => {
     expect(screen.queryByRole('button', { name: 'Menü' })).not.toBeInTheDocument();
   });
 });
+
+describe('AppShell: "mentor önce" gezinmesi (kart 618)', () => {
+  const bottom = () => screen.getByRole('navigation', { name: 'Ana gezinme' });
+  const side = () => screen.getByRole('navigation', { name: 'Yan menü' });
+  const hrefs = (nav: HTMLElement) =>
+    within(nav)
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'));
+  const openMore = async () => {
+    const user = userEvent.setup();
+    await user.click(within(bottom()).getByRole('button', { name: 'Daha fazla' }));
+    return within(screen.getByRole('dialog', { name: 'Daha fazla' }));
+  };
+
+  it('öğrenci: ortada "Mentor bul" düğmesi, Mesajlar çubukta, Randevular "Daha fazla"da', async () => {
+    renderUi(
+      <AppShell signedIn audience="student">
+        x
+      </AppShell>,
+    );
+    expect(hrefs(bottom())).toEqual(['/', '/ilanlar', '/mentorlar', '/mesajlar']);
+    expect(
+      within(bottom())
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Ana sayfa', 'İlanlar', 'Mentor bul', 'Mesajlar', 'Daha fazla']);
+    const find = within(bottom()).getByRole('link', { name: 'Mentor bul' });
+    expect(within(find).getByTestId('featured-tab').className).toContain('rounded-full bg-primary');
+    const sheet = await openMore();
+    expect(sheet.getByRole('link', { name: 'Randevular' })).toHaveAttribute('href', '/randevular');
+    expect(sheet.queryByRole('link', { name: /Mesajlar|Mentor/ })).toBeNull();
+  });
+
+  it('mezun/akademisyen: ortada "Randevular" bekleyen talep sayısıyla; mentor dizini "Daha fazla"da', async () => {
+    renderUi(
+      <AppShell signedIn audience="mentor" pendingRequests={2}>
+        x
+      </AppShell>,
+    );
+    expect(hrefs(bottom())).toEqual(['/', '/ilanlar', '/randevular', '/mesajlar']);
+    const appointments = within(bottom()).getByRole('link', {
+      name: 'Randevular, 2 talep yanıt bekliyor',
+    });
+    expect(within(appointments).getByTestId('tab-requests-badge')).toHaveTextContent('2');
+    const sheet = await openMore();
+    expect(sheet.getByRole('link', { name: 'Mentorlar' })).toHaveAttribute('href', '/mentorlar');
+    expect(sheet.queryByRole('link', { name: /Randevular/ })).toBeNull();
+  });
+
+  it('bekleyen talep yoksa sayı çizilmez ve ad yalın kalır', () => {
+    renderUi(
+      <AppShell signedIn audience="mentor">
+        x
+      </AppShell>,
+    );
+    expect(within(bottom()).getByRole('link', { name: 'Randevular' })).toBeInTheDocument();
+    expect(screen.queryByTestId('tab-requests-badge')).toBeNull();
+  });
+
+  it('yönetici ve doğrulanmamış hesapta (default) talep sayısı çizilmez, adlar eskisi gibidir', () => {
+    renderUi(
+      <AppShell signedIn pendingRequests={4}>
+        x
+      </AppShell>,
+    );
+    expect(within(bottom()).getByRole('link', { name: 'Randevular' })).toBeInTheDocument();
+    expect(within(side()).getByRole('link', { name: 'Randevular' })).toBeInTheDocument();
+    expect(screen.queryByTestId('requests-badge')).toBeNull();
+    expect(screen.queryByTestId('menu-message-dot')).toBeNull();
+  });
+
+  it('okunmamış mesaj Mesajlar sekmesinde sayılır; "Daha fazla" ayrıca nokta taşımaz', () => {
+    renderUi(
+      <AppShell signedIn canRefreshNotifications audience="student" unreadMessages={150}>
+        x
+      </AppShell>,
+    );
+    expect(within(bottom()).getByTestId('tab-message-badge')).toHaveTextContent('99+');
+    expect(screen.queryByTestId('menu-message-dot')).toBeNull();
+  });
+
+  it('öğrenci mentora gelen talep "Daha fazla" noktası ve Randevular satırında görünür', async () => {
+    renderUi(
+      <AppShell signedIn audience="student" pendingRequests={1}>
+        x
+      </AppShell>,
+    );
+    expect(within(bottom()).getByTestId('menu-message-dot')).toBeInTheDocument();
+    const sheet = await openMore();
+    const row = sheet.getByRole('link', { name: 'Randevular, 1 talep yanıt bekliyor' });
+    expect(within(row).getByTestId('requests-badge')).toHaveTextContent('1');
+  });
+
+  it.each([
+    ['student', '/mentorlar', 'Mentor bul'],
+    ['student', '/randevu-al/m1', 'Mentor bul'],
+    ['mentor', '/randevular/42', 'Randevular'],
+    ['student', '/mesajlar/3', 'Mesajlar'],
+  ] as const)('%s: %s açıkken "%s" etkin', (audience, pathname, name) => {
+    navigation.pathname = pathname;
+    try {
+      renderUi(
+        <AppShell signedIn audience={audience}>
+          x
+        </AppShell>,
+      );
+      expect(within(bottom()).getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+      expect(within(side()).getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+    } finally {
+      navigation.pathname = '/';
+    }
+  });
+
+  it('yan menüde öne çıkan hedef en üsttedir ve düz satır olarak yinelenmez', () => {
+    const { unmount } = renderUi(
+      <AppShell signedIn audience="student">
+        x
+      </AppShell>,
+    );
+    expect(hrefs(side())[0]).toBe('/mentorlar');
+    expect(within(side()).getByRole('link', { name: 'Mentor bul' }).className).toContain(
+      'bg-primary',
+    );
+    expect(within(side()).queryByRole('link', { name: 'Mentorlar' })).toBeNull();
+    expect(within(side()).getByRole('link', { name: 'Randevular' })).toBeInTheDocument();
+    unmount();
+    renderUi(
+      <AppShell signedIn audience="mentor">
+        x
+      </AppShell>,
+    );
+    expect(hrefs(side())[0]).toBe('/randevular');
+    expect(within(side()).getAllByRole('link', { name: 'Randevular' })).toHaveLength(1);
+    expect(within(side()).getByRole('link', { name: 'Mentorlar' })).toBeInTheDocument();
+  });
+});

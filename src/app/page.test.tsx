@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   getCurrentStory: vi.fn(),
   getMyMentorSettings: vi.fn(),
   listMyAppointments: vi.fn(),
-  getSimilarMentors: vi.fn(),
+  getSuggestedMentors: vi.fn(),
 }));
 vi.mock('@/server/permissions', () => ({
   requireUser: mocks.requireUser,
@@ -34,7 +34,7 @@ vi.mock('@/server/actions/appointment', () => ({
   listMyAppointments: mocks.listMyAppointments,
 }));
 vi.mock('@/server/actions/mentor-directory', () => ({
-  getSimilarMentors: mocks.getSimilarMentors,
+  getSuggestedMentors: mocks.getSuggestedMentors,
 }));
 vi.mock('@/server/services/landing', () => ({ getLandingStats: mocks.getLandingStats }));
 vi.mock('@/components/landing/landing', () => ({
@@ -95,7 +95,7 @@ beforeEach(() => {
     data: { eligible: false, settings: null, rules: [] },
   });
   mocks.listMyAppointments.mockResolvedValue({ ok: true, data: { items: [], nextCursor: null } });
-  mocks.getSimilarMentors.mockResolvedValue({ ok: true, data: { items: [] } });
+  mocks.getSuggestedMentors.mockResolvedValue({ ok: true, data: { items: [] } });
 });
 
 describe('HomePage', () => {
@@ -298,7 +298,7 @@ it('rıza kapısı açık değilken yeni pano servisleri çağrılmaz', async ()
   mocks.getConsentState.mockResolvedValue({ ok: true, data: { blocking: true } });
   await expect(HomePage()).rejects.toThrow('onay-redirect');
   expect(mocks.listMyAppointments).not.toHaveBeenCalled();
-  expect(mocks.getSimilarMentors).not.toHaveBeenCalled();
+  expect(mocks.getSuggestedMentors).not.toHaveBeenCalled();
   expect(mocks.getSuggestedJobs).not.toHaveBeenCalled();
 });
 
@@ -308,14 +308,31 @@ it('öğrenci panosu tek toplu randevu ve mentor çağrısıyla gerçek boş dur
   mocks.getOnboardingState.mockResolvedValue({ ok: true, data: completedOnboarding });
   mocks.getHomeSummary.mockResolvedValue(summary());
   renderUi(await HomePage());
-  expect(mocks.listMyAppointments).toHaveBeenCalledExactlyOnceWith({
-    role: 'MENTEE',
-    statuses: ['CONFIRMED'],
-    limit: 2,
-  });
-  expect(mocks.getSimilarMentors).toHaveBeenCalledOnce();
+  // Mentor olmayan öğrencide ayrı randevu paneli yoktur: yalnız kendi istekleri sorulur (kart 618).
+  expect(mocks.listMyAppointments.mock.calls.map(([input]) => input)).toEqual([
+    { role: 'MENTEE', statuses: ['CONFIRMED'], limit: 20 },
+    { role: 'MENTEE', statuses: ['REQUESTED'], limit: 20 },
+  ]);
+  expect(mocks.getSuggestedMentors).toHaveBeenCalledOnce();
   expect(mocks.getSuggestedJobs).toHaveBeenCalledOnce();
-  expect(screen.getByText('Henüz planlanmış randevun yok.')).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Bir mentorla konuş' })).toBeVisible();
+});
+
+it('mentor olan öğrencide kendi istekleri ve verdiği görüşmeler ayrı ayrı sorulur', async () => {
+  mocks.requireUser.mockResolvedValue({ facts: { memberships: [] } });
+  mocks.getVerificationState.mockResolvedValue({ ok: true, data: { status: 'VERIFIED' } });
+  mocks.getOnboardingState.mockResolvedValue({ ok: true, data: completedOnboarding });
+  mocks.getHomeSummary.mockResolvedValue(summary());
+  mocks.getMyMentorSettings.mockResolvedValue({
+    ok: true,
+    data: { eligible: true, settings: null, rules: [] },
+  });
+  renderUi(await HomePage());
+  expect(mocks.listMyAppointments.mock.calls.map(([input]) => input)).toEqual([
+    { role: 'MENTEE', statuses: ['CONFIRMED'], limit: 20 },
+    { role: 'MENTEE', statuses: ['REQUESTED'], limit: 20 },
+    { role: 'MENTOR', statuses: ['CONFIRMED'], limit: 2 },
+  ]);
 });
 
 it('mentor panosu ilan/mentor önerisi istemez, randevu rolü sunucu uygunluğundan gelir', async () => {
@@ -328,7 +345,7 @@ it('mentor panosu ilan/mentor önerisi istemez, randevu rolü sunucu uygunluğun
     data: { eligible: true, settings: { monthlyCapacity: 6, isActive: true }, rules: [] },
   });
   renderUi(await HomePage());
-  expect(mocks.getSimilarMentors).not.toHaveBeenCalled();
+  expect(mocks.getSuggestedMentors).not.toHaveBeenCalled();
   expect(mocks.getSuggestedJobs).not.toHaveBeenCalled();
   expect(mocks.listMyAppointments).toHaveBeenCalledExactlyOnceWith({
     role: 'MENTOR',
@@ -336,4 +353,38 @@ it('mentor panosu ilan/mentor önerisi istemez, randevu rolü sunucu uygunluğun
     limit: 2,
   });
   expect(screen.getByRole('region', { name: 'Bu ayki kapasiten' })).toBeVisible();
+});
+
+it('öğrencide onaylı randevu bekleyenlerden ayrı okunur: yirmi istek onu kartın dışına itemez', async () => {
+  const at = (days: number) => new Date(Date.now() + days * 86_400_000);
+  const row = (id: string, status: 'CONFIRMED' | 'REQUESTED') => ({
+    id,
+    status,
+    role: 'MENTEE',
+    counterpart: { userId: `u-${id}`, displayName: `Mentor ${id}` },
+    startsAt: at(2),
+    endsAt: at(2.02),
+    mode: 'ONLINE',
+    meetUrl: null,
+  });
+  // Servis gibi: bekleyenler listenin başındadır ve sayfa yirmi satırdır.
+  mocks.listMyAppointments.mockImplementation(async ({ statuses }: { statuses: string[] }) => {
+    const rows = [
+      ...(statuses.includes('REQUESTED')
+        ? Array.from({ length: 20 }, (_, index) => row(`r${index}`, 'REQUESTED'))
+        : []),
+      ...(statuses.includes('CONFIRMED') ? [row('onayli', 'CONFIRMED')] : []),
+    ];
+    return { ok: true, data: { items: rows.slice(0, 20), nextCursor: null } };
+  });
+  mocks.requireUser.mockResolvedValue({ facts: { memberships: [] } });
+  mocks.getVerificationState.mockResolvedValue({ ok: true, data: { status: 'VERIFIED' } });
+  mocks.getOnboardingState.mockResolvedValue({ ok: true, data: completedOnboarding });
+  mocks.getHomeSummary.mockResolvedValue(summary());
+  renderUi(await HomePage());
+  expect(screen.getByText('Sıradaki randevun')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Randevuyu aç' })).toHaveAttribute(
+    'href',
+    '/randevular/onayli',
+  );
 });

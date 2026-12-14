@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   messages: vi.fn(),
   shellUser: vi.fn(),
   company: vi.fn(),
+  pending: vi.fn(),
 }));
 vi.mock('./admin-access', () => ({ hasAdminAccess: mocks.admin }));
 vi.mock('@/server/permissions', () => ({
@@ -18,6 +19,7 @@ vi.mock('@/server/permissions', () => ({
 }));
 const db = { companyAccount: { findUnique: mocks.company } };
 vi.mock('@/server/db', () => ({ getDb: () => db }));
+vi.mock('@/server/services/home', () => ({ countPendingRequests: mocks.pending }));
 vi.mock('@/server/services/inbox', () => ({ countMyUnread: mocks.count }));
 vi.mock('@/server/services/messaging', () => ({ countUnread: mocks.messages }));
 vi.mock('@/server/services/shell-user', () => ({ getShellUser: mocks.shellUser }));
@@ -41,6 +43,7 @@ beforeEach(() => {
   mocks.count.mockResolvedValue(0);
   mocks.messages.mockResolvedValue({ unread: 0 });
   mocks.company.mockResolvedValue(null);
+  mocks.pending.mockResolvedValue(0);
 });
 
 describe('AppShell (sunucu): okunmamış bildirim sayısı', () => {
@@ -214,5 +217,44 @@ describe('AppShell: mesaj rozeti', () => {
     mocks.actor.mockResolvedValue(null);
     await render();
     expect(mocks.messages).not.toHaveBeenCalled();
+  });
+});
+
+describe('AppShell (sunucu): gezinme kitlesi ve bekleyen talep (kart 618)', () => {
+  const member = (role: string, extra: Record<string, unknown> = {}) => ({
+    role,
+    verificationStatus: 'VERIFIED',
+    endedAt: null,
+    ...extra,
+  });
+  const propsFor = async (memberships: unknown[], admin = false) => {
+    mocks.admin.mockResolvedValue(admin);
+    mocks.actor.mockResolvedValue({ userId: 'u1', facts: { memberships } });
+    return (await render()).props as unknown as { audience: string; pendingRequests: number };
+  };
+
+  it.each([
+    ['öğrenci', [member('STUDENT')], false, 'student'],
+    ['mezun', [member('ALUMNI')], false, 'mentor'],
+    ['akademisyen', [member('ACADEMIC')], false, 'mentor'],
+    ['mezun ve öğrenci', [member('ALUMNI'), member('STUDENT')], false, 'student'],
+    [
+      'onay bekleyen üyelik',
+      [member('STUDENT', { verificationStatus: 'PENDING' })],
+      false,
+      'default',
+    ],
+    ['biten üyelik', [member('ALUMNI', { endedAt: new Date() })], false, 'default'],
+    ['yönetici', [member('ACADEMIC')], true, 'default'],
+  ] as const)('%s → %s', async (_ad, memberships, admin, audience) => {
+    expect((await propsFor([...memberships], admin)).audience).toBe(audience);
+  });
+
+  it('bekleyen talep oturumdaki kimlikle sayılır; sayım çökerse sayfa açılır', async () => {
+    mocks.pending.mockResolvedValue(3);
+    expect((await propsFor([member('ALUMNI')])).pendingRequests).toBe(3);
+    expect(mocks.pending).toHaveBeenCalledWith(db, 'u1');
+    mocks.pending.mockRejectedValue(new Error('veritabanı'));
+    expect((await propsFor([member('ALUMNI')])).pendingRequests).toBe(0);
   });
 });

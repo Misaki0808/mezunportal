@@ -31,7 +31,7 @@ import { useMessageUnreadCount } from '@/components/messages/unread';
 import { MESSAGE_UNREAD_CAP } from '@/contracts/messaging';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 
-import type { ShellUser } from '@/contracts/shell-user';
+import type { NavAudience, ShellUser } from '@/contracts/shell-user';
 import { SEARCH_QUERY_MAX, SEARCH_QUERY_MIN } from '@/contracts/search';
 import { forgetSignInAddress } from '@/lib/sign-in-address';
 
@@ -65,10 +65,17 @@ type NavId =
   | 'events'
   | 'courses'
   | 'profile'
-  | 'account';
+  | 'account'
+  | 'findMentor';
+
+type NavItem = { id: NavId; href: string; icon: ReactNode };
+/** Alt çubukta kısa adı (`nav.shortItems`) olan hedefler. */
+type TabItem = NavItem & {
+  id: 'home' | 'jobs' | 'mentors' | 'appointments' | 'messages' | 'findMentor';
+};
 
 /** Yalnız gerçek rotası olan öğeler (kart 384): yer tutucu ya da "yakında" öğesi yoktur. */
-const MAIN_ITEMS: readonly { id: NavId; href: string; icon: ReactNode }[] = [
+const MAIN_ITEMS: readonly NavItem[] = [
   { id: 'home', href: '/', icon: <HomeIcon /> },
   { id: 'jobs', href: '/ilanlar', icon: <BriefcaseIcon /> },
   { id: 'mentors', href: '/mentorlar', icon: <UsersIcon /> },
@@ -85,31 +92,50 @@ const MAIN_ITEMS: readonly { id: NavId; href: string; icon: ReactNode }[] = [
 const PROFILE_ITEM = { id: 'profile', href: '/profil', icon: <UserIcon /> } as const;
 const ACCOUNT_ITEM = { id: 'account', href: '/hesap', icon: <SlidersIcon /> } as const;
 
-type TabId = 'home' | 'jobs' | 'mentors' | 'appointments';
+/**
+ * "Mentor önce" (kart 618): her kitlenin tek bir öne çıkan hedefi vardır; telefonda ortadaki yuvarlak düğme, bilgisayarda
+ * yan menünün en üst satırıdır. Öğrenci mentor arar, mezun/akademisyen gelen randevu taleplerine bakar.
+ */
+const FEATURED_ITEM: Partial<Record<NavAudience, TabItem>> = {
+  student: { id: 'findMentor', href: '/mentorlar', icon: <UsersIcon /> },
+  mentor: { id: 'appointments', href: '/randevular', icon: <CalendarIcon /> },
+};
+/** Öne çıkan hedefle aynı sayfaya giden düz yan menü satırı tekrar çizilmez. */
+const REPLACED_ID: Partial<Record<NavAudience, NavId>> = {
+  student: 'mentors',
+  mentor: 'appointments',
+};
 
-/** Telefon alt çubuğu: dört sekme + "Menü" (beşinci, alt sayfa açar; kart 387). */
-const TAB_ITEMS: readonly { id: TabId; href: string; icon: ReactNode }[] = [
-  { id: 'home', href: '/', icon: <HomeIcon /> },
-  { id: 'jobs', href: '/ilanlar', icon: <BriefcaseIcon /> },
-  { id: 'mentors', href: '/mentorlar', icon: <UsersIcon /> },
-  { id: 'appointments', href: '/randevular', icon: <CalendarIcon /> },
-];
+const HOME_TAB: TabItem = { id: 'home', href: '/', icon: <HomeIcon /> };
+const JOBS_TAB: TabItem = { id: 'jobs', href: '/ilanlar', icon: <BriefcaseIcon /> };
+const MESSAGES_TAB: TabItem = { id: 'messages', href: '/mesajlar', icon: <MessageSquareIcon /> };
 
-/** "Menü" alt sayfasının keşfet grubu: alt çubukta yeri olmayan ekranlar (kimlik `MAIN_ITEMS` ile aynı). */
-const MENU_EXPLORE_IDS: readonly NavId[] = [
-  'messages',
-  'experiences',
-  'havuz',
-  'alumni',
-  'events',
-  'courses',
-];
+/** Telefon alt çubuğu: dört sekme + beşinci "Daha fazla"/"Menü" (alt sayfa açar; kart 387). */
+const TAB_ITEMS: Record<NavAudience, readonly TabItem[]> = {
+  student: [HOME_TAB, JOBS_TAB, FEATURED_ITEM.student!, MESSAGES_TAB],
+  mentor: [HOME_TAB, JOBS_TAB, FEATURED_ITEM.mentor!, MESSAGES_TAB],
+  default: [
+    HOME_TAB,
+    JOBS_TAB,
+    { id: 'mentors', href: '/mentorlar', icon: <UsersIcon /> },
+    { id: 'appointments', href: '/randevular', icon: <CalendarIcon /> },
+  ],
+};
+
+/** Alt sayfanın keşfet grubu: alt çubukta yeri olmayan ekranlar (kimlik `MAIN_ITEMS` ile aynı). */
+const MENU_EXPLORE_IDS: Record<NavAudience, readonly NavId[]> = {
+  student: ['appointments', 'experiences', 'havuz', 'alumni', 'events', 'courses'],
+  mentor: ['mentors', 'experiences', 'havuz', 'alumni', 'events', 'courses'],
+  default: ['messages', 'experiences', 'havuz', 'alumni', 'events', 'courses'],
+};
 
 /** Erişim bayrağına bağlı öğe: bayrak kapalıyken hem yan menüde hem telefon Menü'sünde çizilmez. */
 const COURSE_GUIDE_ID: NavId = 'courses';
 
 function isCurrent(pathname: string, href: string): boolean {
   if (href === '/ilanlar' && pathname === '/ilanlarim') return true;
+  // Randevu formu mentor arayışının devamıdır.
+  if (href === '/mentorlar' && pathname.startsWith('/randevu-al/')) return true;
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -123,19 +149,39 @@ function sideLinkClasses(current: boolean): string {
   );
 }
 
-/** Okunmamış mesaj sayısı rozeti (yan menü ve telefon Menü'sü); sayı yokken çizilmez. Erişilebilir ad bağlantının `aria-label`'ındadır. */
-function MessageCountPill({ count }: { count: number }) {
+const countText = (count: number) => (count >= MESSAGE_UNREAD_CAP ? '99+' : count);
+
+/** Sayı rozeti (yan menü ve alt sayfa); sayı yokken çizilmez. Erişilebilir ad bağlantının `aria-label`'ındadır. */
+function CountPill({ count, testId }: { count: number; testId: string }) {
   if (count <= 0) return null;
   return (
     <span
-      data-testid="message-badge"
+      data-testid={testId}
       aria-hidden="true"
       className="ml-auto inline-flex min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-sm font-semibold leading-6 text-on-accent"
     >
-      {count >= MESSAGE_UNREAD_CAP ? '99+' : count}
+      {countText(count)}
     </span>
   );
 }
+
+/** Alt çubukta simgenin köşesine binen küçük sayı. */
+function TabBadge({ count, testId }: { count: number; testId: string }) {
+  return (
+    <span
+      data-testid={testId}
+      aria-hidden="true"
+      className="absolute -top-1.5 left-[60%] min-w-5 rounded-full bg-accent px-1 text-center text-[11px] font-semibold leading-5 text-on-accent ring-2 ring-surface"
+    >
+      {countText(count)}
+    </span>
+  );
+}
+
+const TAB_CLASSES =
+  'press-control inline-flex min-h-14 w-full flex-col items-center rounded-control px-1 text-xs font-semibold @max-[416px]:px-0';
+const TAB_LABEL_CLASSES =
+  'max-w-full break-words text-center leading-[1.125] @max-[416px]:whitespace-nowrap @max-[416px]:text-[12px] @max-[416px]:tracking-[-0.05em]';
 
 /**
  * Uygulama düzeni (görünüm A "Gece ve Kâğıt", docs/design.md): ≥ 1024 px'te sabit lacivert yan menü + üst çubuk,
@@ -152,6 +198,8 @@ export function AppShellClient({
   unreadNotifications = 0,
   unreadMessages = 0,
   shellUser = null,
+  audience = 'default',
+  pendingRequests = 0,
 }: {
   children: ReactNode;
   showAdmin?: boolean;
@@ -167,10 +215,18 @@ export function AppShellClient({
   unreadMessages?: number;
   /** Yan menü alt kartı: oturumdaki kişinin kendi adı ve üyelik satırı; yoksa kart çizilmez. */
   shellUser?: ShellUser | null;
+  /** Gezinmenin kime göre kurulacağı; sunucu doğrulanmış üyelikten verir. */
+  audience?: NavAudience;
+  /** Mentor olarak yanıt bekleyen randevu talebi sayısı. */
+  pendingRequests?: number;
 }) {
   const t = useTranslations('nav');
   const mainItems = MAIN_ITEMS.filter((item) => item.id !== COURSE_GUIDE_ID || showCourseGuide);
-  const menuExplore = MENU_EXPLORE_IDS.flatMap((id) => mainItems.filter((item) => item.id === id));
+  const menuExplore = MENU_EXPLORE_IDS[audience].flatMap((id) =>
+    mainItems.filter((item) => item.id === id),
+  );
+  const featured = FEATURED_ITEM[audience];
+  const sideItems = mainItems.filter((item) => item.id !== REPLACED_ID[audience]);
   const themeText = useTranslations('theme');
   const themeLabels = { toLight: themeText('switchToLight'), toDark: themeText('switchToDark') };
   const pathname = usePathname();
@@ -267,42 +323,103 @@ export function AppShellClient({
 
   const tools = !consentPending;
 
-  // Daralan kapsayıcıda etiket ve aralıklar sınırlanır; normal yazıda mevcut sekme görünümü korunur. Eşik PİKSELDİR (rem DEĞİL):
-  // rem tabanlı eşik kök yazıyla büyür (%200'de 25rem = 800 px) ve 768 px'te büyük yazıyı 12 px'e sabitlerdi. 416 px, önceki 13rem eşiğinin
-  // %200 yazıdaki değeridir (390 px / %200 davranışı aynı); normal yazıda 360–414 px telefonlarda "Randevular" tek satırda kalır.
-  function renderTab(item: (typeof TAB_ITEMS)[number]) {
-    const current = isCurrent(pathname, item.href);
-    return (
-      <Link
-        href={item.href}
-        aria-label={t(`items.${item.id}`)}
-        aria-current={current ? 'page' : undefined}
-        className={cn(
-          'press-control inline-flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-control px-1 py-1 text-xs font-semibold @max-[416px]:px-0',
-          current
-            ? 'bg-primary-soft text-on-primary-soft'
-            : 'text-fg-muted hover:bg-surface-strong',
-        )}
-      >
-        {item.icon}
-        <span className="max-w-full break-words text-center leading-[1.125] @max-[416px]:whitespace-nowrap @max-[416px]:text-[12px] @max-[416px]:tracking-[-0.05em]">
-          {t(`shortItems.${item.id}`)}
-        </span>
-      </Link>
-    );
-  }
-
   const messageLabel =
     messageUnread >= MESSAGE_UNREAD_CAP
       ? messaging('navLabelMany')
       : messageUnread > 0
         ? messaging('navLabelUnread', { count: messageUnread })
         : messaging('navLabel');
+  // Bekleyen talep sayısı yalnız yeni kitlelerde çizilir; `default` gezinme eskisi gibidir.
+  const requestCount = (id: NavId) =>
+    audience !== 'default' && id === 'appointments' ? pendingRequests : 0;
+  /** Sayı taşıyan hedeflerin erişilebilir adı; sayı yoksa görünen metin yeter. */
+  function countLabel(id: NavId): string | undefined {
+    if (id === 'messages') return messageLabel;
+    if (requestCount(id) > 0)
+      return t('pendingRequestsLabel', { page: t(`items.${id}`), count: requestCount(id) });
+    return undefined;
+  }
+
+  // Daralan kapsayıcıda etiket ve aralıklar sınırlanır; normal yazıda mevcut sekme görünümü korunur. Eşik PİKSELDİR (rem DEĞİL):
+  // rem tabanlı eşik kök yazıyla büyür (%200'de 25rem = 800 px) ve 768 px'te büyük yazıyı 12 px'e sabitlerdi. 416 px, önceki 13rem eşiğinin
+  // %200 yazıdaki değeridir (390 px / %200 davranışı aynı); normal yazıda 360–414 px telefonlarda "Randevular" tek satırda kalır.
+  // Ortası yuvarlak düğmeli çubukta etiketler alta hizalanır, böylece düğme öteki simgelerin üstüne yükselir.
+  const tabAlign = featured ? 'h-full justify-end pb-1' : 'justify-center py-1';
+
+  function renderTab(item: TabItem) {
+    const current = isCurrent(pathname, item.href);
+    return (
+      <Link
+        href={item.href}
+        aria-label={countLabel(item.id) ?? t(`items.${item.id}`)}
+        aria-current={current ? 'page' : undefined}
+        className={cn(
+          TAB_CLASSES,
+          tabAlign,
+          'gap-1',
+          current
+            ? 'bg-primary-soft text-on-primary-soft'
+            : 'text-fg-muted hover:bg-surface-strong',
+        )}
+      >
+        <span className="relative inline-flex">
+          {item.icon}
+          {item.id === 'messages' && messageUnread > 0 && (
+            <TabBadge count={messageUnread} testId="tab-message-badge" />
+          )}
+        </span>
+        <span className={TAB_LABEL_CLASSES}>{t(`shortItems.${item.id}`)}</span>
+      </Link>
+    );
+  }
+
+  /**
+   * Ortadaki yuvarlak düğme. Daire çubuğun İÇİNDE kalır (taşsaydı üstteki eylem çubuğunun birincil düğmesini örterdi) ve
+   * küçüktür: çubuk uzarsa ilk ekrandaki liste kartları altında kalır. Dokunma hedefi sekmenin tamamıdır.
+   */
+  function renderFeaturedTab(item: TabItem) {
+    const current = isCurrent(pathname, item.href);
+    const count = requestCount(item.id);
+    return (
+      <Link
+        href={item.href}
+        aria-label={countLabel(item.id) ?? t(`items.${item.id}`)}
+        aria-current={current ? 'page' : undefined}
+        className={cn(TAB_CLASSES, tabAlign, 'text-primary')}
+      >
+        <span
+          data-testid="featured-tab"
+          className={cn(
+            'relative inline-flex size-[min(2.5rem,40px)] items-center justify-center rounded-full bg-primary text-on-primary shadow-card',
+            current && 'ring-4 ring-primary-soft',
+          )}
+        >
+          {item.icon}
+          {/* Mercan nokta logo dilindendir; bekleyen talep sayısı varsa yerini sayı alır. */}
+          {item.id === 'findMentor' && (
+            <span
+              aria-hidden="true"
+              className="absolute top-0 right-0 size-2.5 rounded-full bg-accent ring-2 ring-surface"
+            />
+          )}
+          {count > 0 && <TabBadge count={count} testId="tab-requests-badge" />}
+        </span>
+        <span className={cn(TAB_LABEL_CLASSES, 'font-bold')}>{t(`shortItems.${item.id}`)}</span>
+      </Link>
+    );
+  }
+
   const closeMenu = () => setMenu({ open: false, path: pathname });
   const menuCurrent =
     [...menuExplore, PROFILE_ITEM, ACCOUNT_ITEM].some((item) => isCurrent(pathname, item.href)) ||
     isCurrent(pathname, '/bildirimler') ||
     (showAdmin && isCurrent(pathname, '/yonetim'));
+  const menuId = featured ? 'more' : 'menu';
+  // Alt sayfaya taşınan bir sayı varsa düğmede nokta görünür.
+  const menuDot =
+    audience === 'default'
+      ? messageUnread > 0
+      : menuExplore.some((item) => requestCount(item.id) > 0);
 
   /** Alt çubuğun beşinci öğesi: bir sayfa değil alt sayfa açar; menüdeki bir ekran açıkken etkin görünür. */
   const menuTab = (
@@ -313,7 +430,9 @@ export function AppShellClient({
       aria-current={menuCurrent ? 'true' : undefined}
       onClick={() => setMenu({ open: true, path: pathname })}
       className={cn(
-        'press-control inline-flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-control px-1 py-1 text-xs font-semibold @max-[416px]:px-0',
+        TAB_CLASSES,
+        tabAlign,
+        'gap-1',
         menuCurrent
           ? 'bg-primary-soft text-on-primary-soft'
           : 'text-fg-muted hover:bg-surface-strong',
@@ -321,7 +440,7 @@ export function AppShellClient({
     >
       <span className="relative inline-flex">
         <MenuIcon />
-        {messageUnread > 0 && (
+        {menuDot && (
           <span
             data-testid="menu-message-dot"
             aria-hidden="true"
@@ -329,18 +448,16 @@ export function AppShellClient({
           />
         )}
       </span>
-      <span className="max-w-full break-words text-center leading-[1.125] @max-[416px]:whitespace-nowrap @max-[416px]:text-[12px] @max-[416px]:tracking-[-0.05em]">
-        {t('shortItems.menu')}
-      </span>
+      <span className={TAB_LABEL_CLASSES}>{t(`shortItems.${menuId}`)}</span>
     </button>
   );
 
-  function renderMenuItem(item: { id: NavId; href: string; icon: ReactNode }) {
+  function renderMenuItem(item: NavItem) {
     const current = isCurrent(pathname, item.href);
     return (
       <Link
         href={item.href}
-        aria-label={item.id === 'messages' ? messageLabel : undefined}
+        aria-label={countLabel(item.id)}
         aria-current={current ? 'page' : undefined}
         onClick={closeMenu}
         className={cn(
@@ -350,23 +467,48 @@ export function AppShellClient({
       >
         {item.icon}
         <span>{t(`items.${item.id}`)}</span>
-        {item.id === 'messages' && <MessageCountPill count={messageUnread} />}
+        {item.id === 'messages' && <CountPill count={messageUnread} testId="message-badge" />}
+        <CountPill count={requestCount(item.id)} testId="requests-badge" />
       </Link>
     );
   }
 
-  function renderSideItem(item: { id: NavId; href: string; icon: ReactNode }) {
+  function renderSideItem(item: NavItem) {
     const current = isCurrent(pathname, item.href);
     return (
       <Link
         href={item.href}
-        aria-label={item.id === 'messages' ? messageLabel : undefined}
+        aria-label={countLabel(item.id)}
         aria-current={current ? 'page' : undefined}
         className={sideLinkClasses(current)}
       >
         {item.icon}
         <span>{t(`items.${item.id}`)}</span>
-        {item.id === 'messages' && <MessageCountPill count={messageUnread} />}
+        {item.id === 'messages' && <CountPill count={messageUnread} testId="message-badge" />}
+        <CountPill count={requestCount(item.id)} testId="requests-badge" />
+      </Link>
+    );
+  }
+
+  /** Yan menünün en üstündeki öne çıkan satır: alt çubuktaki düğmeyle aynı İris vurgusu, daha sakin biçimde. */
+  function renderFeaturedSideItem(item: NavItem) {
+    const current = isCurrent(pathname, item.href);
+    return (
+      <Link
+        href={item.href}
+        aria-label={countLabel(item.id)}
+        aria-current={current ? 'page' : undefined}
+        className={cn(
+          'press-control inline-flex min-h-12 w-full items-center gap-3 rounded-control bg-primary px-3 text-[0.95rem] font-semibold text-on-primary outline-side-fg',
+          current && 'shadow-[inset_3px_0_0_var(--color-accent)]',
+        )}
+      >
+        {item.icon}
+        <span>{t(`items.${item.id}`)}</span>
+        {item.id === 'findMentor' && (
+          <span aria-hidden="true" className="ml-auto size-2.5 rounded-full bg-accent" />
+        )}
+        <CountPill count={requestCount(item.id)} testId="requests-badge" />
       </Link>
     );
   }
@@ -420,8 +562,9 @@ export function AppShellClient({
             hidden={consentPending}
             className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
           >
+            {featured && <div className="pb-2">{renderFeaturedSideItem(featured)}</div>}
             <ul className="flex flex-col gap-0.5">
-              {mainItems.map((item) => (
+              {sideItems.map((item) => (
                 <li key={item.id}>{renderSideItem(item)}</li>
               ))}
             </ul>
@@ -575,8 +718,10 @@ export function AppShellClient({
             className="@container fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
           >
             <ul className="grid grid-cols-5 gap-0.5 px-1 pt-1 @max-[416px]:gap-[2px] @max-[416px]:px-[4px]">
-              {TAB_ITEMS.map((item) => (
-                <li key={item.id}>{renderTab(item)}</li>
+              {TAB_ITEMS[audience].map((item) => (
+                <li key={item.id}>
+                  {item === featured ? renderFeaturedTab(item) : renderTab(item)}
+                </li>
               ))}
               <li>{menuTab}</li>
             </ul>
@@ -584,8 +729,8 @@ export function AppShellClient({
         )}
 
         {!consentPending && (
-          <Sheet open={menuOpen} onClose={closeMenu} title={t('menu.title')}>
-            <nav aria-label={t('menu.title')} className="flex flex-col gap-5">
+          <Sheet open={menuOpen} onClose={closeMenu} title={t(`items.${menuId}`)}>
+            <nav aria-label={t(`items.${menuId}`)} className="flex flex-col gap-5">
               <div>
                 <p
                   id="menu-group-explore"

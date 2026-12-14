@@ -112,7 +112,7 @@ async function measure(page: Page): Promise<Report> {
       );
     };
     const navLabels = [...document.querySelectorAll('[data-bottom-nav] li')].map((item) => {
-      const label = item.querySelector('a,button')!.querySelector('span:last-child')!;
+      const label = item.querySelector('a,button')!.querySelector(':scope > span:last-child')!;
       const lineHeight = parseFloat(getComputedStyle(label).lineHeight);
       return {
         text: label.textContent ?? '',
