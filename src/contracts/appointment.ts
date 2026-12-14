@@ -286,7 +286,8 @@ export const listMyAppointmentsSchema = z
       .min(1)
       .max(APPOINTMENT_STATUSES.length)
       .optional(),
-    cursor: id.optional(),
+    /** Önceki sayfanın `nextCursor` değeri; istemci için kapalıdır. */
+    cursor: idTextSchema(INVALID, 100).optional(),
     limit: z.number({ error: INVALID }).int({ error: INVALID }).min(1).max(50).default(20),
   })
   .strict();

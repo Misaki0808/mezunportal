@@ -63,7 +63,15 @@ export function MyAppointments({
         return;
       }
       setRole(next);
-      setItems((current) => (after ? [...current, ...result.data.items] : result.data.items));
+      // Arada durumu değişen kayıt sonraki grupta yeniden gelebilir; iki kez gösterilmez.
+      setItems((current) =>
+        after
+          ? [
+              ...current,
+              ...result.data.items.filter((item) => !current.some((seen) => seen.id === item.id)),
+            ]
+          : result.data.items,
+      );
       setCursor(result.data.nextCursor);
     } catch {
       setError('SERVER_UNEXPECTED');

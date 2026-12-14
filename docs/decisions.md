@@ -1505,3 +1505,5 @@ yalnız saat eklemek işe yaramıyordu; kural içeren ilk haftalık kayıt, sat�
 kaydetmeden önce söyler. Var olan satır (kapalı olan dahil) değişmez, boş kayıt satır kurmaz. Şema değişmedi.
 İnceleme sonrası (14 Ara): bildirim Kaydet'in hemen üstünde, sabit çubuktadır; kendiliğinden kurulan satırda firma sıralaması görünürlüğü
 kapalı başlar (açmak ayarlarda bilinçli tercih); süresi dolmuş istek öne alınmaz ve bekleyen sayılmaz.
+İkinci tur (14 Ara): haftalık kayıttan sonra firma kutusu sunucudaki tercihi gösterir (kaydedilmemiş elle seçime dokunulmaz);
+randevu listesinin imleci ilk sayfanın anını ve kaydın grubunu taşır, arada süresi dolan ya da süpürülen istek sıradakileri atlatmaz.

@@ -38,7 +38,7 @@ import { minutesToTime, timeToMinutes } from './time';
 type Result = Promise<ActionResult<unknown>>;
 export type MentorSettingsActions = {
   saveSettings: (input: SaveMentorSettingsInput) => Result;
-  saveAvailability: (input: SaveAvailabilityInput) => Result;
+  saveAvailability: (input: SaveAvailabilityInput) => Promise<ActionResult<MentorSettingsView>>;
   setPause: (input: SetPauseInput) => Result;
   /** Öğrenci mentorun "Mentorluğu bırak" / "Mentorluğa dön" tercihi (kart 572). */
   setActive: (input: SetMentorActiveInput) => Result;
@@ -114,6 +114,8 @@ export function MentorSettings({
   const [companyRankingVisible, setCompanyRankingVisible] = useState(
     settings?.companyRankingVisible ?? true,
   );
+  // Sunucuda olduğunu bildiğimiz son değer: kutu bundan farklıysa kullanıcının henüz kaydetmediği bir seçimi vardır.
+  const storedRanking = useRef(settings?.companyRankingVisible ?? true);
   const [paused, setPaused] = useState(Boolean(settings?.pausedUntil));
   const [pausedUntil, setPausedUntil] = useState(dateInput(settings?.pausedUntil ?? null));
   const [days, setDays] = useState(() => daysFromRules(initial));
@@ -250,7 +252,10 @@ export function MentorSettings({
     setFieldErrors({});
     void run('general', async () => {
       const result = await actions.saveSettings(input as SaveMentorSettingsInput);
-      if (result.ok) setHasProfile(true);
+      if (result.ok) {
+        setHasProfile(true);
+        storedRanking.current = companyRankingVisible;
+      }
       return result;
     });
   }
@@ -317,10 +322,15 @@ export function MentorSettings({
         const result = await actions.saveAvailability({ rules });
         if (result.ok) {
           setSavedRules(rules.length);
-          if (rules.length && !hasProfile) {
-            // Sunucu satırı firma görünürlüğü KAPALI kurdu; kutu açık kalırsa sonraki genel kayıt onu kendiliğinden açardı.
-            setCompanyRankingVisible(false);
+          const saved = result.data.settings;
+          if (saved) {
             setHasProfile(true);
+            // Kutu sunucudaki tercihi gösterir (yeni satırda kapalı, başka sekmede açılmışsa açık); yoksa sonraki genel kayıt onu
+            // kullanıcı görmeden değiştirirdi. Kaydedilmemiş elle seçime dokunulmaz.
+            const before = storedRanking.current;
+            const stored = saved.companyRankingVisible ?? before;
+            storedRanking.current = stored;
+            setCompanyRankingVisible((shown) => (shown === before ? stored : shown));
           }
         }
         return result;
