@@ -180,6 +180,40 @@ describe('slot seçici', () => {
     expect(screen.getByRole('button', { name: 'CV' })).toHaveFocus();
   });
 
+  it('gün ve saat grupları tek Tab durağıdır: ok, Home ve End odağı ve seçimi taşır; Enter göndermez', async () => {
+    const request = vi.fn().mockResolvedValue({ ok: true, data: {} });
+    const { user } = renderWithToasts(<SlotPicker list={slotList()} request={request} />);
+    const days = within(screen.getByRole('radiogroup', { name: 'Gün seç' })).getAllByRole('radio');
+    days[0]!.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(days[1]).toBeChecked();
+    expect(days[1]).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(days[0]).toBeChecked();
+    expect(days[0]).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(days[1]).toBeChecked();
+    await user.keyboard('{Home}');
+    await user.tab();
+    const ten = screen.getByRole('radio', { name: '10:00 saatini seç' });
+    const eleven = screen.getByRole('radio', { name: '11:00 saatini seç' });
+    expect(ten).toHaveFocus();
+    expect(ten).not.toBeChecked();
+    await user.keyboard('{ArrowRight}');
+    expect(eleven).toBeChecked();
+    expect(eleven).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(ten).toBeChecked();
+    expect(ten).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(eleven).toBeChecked();
+    // Enter odaktaki seçeneği seçer; isteği yalnız "İsteği gönder" yollar.
+    ten.focus();
+    await user.keyboard('{Enter}');
+    expect(ten).toBeChecked();
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it('gönderimde rıza eksik çıkarsa form kalır, açıklama ve forma dönen onay bağlantısı verilir', async () => {
     const request = vi.fn().mockResolvedValue({ ok: false, errorCode: 'CONSENT_REQUIRED' });
     const { user } = renderWithToasts(<SlotPicker list={slotList()} request={request} />);

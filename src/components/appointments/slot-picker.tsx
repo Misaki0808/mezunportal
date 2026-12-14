@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 
 import type { RequestAppointmentInput, SlotList } from '@/contracts/appointment';
 import { APPOINTMENT_NOTE_MAX, requestAppointmentSchema } from '@/contracts/appointment';
@@ -43,6 +44,60 @@ const chip = (selected: boolean) =>
   (selected ? 'border-primary bg-primary text-on-primary' : 'border-border-control bg-bg text-fg');
 
 /**
+ * Ok tuşlarını yerel radyo grubu işler. Home/End tarayıcıda yoktur; Enter de formu göndermek yerine odaktaki seçeneği
+ * seçer, çünkü istek yalnız "İsteği gönder" ile gitmeli.
+ */
+function radioKeys(event: KeyboardEvent<HTMLElement>) {
+  if (!['Home', 'End', 'Enter'].includes(event.key)) return;
+  const radios = [...event.currentTarget.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+  const target =
+    event.key === 'Home'
+      ? radios[0]
+      : event.key === 'End'
+        ? radios.at(-1)
+        : (event.target as HTMLInputElement);
+  if (!target) return;
+  event.preventDefault();
+  target.focus();
+  target.click();
+}
+
+/** Yonga görünümlü yerel radyo: tek Tab durağı tarayıcıdan gelir, dokunma hedefi yonganın tamamıdır. */
+function RadioChip({
+  name,
+  value,
+  checked,
+  onSelect,
+  accessibleName,
+  className,
+  children,
+}: {
+  name: string;
+  value: string;
+  checked: boolean;
+  onSelect: () => void;
+  accessibleName?: string;
+  className: string;
+  children: ReactNode;
+}) {
+  return (
+    <label
+      className={`${chip(checked)} relative inline-flex cursor-pointer items-center justify-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${className}`}
+    >
+      <Radio
+        name={name}
+        value={value}
+        checked={checked}
+        onChange={onSelect}
+        aria-label={accessibleName}
+        className="absolute inset-0 mt-0! size-full! opacity-0"
+      />
+      {children}
+    </label>
+  );
+}
+
+/**
  * Randevu talebi tek ekrandadır: en yakın gün ve görüşme biçimi (ikisi de varsa çevrimiçi) önceden seçili gelir; kalan yol
  * saat → (isteğe bağlı konu/not) → gönder. 390 px'te gün çipleri yatay kayar, dokunma hedefleri ≥ 44 px, ana eylem altta
  * yapışkan ve üstünde seçimin özeti. Talep yalnız sunucunun ürettiği slota yapılır; ekran ipucu verir.
@@ -53,6 +108,8 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
   const modesT = useTranslations('appointments.modes');
   const errors = useTranslations('errors.codes');
   const stateActions = useTranslations('ui.errorState.actions');
+  const dayName = useId();
+  const timeName = useId();
   const modeName = useId();
   const router = useRouter();
   const hydrated = useHydrated();
@@ -93,7 +150,7 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
   async function submit() {
     if (!slot || !effectiveMode) {
       setNeedSlot(true);
-      slotGroup.current?.querySelector<HTMLElement>('[role="radio"]')?.focus();
+      slotGroup.current?.querySelector<HTMLElement>('input[type="radio"]')?.focus();
       return;
     }
     const input = {
@@ -249,25 +306,23 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
           className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2"
           role="radiogroup"
           aria-label={t('pickDay')}
+          onKeyDown={radioKeys}
         >
-          {groups.map((group) => {
-            const selected = group.key === day?.key;
-            return (
-              <button
-                key={group.key}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => {
-                  setDayKey(group.key);
-                  setStartsAt(undefined);
-                }}
-                className={`${chip(selected)} min-h-12 shrink-0 px-4`}
-              >
-                {shortDayLabel(group.date)}
-              </button>
-            );
-          })}
+          {groups.map((group) => (
+            <RadioChip
+              key={group.key}
+              name={dayName}
+              value={group.key}
+              checked={group.key === day?.key}
+              onSelect={() => {
+                setDayKey(group.key);
+                setStartsAt(undefined);
+              }}
+              className="min-h-12 shrink-0 px-4"
+            >
+              {shortDayLabel(group.date)}
+            </RadioChip>
+          ))}
         </div>
       </fieldset>
 
@@ -282,27 +337,27 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
             className="grid grid-cols-4 gap-2 sm:grid-cols-6"
             role="radiogroup"
             aria-label={t('pickTime')}
+            onKeyDown={radioKeys}
             aria-invalid={needSlot || undefined}
             aria-describedby={needSlot ? slotErrorId : undefined}
           >
             {day.slots.map((item) => {
               const iso = new Date(item.startsAt).toISOString();
-              const selected = iso === startsAt;
               return (
-                <button
+                <RadioChip
                   key={iso}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  aria-label={t('timeLabel', { time: timeLabel(item.startsAt) })}
-                  onClick={() => {
+                  name={timeName}
+                  value={iso}
+                  checked={iso === startsAt}
+                  accessibleName={t('timeLabel', { time: timeLabel(item.startsAt) })}
+                  onSelect={() => {
                     setStartsAt(iso);
                     setNeedSlot(false);
                   }}
-                  className={`${chip(selected)} min-h-12`}
+                  className="min-h-12"
                 >
                   {timeLabel(item.startsAt)}
-                </button>
+                </RadioChip>
               );
             })}
           </div>
@@ -312,22 +367,23 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
       {slot && modes.length > 1 && (
         <fieldset className="mt-5 min-w-0">
           <legend className="mb-2 font-medium text-fg">{t('mode')}</legend>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('mode')}>
+          <div
+            className="flex flex-wrap gap-2"
+            role="radiogroup"
+            aria-label={t('mode')}
+            onKeyDown={radioKeys}
+          >
             {modes.map((value) => (
-              // Yerel radyo: tek Tab durağı ve ok tuşuyla seçim tarayıcıdan gelir; yonga onun etiketidir.
-              <label
+              <RadioChip
                 key={value}
-                className={`${chip(value === effectiveMode)} relative inline-flex min-h-11 cursor-pointer items-center px-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary`}
+                name={modeName}
+                value={value}
+                checked={value === effectiveMode}
+                onSelect={() => setMode(value)}
+                className="min-h-11 px-4"
               >
-                <Radio
-                  name={modeName}
-                  value={value}
-                  checked={value === effectiveMode}
-                  onChange={() => setMode(value)}
-                  className="absolute inset-0 mt-0! size-full! opacity-0"
-                />
                 {modesT(value)}
-              </label>
+              </RadioChip>
             ))}
           </div>
         </fieldset>

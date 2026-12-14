@@ -72,6 +72,30 @@ test('mentor kartından görüşme isteği üç dokunuşta gider (390)', async (
       for (const box of boxes) expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
+    // Gün ve saat grupları klavyeyle: tek Tab durağı; ok, Home, End odağı ve seçimi taşır; Enter göndermez.
+    const days = page.getByRole('radiogroup', { name: 'Gün seç' }).getByRole('radio');
+    await days.first().focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(days.nth(1)).toBeChecked();
+    await expect(days.nth(1)).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(days.last()).toBeChecked();
+    await expect(days.last()).toBeInViewport();
+    await page.keyboard.press('Home');
+    await expect(days.first()).toBeChecked();
+    await expect(days.first()).toBeInViewport();
+    const times = page.getByRole('radio', { name: /saatini seç/ });
+    await times.first().focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(times.nth(1)).toBeChecked();
+    await expect(times.nth(1)).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(times.last()).toBeChecked();
+    await page.keyboard.press('Home');
+    await expect(times.first()).toBeChecked();
+    await page.keyboard.press('Enter');
+    await expect(send).toBeVisible();
+    expect(await db.appointment.count({ where: pair })).toBe(0);
     // Dokunuş 2 ve 3: saat, gönder.
     await time.click();
     const online = page.getByRole('radio', { name: 'Çevrimiçi' });
