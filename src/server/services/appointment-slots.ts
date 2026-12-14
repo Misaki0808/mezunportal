@@ -109,6 +109,8 @@ type SlotOptions = {
   viewerBusy: readonly BusyInterval[];
   /** `false` yalnız talep doğrulamasında: dolu saati veritabanı kısıtı reddeder ve hata kodu ondan çıkar. */
   excludeBusy?: boolean;
+  /** Yalnız bu biçimlerden birinde açık saatler. Biçimi boş kural mentorun bütün biçimlerine açıktır. */
+  modes?: readonly MeetingModeName[];
   /** Mentor başına yalnız bu kadar en yakın saat üretilir. */
   limit?: number;
 };
@@ -121,7 +123,7 @@ export async function slotsByMentor(
   tx: Tx,
   mentors: readonly SlotMentor[],
   now: Date,
-  { viewerBusy, excludeBusy = true, limit }: SlotOptions,
+  { viewerBusy, excludeBusy = true, modes, limit }: SlotOptions,
 ) {
   const ids = mentors.map((mentor) => mentor.userId);
   const rules = await tx.availabilityRule.findMany({ where: { mentorId: { in: ids } } });
@@ -141,6 +143,7 @@ export async function slotsByMentor(
     mentors.map((mentor) => {
       const own = rulesOf.get(mentor.userId) ?? [];
       const full = fullMonths.get(mentor.userId)!;
+      const offered = mentor.meetingModes as MeetingModeName[];
       return [
         mentor.userId,
         {
@@ -154,7 +157,7 @@ export async function slotsByMentor(
               mode: rule.mode,
             })),
             sessionMinutes: mentor.sessionMinutes,
-            meetingModes: mentor.meetingModes as MeetingModeName[],
+            meetingModes: modes ? offered.filter((mode) => modes.includes(mode)) : offered,
             now,
             busy: [...(busyOf.get(mentor.userId) ?? []), ...viewerBusy],
             pausedUntil: mentor.pausedUntil,
