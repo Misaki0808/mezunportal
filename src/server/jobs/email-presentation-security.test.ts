@@ -84,6 +84,32 @@ it('onay listeyi, hatırlatma ilgili randevuyu açar; dış görüşme adresi d�
   }
 });
 
+it('uygulama dışı eylem adresi yerine güvenli randevu listesi kullanılır', () => {
+  for (const actionPath of [
+    '//outside.invalid/hatirlatma',
+    '/\\outside.invalid/hatirlatma',
+  ] as const) {
+    const result = decorateEmail(
+      {
+        to: 'test@example.invalid',
+        subject: 'Hatırlatma',
+        template: 'appointment.reminder',
+        idempotencyKey: 'reminder-origin-probe',
+        text: 'Randevun yaklaşıyor.',
+        actionPath,
+      },
+      app,
+    );
+
+    const document = new DOMParser().parseFromString(result.html!, 'text/html');
+    expect(document.querySelector('a.email-button')?.getAttribute('href')).toBe(
+      `${app}/randevular`,
+    );
+    expect(result.html).not.toContain('outside.invalid');
+    expect(result.text).not.toContain('outside.invalid');
+  }
+});
+
 // ---- Kilit ekranı politikası (kart 300): ön izleme (preheader) kişi adı, e-posta adresi, işveren adı ve gerekçe/not/mesaj
 // taşımaz; bunlar gövdede kalır. Konu satırında "reddedildi" yazılmamasıyla aynı gerekçe: kilit ekranında bağlamsız görünmesin.
 const secret = {

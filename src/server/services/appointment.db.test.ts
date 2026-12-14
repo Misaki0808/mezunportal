@@ -1429,6 +1429,55 @@ describe('okuma', () => {
     expect((await read()).canRequestAgain).toBe(false);
   });
 
+  it('ilerideki onaylı randevunun ayrıntısında yeni istek eylemi yok', async () => {
+    const h = harness();
+    const mentor = await mentorWith();
+    const mentee = await person();
+    const row = await ask(h, mentee, mentor);
+    await respondAppointment(h.deps, mentor, { decision: 'CONFIRM', appointmentId: row.id });
+    expect((await listSlots(h.deps, mentee, { mentorId: mentor })).slots.length).toBeGreaterThan(0);
+
+    const detail = await getAppointment(h.deps, mentee, { appointmentId: row.id });
+    expect(detail.startsAt.getTime()).toBeGreaterThan(NOW.getTime());
+    expect(detail).toMatchObject({ status: 'CONFIRMED', canRequestAgain: false });
+  });
+
+  it('bu ayın kapasitesi doluysa sonraki ayın saatleri açık olsa da ayrıntıda yeni istek yok', async () => {
+    const h = harness();
+    const mentor = await mentorWith({ capacity: 1 });
+    const mentee = await person();
+    const cancelled = await ask(h, mentee, mentor, WED_11);
+    await cancelAppointment(h.deps, mentee, { appointmentId: cancelled.id });
+    const booked = await ask(h, await person(), mentor);
+    await respondAppointment(h.deps, mentor, { decision: 'CONFIRM', appointmentId: booked.id });
+
+    const list = await listSlots(h.deps, mentee, { mentorId: mentor });
+    expect(list.slots[0]?.startsAt).toEqual(new Date('2030-07-03T07:00:00Z'));
+    const detail = await getAppointment(h.deps, mentee, { appointmentId: cancelled.id });
+    expect(detail).toMatchObject({ status: 'CANCELLED', canRequestAgain: false });
+  });
+
+  it('randevu ayrıntısı takvim etkinliği bilgisini kaydedilen etkinlik kimliğinden alır', async () => {
+    const h = harness({ calendar: null });
+    const mentor = await mentorWith();
+    const mentee = await person();
+    const row = await ask(h, mentee, mentor);
+    await respondAppointment(h.deps, mentor, { decision: 'CONFIRM', appointmentId: row.id });
+    const input = { appointmentId: row.id };
+    await setMeetLink(h.deps, mentor, { ...input, url: 'https://meet.example.invalid/manuel' });
+
+    expect(await getAppointment(h.deps, mentee, input)).toMatchObject({
+      meetUrl: 'https://meet.example.invalid/manuel',
+      calendarEventCreated: false,
+    });
+
+    await db.appointment.update({
+      where: { id: row.id },
+      data: { calendarEventId: 'sentetik-olay' },
+    });
+    expect((await getAppointment(h.deps, mentee, input)).calendarEventCreated).toBe(true);
+  });
+
   it('.ics: onaylı randevuda iki katılımcıya, içerikte e-posta yok; bekleyen/yabancı 404', async () => {
     const h = harness({ calendar: null });
     const mentor = await mentorWith();
