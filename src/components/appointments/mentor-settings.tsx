@@ -180,7 +180,10 @@ export function MentorSettings({
       undefined,
       t(next ? 'student.resumeDone' : 'student.leftDone'),
     );
-    if (ok) setIsActive(next);
+    if (ok) {
+      setIsActive(next);
+      setHasProfile(true);
+    }
   }
 
   function addQuickHours(preset: (typeof QUICK_HOURS)[number]) {
@@ -314,7 +317,11 @@ export function MentorSettings({
         const result = await actions.saveAvailability({ rules });
         if (result.ok) {
           setSavedRules(rules.length);
-          if (rules.length) setHasProfile(true);
+          if (rules.length && !hasProfile) {
+            // Sunucu satırı firma görünürlüğü KAPALI kurdu; kutu açık kalırsa sonraki genel kayıt onu kendiliğinden açardı.
+            setCompanyRankingVisible(false);
+            setHasProfile(true);
+          }
         }
         return result;
       },
@@ -357,6 +364,7 @@ export function MentorSettings({
     (sum, weekday) => sum + (days[weekday]!.on ? days[weekday]!.ranges.length : 0),
     0,
   );
+  const firstSave = !hasProfile && ruleCount > 0;
 
   return (
     <div
@@ -703,9 +711,20 @@ export function MentorSettings({
           </p>
         )}
         <p className="text-base text-fg-muted">{t('summary', { count: ruleCount })}</p>
-        {!hasProfile && <p className="text-base text-fg">{t('firstSave')}</p>}
         <ActionBar className="bg-bg pt-2 pb-2">
-          <Button size="lg" fullWidth loading={pending === 'weekly'} onClick={saveWeekly}>
+          {/* Bu kayıt ayar satırını kuracaksa (satır yok + en az bir aralık) sonucu düğmenin hemen üstünde söylenir. */}
+          {firstSave && (
+            <p id="first-save-notice" className="mb-2 text-sm text-fg">
+              {t('firstSave')}
+            </p>
+          )}
+          <Button
+            size="lg"
+            fullWidth
+            loading={pending === 'weekly'}
+            aria-describedby={firstSave ? 'first-save-notice' : undefined}
+            onClick={saveWeekly}
+          >
             {t('saveWeekly')}
           </Button>
         </ActionBar>

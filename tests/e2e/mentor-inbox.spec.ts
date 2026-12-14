@@ -82,6 +82,9 @@ test('mezun: saati yoksa uyarılır, ana sayfadan üç dokunuşla saat açar', a
   await db.appointment.deleteMany({ where: openFor(mentor.id) });
   const rules = await db.availabilityRule.findMany({ where: { mentorId: mentor.id } });
   await db.availabilityRule.deleteMany({ where: { mentorId: mentor.id } });
+  // Ayar satırı da yok: kaydın mentoru listeye çıkaracağı bildirim bu yolda görünür.
+  const profile = await db.mentorProfile.findUnique({ where: { userId: mentor.id } });
+  await db.mentorProfile.deleteMany({ where: { userId: mentor.id } });
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await loginAs(page, 'alumniMentor');
@@ -99,11 +102,20 @@ test('mezun: saati yoksa uyarılır, ana sayfadan üç dokunuşla saat açar', a
     await expect(preset).toBeInViewport({ ratio: 1 });
     await preset.click();
     await expect(page.getByText('Saatler eklendi. Kaydetmeyi unutma.')).toBeVisible();
-    // 3: sabit çubuktaki kaydet.
+    // 3: sabit çubuktaki kaydet; sonucu söyleyen bildirim hemen üstünde, kaydırmadan.
     await expect(save).toBeInViewport({ ratio: 1 });
+    const notice = page.getByText(/İstediğin an Mentorluk ayarlarından kapatabilirsin/);
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    const [noticeBox, saveBox] = [(await notice.boundingBox())!, (await save.boundingBox())!];
+    expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(saveBox.y);
+    expect(saveBox.y - (noticeBox.y + noticeBox.height)).toBeLessThan(24);
     await save.click();
     await expect(page.getByText('Kaydedildi.', { exact: true })).toBeVisible();
     expect(await db.availabilityRule.count({ where: { mentorId: mentor.id } })).toBe(5);
+    await expect(notice).toHaveCount(0);
+    expect(
+      (await db.mentorProfile.findUnique({ where: { userId: mentor.id } }))?.companyRankingVisible,
+    ).toBe(false);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
@@ -113,5 +125,7 @@ test('mezun: saati yoksa uyarılır, ana sayfadan üç dokunuşla saat açar', a
   } finally {
     await db.availabilityRule.deleteMany({ where: { mentorId: mentor.id } });
     if (rules.length) await db.availabilityRule.createMany({ data: rules });
+    await db.mentorProfile.deleteMany({ where: { userId: mentor.id } });
+    if (profile) await db.mentorProfile.create({ data: profile });
   }
 });

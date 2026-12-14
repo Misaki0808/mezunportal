@@ -1035,7 +1035,7 @@ describe('randevularım', () => {
       <MyAppointments
         initial={page([
           view({ id: 'a1', status: 'CONFIRMED', ...inDays(3) }),
-          view({ id: 'a2', status: 'REQUESTED', ...inDays(4) }),
+          view({ id: 'a2', status: 'REQUESTED', ...inDays(4), expiresAt: inDays(2).startsAt }),
           view({ id: 'a3', status: 'COMPLETED' }),
           view({ id: 'a4', status: 'DECLINED', ...inDays(5) }),
         ])}
@@ -1315,6 +1315,8 @@ it('sunucudan Bitiş alanına dönen hata doğru günün doğru alanına ve oda�
 
 describe('mentor hızlı yolu (kart 628)', () => {
   const bar = () => document.querySelector<HTMLElement>('[data-action-bar]');
+  /** Yanıt süresi henüz dolmamış istek. */
+  const open = { expiresAt: inDays(2).startsAt };
 
   it('bekleyen istekte Onayla ve Reddet telefonun eylem çubuğundadır; öğrencide çubuk yoktur', () => {
     const mentor = renderUi(<AppointmentDetail appointment={view()} actions={detailActions()} />);
@@ -1346,8 +1348,8 @@ describe('mentor hızlı yolu (kart 628)', () => {
 
   it('mentor listesinde bekleyen istekler sayısıyla ayrı ve en üstte; devamı olabiliyorsa "+"', () => {
     const items = [
-      view({ id: 'r1', ...inDays(3) }),
-      view({ id: 'r2', ...inDays(4) }),
+      view({ id: 'r1', ...inDays(3), ...open }),
+      view({ id: 'r2', ...inDays(4), ...open }),
       view({ id: 'c1', status: 'CONFIRMED', ...inDays(1) }),
     ];
     const list = vi.fn();
@@ -1378,7 +1380,7 @@ describe('mentor hızlı yolu (kart 628)', () => {
   it('giden görünümünde istekler ayrılmaz', () => {
     renderUi(
       <MyAppointments
-        initial={{ items: [view({ role: 'MENTEE', ...inDays(3) })], nextCursor: null }}
+        initial={{ items: [view({ role: 'MENTEE', ...inDays(3), ...open })], nextCursor: null }}
         initialRole="MENTEE"
         showSettings={false}
         list={vi.fn()}
@@ -1429,16 +1431,75 @@ describe('mentor hızlı yolu (kart 628)', () => {
     expect(rules).toHaveLength(5);
   });
 
-  it('ayar satırı yoksa kaydın mentoru listeye çıkaracağı önceden söylenir', async () => {
+  const notice = /İstediğin an Mentorluk ayarlarından kapatabilirsin/;
+  const save = () => screen.getByRole('button', { name: 'Haftalık saatleri kaydet' });
+  const companyRanking = () =>
+    screen.getByRole('switch', { name: /Firmalar beni sıralamada görebilsin/ });
+  const saturday = () => screen.getByRole('button', { name: 'Cumartesi 10.00–13.00' });
+
+  it('ilk dolu kayıtta sonuç Kaydet ile aynı çubukta söylenir; satır firma görünürlüğü kapalı kurulur', async () => {
     const actions = settingsActions();
     const { user } = renderUi(
       <MentorSettings initial={settingsView({ settings: null, rules: [] })} actions={actions} />,
     );
-    const hint = /öğrenciler seni mentor listesinde görür/;
-    expect(screen.getByText(hint)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cumartesi 10.00–13.00' }));
-    await user.click(screen.getByRole('button', { name: 'Haftalık saatleri kaydet' }));
+    // Boş kayıt satır kurmaz: bildirim de yoktur.
+    expect(screen.queryByText(notice)).toBeNull();
+    expect(save()).not.toHaveAttribute('aria-describedby');
+    await user.click(saturday());
+    expect(within(bar()!).getByText(notice)).toBeInTheDocument();
+    expect(save()).toHaveAccessibleDescription(notice);
+    expect(companyRanking()).toBeChecked();
+    await user.click(save());
     await screen.findByText('Kaydedildi.');
-    expect(screen.queryByText(hint)).toBeNull();
+    expect(screen.queryByText(notice)).toBeNull();
+    // Kutu sunucuyla aynı: sonraki genel kayıt görünürlüğü kendiliğinden açmaz.
+    expect(companyRanking()).not.toBeChecked();
+  });
+
+  it('ayar satırı varken bildirim çıkmaz ve firma tercihine dokunulmaz', async () => {
+    const actions = settingsActions();
+    const { user } = renderUi(
+      <MentorSettings initial={settingsView({ rules: [] })} actions={actions} />,
+    );
+    await user.click(saturday());
+    expect(screen.queryByText(notice)).toBeNull();
+    await user.click(save());
+    await screen.findByText('Kaydedildi.');
+    expect(companyRanking()).toBeChecked();
+  });
+
+  it('“Mentorluğu bırak” satırı kurduktan sonra bildirim çıkmaz', async () => {
+    const actions = settingsActions();
+    const { user } = renderUi(
+      <MentorSettings
+        initial={settingsView({ studentMentor: true, settings: null, rules: [] })}
+        actions={actions}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Mentorluğu bırak' }));
+    await screen.findByRole('button', { name: /Mentorluğa dön/ });
+    await user.click(saturday());
+    expect(screen.queryByText(notice)).toBeNull();
+  });
+
+  it('süresi dolmuş istek bekleyen grubuna girmez', () => {
+    renderUi(
+      <MyAppointments
+        initial={{
+          items: [
+            view({ id: 'gecerli', ...inDays(3), ...open }),
+            view({ id: 'dolmus', ...inDays(2), expiresAt: inDays(-1).startsAt }),
+          ],
+          nextCursor: null,
+        }}
+        initialRole="MENTOR"
+        showSettings
+        list={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByRole('heading', { level: 2 }).map((item) => item.textContent)).toEqual([
+      'Yanıt bekleyen istekler (1)',
+      'Geçmiş',
+    ]);
   });
 });

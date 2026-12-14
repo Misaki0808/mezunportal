@@ -852,21 +852,25 @@ export async function listMyAppointments(
     const cursor = parsed.cursor
       ? await tx.appointment.findFirst({
           where: { AND: [scope, { id: parsed.cursor }] },
-          select: { id: true, status: true, startsAt: true },
+          select: { id: true, status: true, startsAt: true, expiresAt: true },
         })
       : null;
     if (parsed.cursor && !cursor) return { items: [], nextCursor: null };
     const cursorGroup = cursor
-      ? cursor.status === 'REQUESTED'
+      ? cursor.status === 'REQUESTED' && !isExpired(cursor.expiresAt, now)
         ? 0
         : cursor.startsAt >= now
           ? 1
           : 2
       : 0;
+    // Süresi dolmuş ama henüz süpürülmemiş istek yanıtlanamaz: öne alınmaz, yoksa ilk sayfayı doldurup geçerli isteği dışarı iter.
+    const notAnswerable: Prisma.AppointmentWhereInput = {
+      OR: [{ status: { not: 'REQUESTED' } }, { expiresAt: { lte: now } }],
+    };
     const groups: { where: Prisma.AppointmentWhereInput; direction: 'asc' | 'desc' }[] = [
-      { where: { status: 'REQUESTED' }, direction: 'asc' },
-      { where: { status: { not: 'REQUESTED' }, startsAt: { gte: now } }, direction: 'asc' },
-      { where: { status: { not: 'REQUESTED' }, startsAt: { lt: now } }, direction: 'desc' },
+      { where: { status: 'REQUESTED', expiresAt: { gt: now } }, direction: 'asc' },
+      { where: { AND: [notAnswerable, { startsAt: { gte: now } }] }, direction: 'asc' },
+      { where: { AND: [notAnswerable, { startsAt: { lt: now } }] }, direction: 'desc' },
     ];
     const rows: AppointmentRow[] = [];
     for (const [index, group] of groups.entries()) {

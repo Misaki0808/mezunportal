@@ -31,6 +31,8 @@ import {
   type AppointmentDeps,
 } from './appointment';
 import { createRecordingNotifier } from './appointment-notifier';
+import { companyMentorRanking } from './company-mentors';
+import { countPendingRequests } from './home';
 import { correctMembership } from './admin-users';
 import { loadActor } from '../permissions/actor';
 import { searchMentors } from './mentor-directory';
@@ -383,6 +385,60 @@ describe('öğrenci mentor (kart 572)', () => {
     await setMentorActive(h.deps, alumnus, { isActive: false });
     expect((await saveAvailability(h.deps, alumnus, wedRules)).settings?.isActive).toBe(false);
     await expectCode(listSlots(h.deps, mentee, { mentorId: alumnus }), 'RESOURCE_NOT_FOUND');
+  });
+
+  it('saat kaydının kurduğu satır firma sıralamasında görünmez; var olan firma tercihi değişmez', async () => {
+    const h = harness();
+    const viewer = await person();
+    const ranked = async () =>
+      (await companyMentorRanking(db, viewer, inst.deptA1)).map((row) => row.id);
+    const fresh = await person('ALUMNI');
+    await saveAvailability(h.deps, fresh, wedRules);
+    expect(await db.mentorProfile.findUniqueOrThrow({ where: { userId: fresh } })).toMatchObject({
+      isActive: true,
+      companyRankingVisible: false,
+    });
+    expect(await ranked()).not.toContain(fresh);
+    // Ayar kaydıyla açık seçim yapan mentor görünür; sonraki saat kaydı tercihi korur.
+    const chosen = await mentorWith();
+    await saveAvailability(h.deps, chosen, wedRules);
+    expect(await ranked()).toContain(chosen);
+  });
+
+  it('süresi dolmuş istekler ilk sayfayı doldurup geçerli isteği dışarı itemez, sayaca girmez', async () => {
+    const h = harness();
+    const mentor = await mentorWith();
+    const expired: string[] = [];
+    for (let index = 0; index < 20; index += 1) {
+      const startsAt = new Date(NOW.getTime() + DAY + index * HOUR);
+      const row = await db.appointment.create({
+        data: {
+          mentorId: mentor,
+          menteeId: await person(),
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + HOUR / 2),
+          mode: 'ONLINE',
+          status: 'REQUESTED',
+          expiresAt: new Date(NOW.getTime() - HOUR),
+        },
+      });
+      expired.push(row.id);
+    }
+    const valid = await ask(h, await person(), mentor);
+    for (const statuses of [['REQUESTED' as const], undefined]) {
+      const input = { role: 'MENTOR' as const, ...(statuses ? { statuses } : {}) };
+      const first = await listMyAppointments(h.deps, mentor, input);
+      expect(first.items[0]!.id).toBe(valid.id);
+      const second = await listMyAppointments(h.deps, mentor, {
+        ...input,
+        cursor: first.nextCursor!,
+      });
+      expect([...first.items, ...second.items].map((item) => item.id)).toEqual([
+        valid.id,
+        ...expired,
+      ]);
+    }
+    expect(await countPendingRequests(db, mentor, NOW)).toBe(1);
   });
 
   it('gelen kutusu sorgusu yalnız kendi mentorluk randevularını verir; bekleyenler önce', async () => {

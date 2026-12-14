@@ -3084,7 +3084,7 @@
         "added": "Saatler eklendi. Kaydetmeyi unutma.",
         "already": "Bu saatler zaten açık."
       },
-      "firstSave": "Saatlerini kaydedince öğrenciler seni mentor listesinde görür ve randevu isteyebilir.",
+      "firstSave": "Kaydedince öğrenciler seni mentor listesinde görüp randevu isteyebilir. İstediğin an Mentorluk ayarlarından kapatabilirsin.",
       "dayOn": "{day} günü müsait",
       "addRange": "Saat aralığı ekle",
       "removeRange": "Aralığı sil",

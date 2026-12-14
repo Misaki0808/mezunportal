@@ -30,7 +30,8 @@ export async function setMentorProfileActive(
 
 /**
  * Saat açan mentorun ayar satırı yoksa önerilen değerlerle AÇIK bir satır kurar (kart 628): satırı olmayan mentor dizinde
- * görünmez, yani saat eklemek tek başına işe yaramıyordu. Var olan satıra (kapalı olan dahil) dokunulmaz.
+ * görünmez, yani saat eklemek tek başına işe yaramıyordu. Var olan satıra (kapalı olan dahil) dokunulmaz. Kullanıcı görmediği
+ * bir şeye açılmaz: firma sıralaması bu satırda KAPALI başlar, açmak ayarlardaki bilinçli tercihtir.
  */
 export async function ensureMentorProfile(tx: Tx, userId: string): Promise<void> {
   await tx.mentorProfile.createMany({
@@ -38,6 +39,7 @@ export async function ensureMentorProfile(tx: Tx, userId: string): Promise<void>
       {
         userId,
         isActive: true,
+        companyRankingVisible: false,
         monthlyCapacity: MENTOR_SETTINGS_DEFAULTS.monthlyCapacity,
         sessionMinutes: MENTOR_SETTINGS_DEFAULTS.sessionMinutes,
         meetingModes: [...MENTOR_SETTINGS_DEFAULTS.meetingModes],

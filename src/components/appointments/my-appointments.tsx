@@ -73,8 +73,11 @@ export function MyAppointments({
     }
   }
 
+  // Süresi dolan istek yanıtlanamaz: bekleyen ya da yaklaşan sayılmaz (sunucu da öne almaz).
   const isUpcoming = (item: AppointmentPage['items'][number]) =>
-    (item.status === 'REQUESTED' || item.status === 'CONFIRMED') &&
+    (item.status === 'CONFIRMED' ||
+      (item.status === 'REQUESTED' &&
+        !(item.expiresAt && new Date(item.expiresAt).getTime() <= now))) &&
     new Date(item.endsAt).getTime() >= now;
   // Mentorun yanıtlaması gereken istekler ayrı gruptur (kart 628); sunucu onları listenin başında verir.
   const isRequest = (item: AppointmentPage['items'][number]) =>
