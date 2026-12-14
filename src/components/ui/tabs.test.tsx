@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderUi } from '@/test/render';
 
+import messages from '../../../messages/tr.json';
 import { Tabs } from './tabs';
 
 const items = [
@@ -11,6 +14,8 @@ const items = [
   { id: 'b', label: 'Deneyim', content: <p>B içeriği</p> },
   { id: 'c', label: 'Eğitim', content: <p>C içeriği</p> },
 ];
+
+const moreItems = [...items, { id: 'd', label: 'Mentorlar', content: <p>D içeriği</p> }];
 
 describe('Tabs', () => {
   it('liste adlandırılır; seçili sekme aria-selected ve panelle etiketlidir', () => {
@@ -50,20 +55,34 @@ describe('Tabs', () => {
   });
 
   it('dar şeritte üç sekmeye kadar sekmeler eşit genişler, daha fazlası kaydırma durakları kullanır', () => {
-    const more = [...items, { id: 'd', label: 'Mentorlar', content: <p>D içeriği</p> }];
     const { rerender } = renderUi(<Tabs label="Profil" items={items} />);
     const list = screen.getByRole('tablist');
     expect(list).not.toHaveClass('snap-x');
     expect(screen.getByRole('tab', { name: 'Eğitim' })).toHaveClass('flex-1');
 
-    rerender(<Tabs label="Profil" items={more} />);
+    rerender(<Tabs label="Profil" items={moreItems} />);
     expect(list).toHaveClass('snap-x', 'snap-mandatory');
     expect(screen.getByRole('tab', { name: 'Mentorlar' })).toHaveClass('snap-start');
   });
 
+  it('sunucu çiziminde dar şerit oklarının yeri ayrılır, geniş şeritte satır gizlenir', () => {
+    const serverMarkup = document.createElement('div');
+    serverMarkup.innerHTML = renderToString(
+      <NextIntlClientProvider locale="tr" messages={messages} timeZone="Europe/Istanbul">
+        <Tabs label="Profil" items={moreItems} />
+      </NextIntlClientProvider>,
+    );
+    const controls = serverMarkup.querySelector('[role="group"][aria-label="Profil"]');
+
+    expect(controls).not.toBeNull();
+    expect(controls?.querySelectorAll('button')).toHaveLength(2);
+    expect(controls).toHaveClass('invisible', '@2xl:hidden');
+    expect(controls).not.toHaveClass('hidden');
+    expect(controls?.closest('[class~="@container"]')).toBeTruthy();
+  });
+
   it('kaydırma ipucu şeridi ilerletir; klavyeyle seçim gizli sekmeyi odağıyla birlikte gösterir', async () => {
-    const more = [...items, { id: 'd', label: 'Mentorlar', content: <p>D içeriği</p> }];
-    const { user } = renderUi(<Tabs label="Profil" items={more} />);
+    const { user } = renderUi(<Tabs label="Profil" items={moreItems} />);
     const list = screen.getByRole('tablist');
     const selected = screen.getByRole('tab', { name: 'Hakkında' });
     const last = screen.getByRole('tab', { name: 'Mentorlar' });
@@ -78,12 +97,16 @@ describe('Tabs', () => {
 
     fireEvent.scroll(list);
     expect(list.parentElement?.querySelector('[data-tabs-fade=end]')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Önceki sekmeler' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    const next = screen.getByRole('button', { name: 'Sonraki sekmeler' });
+    const previous = screen.getByRole('button', { name: messages.ui.tabs.previous });
+    const next = screen.getByRole('button', { name: messages.ui.tabs.next });
+    expect(previous).toHaveAttribute('aria-disabled', 'true');
+    expect(previous).toHaveAttribute('tabindex', '-1');
+    expect(next).toHaveAttribute('tabindex', '-1');
     expect(next).toHaveAttribute('aria-controls', list.id);
+    selected.focus();
+    await user.tab();
+    expect(screen.getByRole('tabpanel', { name: 'Hakkında' })).toHaveFocus();
+
     await user.click(next);
     expect(scrollTo).toHaveBeenCalledWith({ left: 200 });
     expect(selected).toHaveAttribute('aria-selected', 'true');
