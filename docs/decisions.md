@@ -1528,3 +1528,15 @@ Fotoğraf yazımındaki kullanıcı kilidi ve artan zaman damgası tüm rıza be
 Karar zamanı, veritabanı oturumunun saat diliminden bağımsız olarak UTC yazılır.
 Eski bir eşitlikte geri alma erişimi kapatır ve süpürme fotoğraf dosyalarını siler.
 Rıza günlüğü yalnız eklenen kayıtları korur. [PostgreSQL işlem görünürlüğü](https://www.postgresql.org/docs/16/transaction-iso.html#XACT-READ-COMMITTED)
+
+## 2026-12-14 · Öğrencinin kendi randevusuyla çakışan saat açık sayılmaz; kartta tek ileti eylemi
+
+Öğrencinin bir mentora bekleyen talebi varken başka mentorda aynı saat açık görünüyor, gönderince "başkası tarafından
+alındı" deniyordu. Veritabanı aynı öğrenciye çakışan iki randevuyu zaten reddeder; artık saat hesabı bakan kişinin açık
+randevularını (onaylı ya da süresi dolmamış talep) da dolu sayar. Kural tek yardımcıdadır (`viewerBusyOf`), form, kart,
+profil ve ana sayfa önerisi aynı yerden okur. Yarışta yine yakalanırsa kod ayrıdır (`APPOINTMENT_MENTEE_OVERLAP`); mentorun
+saati doluysa `APPOINTMENT_SLOT_TAKEN` kalır. Yalnız kişinin randevu **aldığı** kayıtlar sayılır; öğrenci mentorun verdiği
+görüşmeler sayılmaz (veritabanı da reddetmez).
+
+Mentor kartında "İletişim iste" ile "Mesaj gönder" yan yana durmaz: yazılabiliyorsa "Mesaj gönder", yazılamıyorsa ve
+mentorun talebe açık alanı varsa "İletişim iste". Profil sayfası ikisini de tutar.

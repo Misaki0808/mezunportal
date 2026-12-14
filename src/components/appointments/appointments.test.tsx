@@ -1170,19 +1170,27 @@ describe('randevularım', () => {
   });
 });
 
-it('inceleyici: SLOT_TAKEN sonrası eski seçimi bırakır ve sunucunun slot listesini yeniler', async () => {
-  const request = vi.fn().mockResolvedValue({ ok: false, errorCode: 'APPOINTMENT_SLOT_TAKEN' });
-  const { user } = renderWithToasts(<SlotPicker list={slotList()} request={request} />);
-  await user.click(screen.getByRole('radio', { name: '11:00 saatini seç' }));
-  await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
-  expect(await screen.findByText(/başkası tarafından alındı/)).toBeInTheDocument();
-  expect(router.refresh).toHaveBeenCalledTimes(1);
-  expect(screen.queryByRole('radio', { name: '11:00 saatini seç' })).not.toBeInTheDocument();
-  await waitFor(() => expect(screen.getByRole('button', { name: 'İsteği gönder' })).toBeEnabled());
-  await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
-  expect(request).toHaveBeenCalledTimes(1);
-  expect(screen.getByText('Önce bir saat seç.')).toBeVisible();
-});
+it.each([
+  ['APPOINTMENT_SLOT_TAKEN', /başkası tarafından alındı/],
+  ['APPOINTMENT_MENTEE_OVERLAP', /O saatte başka bir randevun var/],
+])(
+  'inceleyici: %s sonrası eski seçimi bırakır ve sunucunun slot listesini yeniler',
+  async (errorCode, message) => {
+    const request = vi.fn().mockResolvedValue({ ok: false, errorCode });
+    const { user } = renderWithToasts(<SlotPicker list={slotList()} request={request} />);
+    await user.click(screen.getByRole('radio', { name: '11:00 saatini seç' }));
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('radio', { name: '11:00 saatini seç' })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'İsteği gönder' })).toBeEnabled(),
+    );
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Önce bir saat seç.')).toBeVisible();
+  },
+);
 it('inceleyici: bekleyen sekme geçişinde ikinci tıklama listeyi yanlış rolle etiketleyemez', async () => {
   let release!: (value: unknown) => void;
   const list = vi.fn().mockImplementation(
