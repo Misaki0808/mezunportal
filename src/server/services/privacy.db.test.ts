@@ -6,7 +6,7 @@ import { createTestAuth, signInWithMagicLink } from '@/test/auth';
 import { createLocalStorage } from '../external/storage/local';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { dataExportSchema } from '@/contracts/privacy';
+import { CONSENT_DOCUMENTS, dataExportSchema } from '@/contracts/privacy';
 import { isCodedError } from '@/lib/errors';
 import { createTestPrisma } from '@/test/db';
 import { addMembership, createInstitution, createUser } from '@/test/fixtures';
@@ -55,6 +55,34 @@ async function person() {
 }
 
 describe('rıza', () => {
+  it('eşzamanlı toplu kararlar her belge için önceki milisaniyeyi kesin olarak geçer', async () => {
+    const userId = await createUser(prisma);
+    const previousAt = new Date(Date.now() + 60_000);
+    const decisions = CONSENT_DOCUMENTS.map((documentType) => ({
+      documentType,
+      version: V1[documentType],
+      granted: true,
+    }));
+    await prisma.consent.createMany({
+      data: decisions.map((decision) => ({ ...decision, userId, createdAt: previousAt })),
+    });
+
+    await Promise.all([
+      recordConsents(prisma, userId, decisions, V1),
+      recordConsents(prisma, userId, decisions, V1),
+    ]);
+
+    const rows = await prisma.consent.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+    });
+    for (const documentType of CONSENT_DOCUMENTS) {
+      expect(
+        rows.filter((row) => row.documentType === documentType).map((row) => row.createdAt),
+      ).toEqual([0, 1, 2].map((offset) => new Date(previousAt.getTime() + offset)));
+    }
+  });
+
   it('zorunlu onaylar kaydedilince kilit açılır; her karar yeni satırdır', async () => {
     const userId = await createUser(prisma);
     expect((await getConsentState(prisma, userId, V1)).blocking).toBe(true);

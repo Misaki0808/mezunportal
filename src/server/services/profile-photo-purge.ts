@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { PrismaClient } from '@/generated/prisma/client';
 import type { StorageAdapter } from '../external/storage';
+import { latestConsentOrder } from './consent-records';
 import { eraseProfilePhoto } from './profile-photo-erasure';
 
 /**
@@ -32,10 +33,23 @@ export async function purgeProfilePhotos(db: PrismaClient, storage: StorageAdapt
           if (!photo) return false;
           const consent = await tx.consent.findFirst({
             where: { userId: row.userId, documentType: 'PROFILE_PHOTO_VISIBILITY' },
-            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-            select: { granted: true },
+            orderBy: latestConsentOrder,
+            select: { granted: true, createdAt: true },
           });
           if (!owner.deletedAt && consent?.granted) return false;
+          // Eski eşit zamanlı karar görünürlüğü kapatır. Silme için kesin bir geri alma gerekir.
+          if (!owner.deletedAt && consent) {
+            const tiedGrant = await tx.consent.findFirst({
+              where: {
+                userId: row.userId,
+                documentType: 'PROFILE_PHOTO_VISIBILITY',
+                createdAt: consent.createdAt,
+                granted: true,
+              },
+              select: { id: true },
+            });
+            if (tiedGrant) return false;
+          }
           await eraseProfilePhoto(tx, storage, row.userId);
           return true;
         });

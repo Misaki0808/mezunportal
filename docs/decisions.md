@@ -1485,3 +1485,10 @@ gün önceden seçilidir; mentor iki biçimi de sunuyorsa **Çevrimiçi** önced
 alan açmaz; seçilen konu mentora giden notun ilk satırıdır (şema ve sunucu kuralları değişmez, not sınırı 500 kalır). Saat
 bilerek önceden seçilmez: hangi saate istek gideceğine kullanıcı karar verir. Boş durumda mesajlaşma kuralları izin veriyorsa
 ana eylem mesajdır; dar mentor kartında da "Randevu iste" görünür.
+
+## 2026-12-14 · Rıza kararlarının sırası (kart 630)
+
+Milisaniye çözünürlüğünde aynı anda görünen iki rıza kararında kimlik sırası yazım sırasını göstermez.
+Fotoğraf yazımındaki kullanıcı kilidi ve artan zaman damgası tüm rıza belgeleri için kullanılır.
+Eski bir eşitlikte geri alma erişimi kapatır. Fotoğrafın fiziksel temizliği için kesin geri alma gerekir.
+Rıza günlüğü yalnız eklenen kayıtları korur. [PostgreSQL işlem görünürlüğü](https://www.postgresql.org/docs/16/transaction-iso.html#XACT-READ-COMMITTED)

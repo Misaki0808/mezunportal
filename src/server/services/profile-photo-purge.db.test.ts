@@ -82,6 +82,33 @@ it('rıza kapandıktan sonra depolama arızası sürerse sonraki işte idempoten
   expect(await purgeProfilePhotos(scoped, storage)).toEqual({ scanned: 0, removed: 0, failed: 0 });
 });
 
+it('eski onay ve geri alma aynı milisaniyedeyse süpürme fotoğrafı silmez', async () => {
+  const userId = await createUser(db);
+  const storage = createMemoryStorage();
+  const keys = await seedPhoto(userId, storage);
+  const createdAt = new Date('2026-11-12T10:00:00.000Z');
+  await db.consent.createMany({
+    data: [
+      { id: '00000000-0000-7000-8000-000000000631', granted: true },
+      { id: 'ffffffff-ffff-7000-8000-000000000631', granted: false },
+    ].map((decision) => ({
+      ...decision,
+      userId,
+      documentType: 'PROFILE_PHOTO_VISIBILITY',
+      version,
+      createdAt,
+    })),
+  });
+
+  expect(await purgeProfilePhotos(scopedDb([userId]), storage)).toEqual({
+    scanned: 1,
+    removed: 0,
+    failed: 0,
+  });
+  expect(storage.files.has(keys.largeKey)).toBe(true);
+  expect(storage.files.has(keys.smallKey)).toBe(true);
+});
+
 it('son verilmiş rızayı sürümden bağımsız korur; geri alımı, yokluğu ve silinmiş hesapları temizler', async () => {
   const storage = createMemoryStorage();
   const [active, stale, missing, deleted, revoked] = await Promise.all(
