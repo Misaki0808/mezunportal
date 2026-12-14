@@ -74,7 +74,18 @@ test('mentor kartından görüşme isteği üç dokunuşta gider (390)', async (
     }
     // Dokunuş 2 ve 3: saat, gönder.
     await time.click();
-    await expect(page.getByRole('radio', { name: 'Çevrimiçi' })).toBeChecked();
+    const online = page.getByRole('radio', { name: 'Çevrimiçi' });
+    const inPerson = page.getByRole('radio', { name: 'Yüz yüze' });
+    await expect(online).toBeChecked();
+    // Biçim grubu klavyeyle: ok tuşu odağı ve seçimi birlikte taşır; dokunma hedefi yonganın tamamıdır.
+    const target = page.locator('label').filter({ has: inPerson });
+    expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await online.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(inPerson).toBeChecked();
+    await expect(inPerson).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(online).toBeChecked();
     await send.click();
     await expect(page.getByRole('heading', { name: 'Talebin gönderildi' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Randevularıma git' })).toHaveAttribute(

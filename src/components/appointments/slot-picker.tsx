@@ -15,12 +15,14 @@ import {
   EmptyState,
   Field,
   PageHeader,
+  Radio,
   Textarea,
   buttonClasses,
   useAction,
   ActionBar,
 } from '@/components/ui';
 import type { ErrorCode } from '@/lib/errors';
+import { withReturnPath } from '@/lib/return-path';
 import { userTextLength } from '@/lib/user-text';
 
 import { dayLabel, groupSlotsByDay, shortDayLabel, timeLabel } from './time';
@@ -50,6 +52,8 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
   const formText = useTranslations('formText');
   const modesT = useTranslations('appointments.modes');
   const errors = useTranslations('errors.codes');
+  const stateActions = useTranslations('ui.errorState.actions');
+  const modeName = useId();
   const router = useRouter();
   const hydrated = useHydrated();
   const [rejected, setRejected] = useState<{ source: SlotList['slots']; startsAt: string[] }>();
@@ -144,7 +148,16 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
       ? { href: '/randevular', label: t('sentAction') }
       : error === 'APPOINTMENT_CAPACITY_FULL' || error === 'APPOINTMENT_MENTOR_UNAVAILABLE'
         ? { href: '/mentorlar', label: t('findMentor') }
-        : null;
+        : error === 'CONSENT_REQUIRED'
+          ? {
+              // Onaydan sonra aynı forma dönülür.
+              href: withReturnPath('/onay', `/randevu-al/${list.mentor.userId}`),
+              label: stateActions('consent'),
+            }
+          : null;
+  // Kataloğun kapasite metni onay veren mentora seslenir; burada isteyen kişiye mentorun kapasitesi anlatılır.
+  const errorText =
+    error && (error === 'APPOINTMENT_CAPACITY_FULL' ? t('capacityFull') : errors(error));
 
   if (done) {
     return (
@@ -181,7 +194,7 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
         {header}
         {error && (
           <p role="alert" className="mt-4 text-base text-danger">
-            {errors(error)}
+            {errorText}
           </p>
         )}
         <EmptyState
@@ -301,16 +314,20 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
           <legend className="mb-2 font-medium text-fg">{t('mode')}</legend>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('mode')}>
             {modes.map((value) => (
-              <button
+              // Yerel radyo: tek Tab durağı ve ok tuşuyla seçim tarayıcıdan gelir; yonga onun etiketidir.
+              <label
                 key={value}
-                type="button"
-                role="radio"
-                aria-checked={value === effectiveMode}
-                onClick={() => setMode(value)}
-                className={`${chip(value === effectiveMode)} min-h-11 px-4`}
+                className={`${chip(value === effectiveMode)} relative inline-flex min-h-11 cursor-pointer items-center px-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary`}
               >
+                <Radio
+                  name={modeName}
+                  value={value}
+                  checked={value === effectiveMode}
+                  onChange={() => setMode(value)}
+                  className="absolute inset-0 mt-0! size-full! opacity-0"
+                />
                 {modesT(value)}
-              </button>
+              </label>
             ))}
           </div>
         </fieldset>
@@ -376,7 +393,7 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
         )}
         {error && (
           <p role="alert" className="text-base text-danger">
-            {errors(error)}
+            {errorText}
             {errorLink && (
               <>
                 {' '}

@@ -3114,6 +3114,7 @@
       "topicLine": "Konu: {topic}",
       "summary": "{day} · {time} · {mode}",
       "sendMessage": "Mesaj gönder",
+      "capacityFull": "Bu mentorun seçtiğin aydaki randevu kapasitesi doldu. Başka bir mentora bakabilirsin.",
       "sendMessageRequest": "Mesaj isteği gönder",
       "emailShared": "Randevu onaylanınca takvim daveti için e-posta adresin Google'a aktarılır; mentor e-postanı görmez.",
       "submit": "İsteği gönder",
