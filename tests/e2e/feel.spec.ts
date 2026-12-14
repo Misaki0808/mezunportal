@@ -150,12 +150,12 @@ test.describe('kullanım hissi: geri bildirim anları (390)', () => {
       const field = page.getByLabel(/Mentora not/);
       await field.fill(note);
       state.abort = true;
-      await page.getByRole('button', { name: 'Randevu talep et' }).click();
+      await page.getByRole('button', { name: 'İsteği gönder' }).click();
       await expect(page.getByText(SERVER_ERROR)).toBeVisible();
       await expect(field).toHaveValue(note);
       state.abort = false;
       state.delay = SLOW_MS;
-      await page.getByRole('button', { name: 'Randevu talep et' }).dblclick();
+      await page.getByRole('button', { name: 'İsteği gönder' }).dblclick();
       await expectPendingNow(page);
       await expect(page.getByRole('heading', { name: 'Talebin gönderildi' })).toBeVisible();
       await expect(

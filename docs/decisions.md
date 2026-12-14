@@ -1467,3 +1467,12 @@ açık bırakılır. ExcelJS, yamalı `glob` sürümünü kullanan bir arşivlem
 
 Yamalı `unzipper`, S3 okuyucusunun bağımlılığını yalnız bu okuyucu çağrıldığında yükler. ExcelJS raporları bellekte
 yazdığı için sunucu, ExcelJS'yi Next.js paketleme adımı yerine Node.js üzerinden yükler (`serverExternalPackages`).
+
+## 2026-12-13 · Randevu isteği tek ekranda, en az dokunuşla
+
+Kullanıcı isteği (13 Aralık): mentorluk almak için geçilen ekran ve dokunuş sayısı az olsun. Randevu talebi ekranında en yakın
+gün önceden seçilidir; mentor iki biçimi de sunuyorsa **Çevrimiçi** önceden seçili gelir (değiştirilebilir, gönder düğmesinin
+üstündeki özette yazar). Böylece karttan isteğe yol: aç, saat, gönder. Konu yongaları (CV, mülakat, staj, kariyer yolu) ayrı
+alan açmaz; seçilen konu mentora giden notun ilk satırıdır (şema ve sunucu kuralları değişmez, not sınırı 500 kalır). Saat
+bilerek önceden seçilmez: hangi saate istek gideceğine kullanıcı karar verir. Boş durumda mesajlaşma kuralları izin veriyorsa
+ana eylem mesajdır; dar mentor kartında da "Randevu iste" görünür.

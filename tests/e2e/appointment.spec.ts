@@ -85,11 +85,7 @@ test('randevu: mentor müsaitlik açar → öğrenci slot seçip talep eder → 
       .click();
     await expect(s).toHaveURL(new RegExp(`/randevu-al/${mentor.id}$`));
     await waitForFormReady(s.getByRole('radio', { name: /saatini seç/ }).first());
-    await expect(
-      s.getByText(
-        `${mentor.name} tarafından uygun olduğu belirtilen saatlerden birini seç. ${mentor.name} onaylayınca randevu kesinleşir.`,
-      ),
-    ).toBeVisible();
+    await expect(s.getByText(`${mentor.name} onaylayınca randevu kesinleşir.`)).toBeVisible();
     await expect(s.getByText('Saatler İstanbul saatidir.')).toBeVisible();
     await s
       .getByRole('radio', { name: /saatini seç/ })
@@ -97,12 +93,12 @@ test('randevu: mentor müsaitlik açar → öğrenci slot seçip talep eder → 
       .click();
     const note = s.getByLabel(/Mentora not/);
     await note.fill('İ'.repeat(501));
-    await s.getByRole('button', { name: 'Randevu talep et' }).click();
+    await s.getByRole('button', { name: 'İsteği gönder' }).click();
     await expect(note).toHaveValue('İ'.repeat(501));
     await expect(note).toBeFocused();
     await expect(note).toHaveAccessibleDescription(/En fazla 500 karakter yaz/);
     await note.fill('İ'.normalize('NFD').repeat(251));
-    await s.getByRole('button', { name: 'Randevu talep et' }).click();
+    await s.getByRole('button', { name: 'İsteği gönder' }).click();
     await expect(s.getByRole('heading', { name: 'Talebin gönderildi' })).toBeVisible();
     const row = await db.appointment.findFirstOrThrow({
       where: { mentorId: mentor.id, menteeId: student.id, status: 'REQUESTED' },
@@ -267,7 +263,7 @@ test('inceleyici: iki oturum aynı slot için yarışır; kaybeden SLOT_TAKEN g�
       });
     }
     await Promise.all(
-      pages.map((page) => page.getByRole('button', { name: 'Randevu talep et' }).click()),
+      pages.map((page) => page.getByRole('button', { name: 'İsteği gönder' }).click()),
     );
     await expect
       .poll(

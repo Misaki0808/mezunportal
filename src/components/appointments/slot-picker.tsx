@@ -15,13 +15,14 @@ import {
   EmptyState,
   Field,
   PageHeader,
-  RadioGroup,
+  Radio,
   Textarea,
   buttonClasses,
   useAction,
   ActionBar,
 } from '@/components/ui';
 import type { ErrorCode } from '@/lib/errors';
+import { withReturnPath } from '@/lib/return-path';
 import { userTextLength } from '@/lib/user-text';
 
 import { dayLabel, groupSlotsByDay, shortDayLabel, timeLabel } from './time';
@@ -29,17 +30,30 @@ import { dayLabel, groupSlotsByDay, shortDayLabel, timeLabel } from './time';
 type Props = {
   list: SlotList;
   request: (input: RequestAppointmentInput) => Promise<ActionResult<unknown>>;
+  /** Mentora yazılabiliyorsa mesajlaşma kipi (`getMessageTarget`); yazılamıyorsa `null`. */
+  messageMode?: 'DIRECT' | 'REQUEST' | 'EXISTING' | null;
 };
 
+/** Konu yongaları ayrı bir alan değildir: seçilen konu mentora giden notun ilk satırı olur. */
+const TOPICS = ['cv', 'interview', 'internship', 'career'] as const;
+type Mode = SlotList['slots'][number]['modes'][number];
+
+const chip = (selected: boolean) =>
+  'press-control rounded-control border text-base font-medium ' +
+  (selected ? 'border-primary bg-primary text-on-primary' : 'border-border-control bg-bg text-fg');
+
 /**
- * Randevu talebi: gün → saat → biçim → not → gönder. 390 px'te başparmakla rahat: gün çipleri yatay kayar, saat düğmeleri
- * ≥ 44 px ve 3 sütun, ana eylem altta yapışkan. Talep yalnız sunucunun ürettiği slota yapılır; ekran ipucu verir.
+ * Randevu talebi tek ekrandadır: en yakın gün ve görüşme biçimi (ikisi de varsa çevrimiçi) önceden seçili gelir; kalan yol
+ * saat → (isteğe bağlı konu/not) → gönder. 390 px'te gün çipleri yatay kayar, dokunma hedefleri ≥ 44 px, ana eylem altta
+ * yapışkan ve üstünde seçimin özeti. Talep yalnız sunucunun ürettiği slota yapılır; ekran ipucu verir.
  */
-export function SlotPicker({ list, request }: Props) {
+export function SlotPicker({ list, request, messageMode = null }: Props) {
   const t = useTranslations('appointments.request');
   const formText = useTranslations('formText');
   const modesT = useTranslations('appointments.modes');
   const errors = useTranslations('errors.codes');
+  const stateActions = useTranslations('ui.errorState.actions');
+  const modeName = useId();
   const router = useRouter();
   const hydrated = useHydrated();
   const [rejected, setRejected] = useState<{ source: SlotList['slots']; startsAt: string[] }>();
@@ -50,16 +64,15 @@ export function SlotPicker({ list, request }: Props) {
   const groups = groupSlotsByDay(slots);
   const [dayKeySelected, setDayKey] = useState(groups[0]?.key);
   const [startsAt, setStartsAt] = useState<string>();
-  const [mode, setMode] = useState<string>();
+  const [mode, setMode] = useState<Mode>();
+  const [topic, setTopic] = useState<(typeof TOPICS)[number]>();
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState('');
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const [error, setError] = useState<ErrorCode>();
   const [needSlot, setNeedSlot] = useState(false);
-  const [needMode, setNeedMode] = useState(false);
   const slotErrorId = useId();
   const slotGroup = useRef<HTMLDivElement>(null);
-  const modeGroup = useRef<HTMLDivElement>(null);
   const action = useAction();
   const pending = action.busy;
   const [done, setDone] = useState(false);
@@ -72,29 +85,27 @@ export function SlotPicker({ list, request }: Props) {
   const slot = slots.find((item) => new Date(item.startsAt).toISOString() === startsAt);
   const modes = slot?.modes ?? [];
   const effectiveMode =
-    mode && modes.includes(mode as 'ONLINE') ? mode : modes.length === 1 ? modes[0] : undefined;
+    mode && modes.includes(mode) ? mode : modes.includes('ONLINE') ? 'ONLINE' : modes[0];
+  const topicLine = topic ? t('topicLine', { topic: t(`topics.${topic}`) }) : '';
+  const noteMax = APPOINTMENT_NOTE_MAX - (topicLine ? userTextLength(topicLine) + 1 : 0);
+  const message = [topicLine, note.trim()].filter(Boolean).join('\n');
 
   async function submit() {
-    if (!slot) {
+    if (!slot || !effectiveMode) {
       setNeedSlot(true);
       slotGroup.current?.querySelector<HTMLElement>('[role="radio"]')?.focus();
-      return;
-    }
-    if (!effectiveMode) {
-      setNeedMode(true);
-      modeGroup.current?.querySelector<HTMLElement>('input')?.focus();
       return;
     }
     const input = {
       mentorId: list.mentor.userId,
       startsAt: new Date(slot.startsAt),
       mode: effectiveMode,
-      ...(note.trim() ? { note: note.trim() } : {}),
+      ...(message ? { note: message } : {}),
     };
     const parsed = requestAppointmentSchema.safeParse(input);
     if (!parsed.success) {
       if (parsed.error.issues.some((issue) => issue.path[0] === 'note')) {
-        setNoteError(formText('tooLong', { max: APPOINTMENT_NOTE_MAX }));
+        setNoteError(formText('tooLong', { max: noteMax }));
         noteRef.current?.focus();
       } else setError('VALIDATION_INVALID');
       return;
@@ -107,7 +118,7 @@ export function SlotPicker({ list, request }: Props) {
       onOk: () => setDone(true),
       onFailure: (failure) => {
         if (failure.fieldErrors?.note) {
-          setNoteError(formText('tooLong', { max: APPOINTMENT_NOTE_MAX }));
+          setNoteError(formText('tooLong', { max: noteMax }));
           noteRef.current?.focus();
           return;
         }
@@ -121,7 +132,6 @@ export function SlotPicker({ list, request }: Props) {
             ],
           }));
           setStartsAt(undefined);
-          setMode(undefined);
           router.refresh();
         }
       },
@@ -131,6 +141,23 @@ export function SlotPicker({ list, request }: Props) {
   const header = (
     <PageHeader eyebrow={t('eyebrow')} title={t('title', { name: list.mentor.displayName })} />
   );
+  const messageHref = `/mesajlar/yeni?kime=${encodeURIComponent(list.mentor.userId)}`;
+  // Gönderimi engelleyen durumda kullanıcı formdan atılmaz; hatanın yanında gideceği yer verilir.
+  const errorLink =
+    error === 'APPOINTMENT_OPEN_REQUEST_EXISTS'
+      ? { href: '/randevular', label: t('sentAction') }
+      : error === 'APPOINTMENT_CAPACITY_FULL' || error === 'APPOINTMENT_MENTOR_UNAVAILABLE'
+        ? { href: '/mentorlar', label: t('findMentor') }
+        : error === 'CONSENT_REQUIRED'
+          ? {
+              // Onaydan sonra aynı forma dönülür.
+              href: withReturnPath('/onay', `/randevu-al/${list.mentor.userId}`),
+              label: stateActions('consent'),
+            }
+          : null;
+  // Kataloğun kapasite metni onay veren mentora seslenir; burada isteyen kişiye mentorun kapasitesi anlatılır.
+  const errorText =
+    error && (error === 'APPOINTMENT_CAPACITY_FULL' ? t('capacityFull') : errors(error));
 
   if (done) {
     return (
@@ -148,6 +175,14 @@ export function SlotPicker({ list, request }: Props) {
         <Link className={buttonClasses({ size: 'lg', fullWidth: true })} href="/randevular">
           {t('sentAction')}
         </Link>
+        {messageMode && (
+          <Link
+            className={buttonClasses({ size: 'lg', fullWidth: true, variant: 'secondary' })}
+            href={messageHref}
+          >
+            {t('sendMessage')}
+          </Link>
+        )}
       </div>
     );
   }
@@ -159,7 +194,7 @@ export function SlotPicker({ list, request }: Props) {
         {header}
         {error && (
           <p role="alert" className="mt-4 text-base text-danger">
-            {errors(error)}
+            {errorText}
           </p>
         )}
         <EmptyState
@@ -169,9 +204,23 @@ export function SlotPicker({ list, request }: Props) {
             list.unavailableReason ? t(`unavailable.${list.unavailableReason}`) : t('noSlots')
           }
           action={
-            <Link className={buttonClasses({ size: 'lg' })} href="/mentorlar">
-              {t('findMentor')}
-            </Link>
+            <div className="flex w-full max-w-xs flex-col gap-2">
+              {messageMode && (
+                <Link className={buttonClasses({ size: 'lg', fullWidth: true })} href={messageHref}>
+                  {t(messageMode === 'REQUEST' ? 'sendMessageRequest' : 'sendMessage')}
+                </Link>
+              )}
+              <Link
+                className={buttonClasses({
+                  size: 'lg',
+                  fullWidth: true,
+                  variant: messageMode ? 'secondary' : 'primary',
+                })}
+                href="/mentorlar"
+              >
+                {t('findMentor')}
+              </Link>
+            </div>
           }
         />
       </div>
@@ -212,15 +261,8 @@ export function SlotPicker({ list, request }: Props) {
                 onClick={() => {
                   setDayKey(group.key);
                   setStartsAt(undefined);
-                  setMode(undefined);
-                  setNeedMode(false);
                 }}
-                className={
-                  'press-control min-h-14 shrink-0 rounded-control border px-4 text-base font-medium ' +
-                  (selected
-                    ? 'border-primary bg-primary text-on-primary'
-                    : 'border-border-control bg-bg text-fg')
-                }
+                className={`${chip(selected)} min-h-12 shrink-0 px-4`}
               >
                 {shortDayLabel(group.date)}
               </button>
@@ -237,7 +279,7 @@ export function SlotPicker({ list, request }: Props) {
           </legend>
           <div
             ref={slotGroup}
-            className="grid grid-cols-3 gap-2"
+            className="grid grid-cols-4 gap-2 sm:grid-cols-6"
             role="radiogroup"
             aria-label={t('pickTime')}
             aria-invalid={needSlot || undefined}
@@ -256,15 +298,8 @@ export function SlotPicker({ list, request }: Props) {
                   onClick={() => {
                     setStartsAt(iso);
                     setNeedSlot(false);
-                    setMode(undefined);
-                    setNeedMode(false);
                   }}
-                  className={
-                    'press-control min-h-12 rounded-control border text-base font-medium ' +
-                    (selected
-                      ? 'border-primary bg-primary text-on-primary'
-                      : 'border-border-control bg-bg text-fg')
-                  }
+                  className={`${chip(selected)} min-h-12`}
                 >
                   {timeLabel(item.startsAt)}
                 </button>
@@ -275,19 +310,27 @@ export function SlotPicker({ list, request }: Props) {
       )}
 
       {slot && modes.length > 1 && (
-        <div ref={modeGroup} className="mt-5">
-          <RadioGroup
-            legend={t('mode')}
-            name="mode"
-            value={effectiveMode ?? ''}
-            onValueChange={(value) => {
-              setMode(value);
-              setNeedMode(false);
-            }}
-            error={needMode ? errors('VALIDATION_INVALID') : undefined}
-            options={modes.map((value) => ({ value, label: modesT(value) }))}
-          />
-        </div>
+        <fieldset className="mt-5 min-w-0">
+          <legend className="mb-2 font-medium text-fg">{t('mode')}</legend>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('mode')}>
+            {modes.map((value) => (
+              // Yerel radyo: tek Tab durağı ve ok tuşuyla seçim tarayıcıdan gelir; yonga onun etiketidir.
+              <label
+                key={value}
+                className={`${chip(value === effectiveMode)} relative inline-flex min-h-11 cursor-pointer items-center px-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary`}
+              >
+                <Radio
+                  name={modeName}
+                  value={value}
+                  checked={value === effectiveMode}
+                  onChange={() => setMode(value)}
+                  className="absolute inset-0 mt-0! size-full! opacity-0"
+                />
+                {modesT(value)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
       )}
       {slot && modes.length === 1 && (
         <p className="mt-5 text-base text-fg">
@@ -301,16 +344,36 @@ export function SlotPicker({ list, request }: Props) {
         </p>
       )}
 
+      <fieldset className="mt-5 min-w-0">
+        <legend className="mb-2 font-medium text-fg">{t('topic')}</legend>
+        <div className="flex flex-wrap gap-2">
+          {TOPICS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={topic === value}
+              onClick={() => {
+                setTopic(topic === value ? undefined : value);
+                setNoteError('');
+              }}
+              className={`${chip(topic === value)} min-h-11 px-2.5`}
+            >
+              {t(`topics.${value}`)}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
       <Field
         className="mt-5"
         label={t('note')}
-        hint={`${t('noteHint')} ${formText('counter', { count: userTextLength(note), max: APPOINTMENT_NOTE_MAX })}`}
+        hint={`${t('noteHint')} ${formText('counter', { count: userTextLength(note), max: noteMax })}`}
         error={noteError || undefined}
       >
         {(control) => (
           <Textarea
             {...control}
-            rows={4}
+            rows={2}
             ref={noteRef}
             value={note}
             onChange={(event) => {
@@ -330,7 +393,27 @@ export function SlotPicker({ list, request }: Props) {
         )}
         {error && (
           <p role="alert" className="text-base text-danger">
-            {errors(error)}
+            {errorText}
+            {errorLink && (
+              <>
+                {' '}
+                <Link
+                  className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                  href={errorLink.href}
+                >
+                  {errorLink.label}
+                </Link>
+              </>
+            )}
+          </p>
+        )}
+        {slot && effectiveMode && (
+          <p className="text-center text-base text-fg-muted">
+            {t('summary', {
+              day: dayLabel(slot.startsAt),
+              time: timeLabel(slot.startsAt),
+              mode: modesT(effectiveMode),
+            })}
           </p>
         )}
         <Button type="submit" size="lg" fullWidth loading={pending}>
