@@ -64,7 +64,9 @@ export function MentorQuickFilterRail({
         aria-label={t('quick')}
         onFocus={(event) => {
           const chip = event.target.closest('button[aria-pressed]');
-          if (chip) reveal(event.currentTarget, chip.getBoundingClientRect());
+          if (chip?.matches(':focus-visible')) {
+            reveal(event.currentTarget, chip.getBoundingClientRect());
+          }
         }}
         onScroll={(event) => {
           scrollPositionRef.current = event.currentTarget.scrollLeft;

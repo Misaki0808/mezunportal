@@ -147,6 +147,43 @@ test('mentor bul: seçili ve klavyeyle odaklanan yonga dar şeritte tam görün�
   }
 });
 
+test.describe('mentor bul: kısmen görünen hızlı yongaya dokunma', () => {
+  test.use({ hasTouch: true });
+
+  for (const width of [360, 375]) {
+    test(`mentor bul: ${width} px kısmen görünen Akademisyen yongası seçilir`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 664 });
+      await login(page, 'student');
+      const rail = page.getByRole('group', { name: 'Hızlı filtreler' });
+      const academic = rail.getByRole('button', { name: 'Akademisyen' });
+
+      for (const input of ['mouse', 'touch'] as const) {
+        await page.goto('/mentorlar', { waitUntil: 'networkidle' });
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await expect(academic).toHaveAttribute('aria-pressed', 'false');
+        const point = await academic.evaluate((chip) => {
+          const item = chip.getBoundingClientRect();
+          const strip = chip.parentElement!.getBoundingClientRect();
+          const left = Math.max(item.left, strip.left);
+          const right = Math.min(item.right, strip.right);
+          return {
+            x: (left + right) / 2,
+            y: item.top + item.height / 2,
+            visible: right - left,
+            width: item.width,
+          };
+        });
+        expect(point.visible).toBeGreaterThan(0);
+        expect(point.visible).toBeLessThan(point.width - 1);
+        // Locator tıklaması yongayı önce tam görünüme kaydırır. Görünen bölümün ortasına bas.
+        if (input === 'mouse') await page.mouse.click(point.x, point.y);
+        else await page.touchscreen.tap(point.x, point.y);
+        await expect(page, `${width} px, ${input}`).toHaveURL(/[?&]mentorTypes=ACADEMIC(?:&|$)/);
+      }
+    });
+  }
+});
+
 test('inceleyici: uzun beceri/gerekçe taşmaz ve bekleyen filtre isteği tekrarlanmaz', async ({
   page,
 }) => {
