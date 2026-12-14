@@ -15,6 +15,7 @@ import {
   type AppointmentRow,
 } from './appointment';
 import type { AppointmentNotice } from './appointment-notifier';
+import { readConsentRecords } from './consent-records';
 
 /**
  * Randevu arka plan işleri (pg-boss süpürmesi `appointment.sweep` bunları çağırır; her biri tek başına, tekrar
@@ -68,10 +69,7 @@ export async function expireDueRequests(
 
 async function bothTransferConsents(deps: AppointmentDeps, row: AppointmentRow): Promise<boolean> {
   for (const userId of [row.mentorId, row.menteeId]) {
-    const records = await deps.db.consent.findMany({
-      where: { userId },
-      select: { documentType: true, version: true, granted: true, createdAt: true },
-    });
+    const records = await readConsentRecords(deps.db, userId);
     if (!hasActiveConsent(records, 'CROSS_BORDER_TRANSFER')) return false;
   }
   return true;

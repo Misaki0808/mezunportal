@@ -1047,6 +1047,12 @@ incelemesinde 8 mutantla doğrulandı).
 
 **CV modeli — sağlayıcıdan bağımsız bağlantı (kart 382).** Kullanıcı: “CV ile otomatik doldurma özelliği olmazsa bu uygulamanın pek bir anlamı kalmıyor”. Ücretsiz yerel Ollama ile başlamak ve canlı sağlayıcıyı ortam ayarıyla değiştirebilmek için tek OpenAI uyumlu adaptör kullanılır; gerçek sağlayıcıya yalnız yerelde maskelenmiş metin gider. Canlı sağlayıcı seçimi K-04 kapsamında açıktır.
 
+**CV okuma — model yanıtı ve çağrı sınırı (kart 610).** Sunumda aynı yerel modelde 75 saniyelik başarılı okuma ve
+90 saniyelik çağrı zaman aşımları görüldü. Tek çağrıya 105 saniye ayrıldı. İki çağrı 240 saniyelik iş süresine
+PDF çıkarma ve durum yazımı payıyla sığıyor. Okunamayan veya Zod doğrulamasından geçmeyen yanıt aynı işte en fazla
+bir kez yeniden istenir. Ardışık aynı satırlar ve kalemleri ayıran tek boş satır korunur. Örneğin iki ayrı alanı temsil eden
+başlangıç ve bitiş yılları aynı olabilir. Yalnız maske içeren satırlar ayıklanır.
+
 ## 2026-11-14 · Kullanıcı kararları: program dili (K-06), veri sorumlusu (K-03), pilot zamanı (K-12)
 
 **K-06, kurum değerleri.** Kullanıcı: “personel e-posta alanı doğru. ybs iktisat fakültesinde. program ingilizce.” Seed'teki değerler
@@ -1131,6 +1137,11 @@ oturumsuz açılan sayfalar (hukuki metinler, ödül doğrulama, bildirim bağla
 kendi ortalanmış kapsayıcısını korur ve kabukta `[.app-content_&]` değişkeniyle sıfırlar; giriş ekranları ve `global-error` kabuk
 dışı olduğundan değişmedi. Sayfanın tek çocuğu olan `EmptyState`/`ErrorState` artık kendi `px-4 py-10` dolgusunu taşır (kural bunu
 sıfırlıyordu). Şirket sekme şeridi telefonda `Tabs bleed` ile ekran kenarına uzanır. Yeni token/bağımlılık yoktur.
+
+**Dar sekme şeridi (kart 626).** 360/390 px'te şirket ve ortak sekme satırlarında kısmi etiketler gezinmeyi belirsizleştiriyordu.
+Dar kapta `Tabs`, üçe kadar eşit hedef sunar. Daha fazla sekmede üç tam hedefe hizalanan kaydırma, kenar solması ve önceki/sonraki
+düğmeleri kullanılır. Kaydırma panel seçimini değiştirmez. Şirketin Mentorlar sekmesi ilk görünüme alınır. URL'yi değiştiren ilan bölümleri
+ve Havuz sıralaması bağlantılardır.
 
 ## 2026-11-17 · Dizin aramasında sözlük eşleşmesi ve kapsam (kart 413)
 
@@ -1498,3 +1509,11 @@ topludur (`slotsByMentor`); tek mentor bunun özel hâlidir. Saati olmayan mento
 Birincil eylem, sunucunun gerçekten kabul edeceği eylemdir: "Mesaj gönder" profildeki mesaj hedefiyle aynı karardan çizilir
 (engel, istek modu, mevcut sohbet, randevu); yanıt bekleyen talep varken "Randevu iste" yerine o talebe gidilir (ikinci talep
 zaten reddedilir). Toplu kartlarda mentor başına yalnız ilk saat üretilir: şirket sayfası bütün mentorları birlikte ister.
+
+## 2026-12-14 · Rıza kararlarının sırası (kart 630)
+
+Milisaniye çözünürlüğünde aynı anda görünen iki rıza kararında kimlik sırası yazım sırasını göstermez.
+Fotoğraf yazımındaki kullanıcı kilidi ve artan zaman damgası tüm rıza belgeleri için kullanılır.
+Karar zamanı, veritabanı oturumunun saat diliminden bağımsız olarak UTC yazılır.
+Eski bir eşitlikte geri alma erişimi kapatır ve süpürme fotoğraf dosyalarını siler.
+Rıza günlüğü yalnız eklenen kayıtları korur. [PostgreSQL işlem görünürlüğü](https://www.postgresql.org/docs/16/transaction-iso.html#XACT-READ-COMMITTED)

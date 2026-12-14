@@ -84,12 +84,27 @@ it('firma yalnız ayrı rızalı adayları görür; talepte şirket görünür, 
   const allowed = await makeStudent(institution.deptA1, true);
   const noCompanyConsent = await makeStudent(institution.deptA1, false);
   const outside = await makeStudent(foreign.deptA1, true);
+  const tied = await makeStudent(institution.deptA1, true);
+  const tiedGrant = await db.consent.findFirstOrThrow({
+    where: { userId: tied.id, documentType: 'JOB_SEEKER_COMPANY_VISIBILITY' },
+    select: { createdAt: true, version: true },
+  });
+  await db.consent.create({
+    data: {
+      id: '00000000-0000-7000-8000-000000000633',
+      userId: tied.id,
+      documentType: 'JOB_SEEKER_COMPANY_VISIBILITY',
+      ...tiedGrant,
+      granted: false,
+    },
+  });
   const page = await db.$transaction((tx) =>
     searchCompanySeekers(tx, userId, institution.deptA1, {}),
   );
   expect(page.items.map((row) => row.ref)).toContain(allowed.ref);
   expect(page.items.map((row) => row.ref)).not.toContain(noCompanyConsent.ref);
   expect(page.items.map((row) => row.ref)).not.toContain(outside.ref);
+  expect(page.items.map((row) => row.ref)).not.toContain(tied.ref);
   const card = page.items.find((row) => row.ref === allowed.ref)!;
   expect(JSON.stringify(card)).not.toContain(allowed.id);
   expect(JSON.stringify(card)).not.toContain(allowed.name);

@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { PrismaClient } from '@/generated/prisma/client';
 import type { StorageAdapter } from '../external/storage';
+import { latestConsentOrder } from './consent-records';
 import { eraseProfilePhoto } from './profile-photo-erasure';
 
 /**
@@ -32,7 +33,7 @@ export async function purgeProfilePhotos(db: PrismaClient, storage: StorageAdapt
           if (!photo) return false;
           const consent = await tx.consent.findFirst({
             where: { userId: row.userId, documentType: 'PROFILE_PHOTO_VISIBILITY' },
-            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            orderBy: latestConsentOrder,
             select: { granted: true },
           });
           if (!owner.deletedAt && consent?.granted) return false;

@@ -14,7 +14,8 @@ import {
 import { createMemoryStorage } from '../external/storage';
 import * as processor from '../external/profile-photo';
 import { uploadProfilePhoto, readProfilePhoto, moderateProfilePhoto } from './profile-photo';
-import { recordConsents } from './privacy';
+import { getConsentState, recordConsents } from './privacy';
+import { photoSources } from './photo-presentation';
 import { deleteAccount } from './accountDeletion';
 import { buildDataExport } from './dataExport';
 const db = createTestPrisma();
@@ -140,32 +141,49 @@ it('rıza geri alınınca sahibi dahil okuyamaz; dosyalar ve satır gider, tekra
     code: 'RESOURCE_NOT_FOUND',
   });
 });
-it('temizlik atlanmış rıza satırında bile rota son kararı uygular (eski sürüm dahil)', async () => {
-  const owner = await person();
-  await upload(owner);
-  await db.consent.create({
-    data: {
-      userId: owner,
-      documentType: 'PROFILE_PHOTO_VISIBILITY',
-      version: 'taslak-1',
-      granted: false,
-    },
-  });
-  await expect(readProfilePhoto(deps, owner, owner, 96)).rejects.toMatchObject({
-    code: 'RESOURCE_NOT_FOUND',
-  });
-  await db.consent.create({
-    data: {
-      userId: owner,
-      documentType: 'PROFILE_PHOTO_VISIBILITY',
-      version: 'eski',
-      granted: true,
-    },
-  });
-  await expect(readProfilePhoto(deps, owner, owner, 96)).rejects.toMatchObject({
-    code: 'RESOURCE_NOT_FOUND',
-  });
-});
+it.each(['00000000-0000-7000-8000-000000000630', 'ffffffff-ffff-7000-8000-000000000630'])(
+  'aynı milisaniyedeki geri alma kimlik sırasından bağımsız fotoğrafı gizler (%s)',
+  async (id) => {
+    const owner = await person();
+    await upload(owner);
+    const grant = await db.consent.findFirstOrThrow({
+      where: { userId: owner, documentType: 'PROFILE_PHOTO_VISIBILITY' },
+      select: { createdAt: true },
+    });
+    await db.consent.create({
+      data: {
+        id,
+        userId: owner,
+        documentType: 'PROFILE_PHOTO_VISIBILITY',
+        version: 'taslak-1',
+        granted: false,
+        createdAt: grant.createdAt,
+      },
+    });
+    await expect(readProfilePhoto(deps, owner, owner, 96)).rejects.toMatchObject({
+      code: 'RESOURCE_NOT_FOUND',
+    });
+    expect((await photoSources(db, [owner], { viewerId: owner })).has(owner)).toBe(false);
+
+    await db.consent.create({
+      data: {
+        userId: owner,
+        documentType: 'PROFILE_PHOTO_VISIBILITY',
+        version: 'eski',
+        granted: true,
+        createdAt: new Date(grant.createdAt.getTime() + 1),
+      },
+    });
+    expect(
+      (await getConsentState(db, owner)).documents.find(
+        (doc) => doc.documentType === 'PROFILE_PHOTO_VISIBILITY',
+      )?.lastDecision,
+    ).toMatchObject({ version: 'eski', granted: true });
+    await expect(readProfilePhoto(deps, owner, owner, 96)).rejects.toMatchObject({
+      code: 'RESOURCE_NOT_FOUND',
+    });
+  },
+);
 it('KVKK dökümü iki gerçek türevi içerir, depolama anahtarı içermez; hesap silme ikisini de kaldırır', async () => {
   const owner = await person();
   await upload(owner);

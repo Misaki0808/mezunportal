@@ -134,7 +134,6 @@ test('istek → kabul → mesaj → hafif yenileme → okundu ve silme;390/1440'
     await composer.focus();
     await page.setViewportSize({ width: 390, height: 500 });
     await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'open');
-    await composer.evaluate((node) => node.scrollIntoView({ block: 'nearest' }));
     // Odak/kaydırma sonrası aynı yerleşim ölçümünde alanın tamamı görünür olmalı.
     await expect
       .poll(async () => {
@@ -425,4 +424,53 @@ test('onaylı randevuda istek kapalıyken doğrudan mesaj; randevu giriş noktas
       data: { messageRequestsOpen: old.messageRequestsOpen },
     });
   }
+});
+
+test('klavye açılırken yazma alanı görünür, sonrasında kullanıcı kaydırdığı yerde kalır', async ({
+  page,
+}) => {
+  const now = new Date();
+  const conversation = await db.conversation.create({
+    data: {
+      pairKey: key,
+      initiatorId: aId,
+      status: 'ACCEPTED',
+      decidedAt: now,
+      lastMessageAt: now,
+      messageCount: 24,
+      members: { create: [{ userId: aId }, { userId: bId }] },
+      messages: {
+        create: Array.from({ length: 24 }, (_, index) => ({
+          senderId: bId,
+          position: index + 1,
+          body: `Örnek mesaj ${index + 1}. ` + 'Deneyim hakkında kısa bir not. '.repeat(8),
+        })),
+      },
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await loginAs(page, 'academic');
+  await page.goto(`/mesajlar/${conversation.id}`, { waitUntil: 'networkidle' });
+  const composer = thread(page).getByRole('textbox', { name: 'Mesajın' });
+  await waitForFormReady(composer);
+  await composer.focus();
+  await page.setViewportSize({ width: 390, height: 500 });
+  await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'open');
+  await expect(composer).toBeInViewport({ ratio: 1 });
+
+  await page.evaluate(() => {
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: -8000 }));
+    window.scrollTo(0, 0);
+  });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.setViewportSize({ width: 390, height: 548 });
+  await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'open');
+  await expect(composer).toBeFocused();
+  const scrollY = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.scrollY))),
+      ),
+  );
+  expect(scrollY).toBe(0);
 });

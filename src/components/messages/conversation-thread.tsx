@@ -210,6 +210,63 @@ export function ConversationThread({
     void actions.markRead({ conversationId: thread.id, upTo: thread.lastPosition });
   }, [actions, gone, thread.id, thread.lastPosition, thread.view]);
 
+  // Klavye açılırken yazma alanını bir kez göster; okuyan kişinin kaydırdığı yeri koru.
+  useEffect(() => {
+    const root = document.documentElement;
+    const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']);
+    let frame = 0;
+    let keyboardOpen = root.dataset.keyboard === 'open';
+    let userScrolled = false;
+
+    const reset = () => {
+      cancelAnimationFrame(frame);
+      userScrolled = false;
+    };
+    const resetOnFocusChange = (event: FocusEvent) => {
+      if (event.target === bodyRef.current) reset();
+    };
+    const preserveScroll = () => {
+      if (document.activeElement !== bodyRef.current) return;
+      userScrolled = true;
+      cancelAnimationFrame(frame);
+    };
+    const onScrollKey = (event: KeyboardEvent) => {
+      if (scrollKeys.has(event.key)) preserveScroll();
+    };
+    const observer = new MutationObserver(() => {
+      const open = root.dataset.keyboard === 'open';
+      if (open === keyboardOpen) return;
+      keyboardOpen = open;
+      if (!open) {
+        reset();
+        return;
+      }
+      if (document.activeElement !== bodyRef.current) return;
+      frame = requestAnimationFrame(() => {
+        const field = bodyRef.current;
+        if (field === document.activeElement && !userScrolled) {
+          field?.scrollIntoView?.({ block: 'nearest' });
+        }
+      });
+    });
+
+    observer.observe(root, { attributes: true, attributeFilter: ['data-keyboard'] });
+    window.addEventListener('touchmove', preserveScroll, { passive: true });
+    window.addEventListener('wheel', preserveScroll, { passive: true });
+    document.addEventListener('keydown', onScrollKey);
+    document.addEventListener('focusin', resetOnFocusChange);
+    document.addEventListener('focusout', resetOnFocusChange);
+    return () => {
+      reset();
+      observer.disconnect();
+      window.removeEventListener('touchmove', preserveScroll);
+      window.removeEventListener('wheel', preserveScroll);
+      document.removeEventListener('keydown', onScrollKey);
+      document.removeEventListener('focusin', resetOnFocusChange);
+      document.removeEventListener('focusout', resetOnFocusChange);
+    };
+  }, []);
+
   // Sayfanın altındaysa yeni mesajda en alta kay; kullanıcı yukarı kaydırdıysa yerinde bırak.
   useEffect(() => {
     const onScroll = () => {

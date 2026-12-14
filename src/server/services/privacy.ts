@@ -14,7 +14,7 @@ import { codedForbidden, codedValidation } from '@/lib/errors';
 
 import { computeConsentState, consentDecisionError, type ConsentVersions } from '../rules/consent';
 import { getStorage, type StorageAdapter } from '../external/storage';
-import { nextPhotoConsentTime } from './profile-photo-consent';
+import { appendConsentDecisions, readConsentRecords } from './consent-records';
 import { revokeSeekerVisibility } from './seeker-visibility';
 
 export type PrivacyClient = Pick<
@@ -27,11 +27,7 @@ export async function getConsentState(
   userId: string,
   versions: ConsentVersions = CURRENT_CONSENT_VERSIONS,
 ): Promise<ConsentState> {
-  const records = await db.consent.findMany({
-    where: { userId },
-    select: { documentType: true, version: true, granted: true, createdAt: true },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-  });
+  const records = await readConsentRecords(db, userId);
   return computeConsentState(records, versions);
 }
 
@@ -52,39 +48,33 @@ export async function recordConsents(
     if (error) throw codedValidation(error);
   }
   const revokedPhotos: { largeKey: string; smallKey: string }[] = [];
-  await db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id"=${userId} FOR UPDATE`;
-    // Rıza geri alımı yükleme ve hesap silmeyle aynı kilitte sıralanır.
-    if (decisions.some((d) => d.documentType === 'PROFILE_PHOTO_VISIBILITY' && !d.granted)) {
-      const photo = await tx.profilePhoto.findUnique({
-        where: { userId },
-        select: { largeKey: true, smallKey: true },
-      });
-      if (photo) revokedPhotos.push(photo);
-    }
-    const photoTime = decisions.some((d) => d.documentType === 'PROFILE_PHOTO_VISIBILITY')
-      ? await nextPhotoConsentTime(tx, userId)
-      : undefined;
-    await tx.consent.createMany({
-      data: decisions.map((d) => ({
-        userId,
-        ...d,
-        ...(d.documentType === 'PROFILE_PHOTO_VISIBILITY' ? { createdAt: photoTime } : {}),
-      })),
-    });
-    if (decisions.some((d) => d.documentType === 'JOB_SEEKER_VISIBILITY' && !d.granted))
-      await revokeSeekerVisibility(tx, userId, new Date());
-    if (decisions.some((d) => d.documentType === 'JOB_SEEKER_COMPANY_VISIBILITY' && !d.granted))
-      await tx.contactRequest.updateMany({
-        where: {
-          targetId: userId,
-          source: 'SEEKER_PROFILE',
-          requesterCompanyId: { not: null },
-          status: 'PENDING',
-        },
-        data: { status: 'REJECTED', decidedAt: new Date() },
-      });
-  });
+  await db.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id"=${userId} FOR UPDATE`;
+      // Rıza geri alımı yükleme ve hesap silmeyle aynı kilitte sıralanır.
+      if (decisions.some((d) => d.documentType === 'PROFILE_PHOTO_VISIBILITY' && !d.granted)) {
+        const photo = await tx.profilePhoto.findUnique({
+          where: { userId },
+          select: { largeKey: true, smallKey: true },
+        });
+        if (photo) revokedPhotos.push(photo);
+      }
+      await appendConsentDecisions(tx, userId, decisions);
+      if (decisions.some((d) => d.documentType === 'JOB_SEEKER_VISIBILITY' && !d.granted))
+        await revokeSeekerVisibility(tx, userId, new Date());
+      if (decisions.some((d) => d.documentType === 'JOB_SEEKER_COMPANY_VISIBILITY' && !d.granted))
+        await tx.contactRequest.updateMany({
+          where: {
+            targetId: userId,
+            source: 'SEEKER_PROFILE',
+            requesterCompanyId: { not: null },
+            status: 'PENDING',
+          },
+          data: { status: 'REJECTED', decidedAt: new Date() },
+        });
+    },
+    { isolationLevel: 'ReadCommitted' },
+  );
   // Rıza ÖNCE kalıcı kapanır: depolama arızası görünürlüğü yeniden açamaz.
   // Eski anahtarlar saklanır; hata alan çağrı tekrarlanınca temizlik idempotent sürer.
   for (const photo of revokedPhotos) {
@@ -112,11 +102,7 @@ export async function needsConsent(db: PrivacyClient, userId: string): Promise<b
  * ikinci kilit, sayfayı atlayıp eylemi doğrudan çağırana karşıdır.
  */
 export async function requireConsent(db: Pick<PrivacyClient, 'consent'>, userId: string) {
-  const records = await db.consent.findMany({
-    where: { userId },
-    select: { documentType: true, version: true, granted: true, createdAt: true },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-  });
+  const records = await readConsentRecords(db, userId);
   if (computeConsentState(records, CURRENT_CONSENT_VERSIONS).blocking) {
     throw codedForbidden('CONSENT_REQUIRED');
   }
