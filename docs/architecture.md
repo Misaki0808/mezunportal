@@ -87,10 +87,11 @@ bağlantısıyla moderasyona girer ve katkı puanı üretmez.
 2. **İş `cv.parse`:** gerçek sağlayıcıya yalnız yerelde çıkarılmış ve kişisel verileri maskelenmiş
    metin gönderilir; ham PDF ve yükleyenin adı isteğe girmez. Çıkarıcı/maskeleyici yoksa veya metin
    çıkarılamazsa yol kapalıdır (taranmış PDF için ayrı OCR yoktur). Ham PDF yalnız yerel sahte sağlayıcıda
-   kullanılır. Yapılandırılmış çıktı istenir ve `ParsedCv` Zod şemasıyla doğrulanır. Uymazsa bir kez yeniden denenir, sonra `FAILED` + hata kodu. Kullanıcı başına
-   günlük ayrıştırma sınırı vardır. İş başlarken rıza yeniden okunur (geri çekilmişse LLM'e hiçbir şey gitmez).
-   Geçici LLM hatası (zaman aşımı, kesinti) pg-boss ile sınırlı yeniden denenir; hak bitince `FAILED`. İş yalnız
-   `PARSED` satırını yazar, profile dokunmaz.
+   kullanılır. Gerçek adaptör boş, yinelenen ve yalnız maskeli veri içeren satırları ayıklar, JSON şemasıyla çıktı ister.
+   Okunamayan JSON veya `ParsedCv` Zod şemasına uymayan yanıt, aynı işte bir kez yeniden denenir. Bu ikinci çağrı da
+   başarısızsa kayıt `FAILED` olur ve kullanıcı yükleme ekranına dönebilir. Kullanıcı başına günlük ayrıştırma sınırı vardır.
+   İş başlarken rıza yeniden okunur (geri çekilmişse LLM'e hiçbir şey gitmez). İlk çağrıdaki geçici LLM hatası
+   (zaman aşımı, kesinti) pg-boss ile sınırlı yeniden denenir. İş yalnız `PARSED` satırını yazar, profile dokunmaz.
 3. **Standartlaştırma:** şirket/unvan/beceri sözlüklere normalleştirilmiş ad ve `pg_trgm`
    benzerliğiyle eşlenir (eşik `rules/dictionary.ts`; kısa adlarda yalnız tam eşleşme); eşik altı değerler ham
    kalır ve kullanıcı onaylarsa yönetici kuyruğuna (`UnmatchedValue`) düşer. Eşleme onay ekranında ve

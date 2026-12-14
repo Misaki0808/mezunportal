@@ -7,6 +7,7 @@ import { cvKit, cvUser, grantTransferConsent, pdfForm, skillCount } from '@/test
 import { CV_SAMPLES } from '@/test/cv-samples';
 import { createTestPrisma } from '@/test/db';
 import { createFakeLlm } from '@/server/external/llm/fake';
+import { LlmError } from '@/server/external/llm/types';
 
 import { uploadCv } from './cv';
 import { markCvParseExhausted, processCvParse, purgeCvFiles } from './cv-parse';
@@ -215,6 +216,39 @@ describe('processCvParse — çıktı doğrulaması (güvenilmeyen girdi)', () =
     expect(kit.llm.calls).toBe(2);
     expect((await rowOf(id)).status).toBe('PARSED');
   });
+
+  it.each(['success', 'invalid', 'timeout'] as const)(
+    'yanıt JSON olarak okunamazsa yalnız bir kez dener, ikinci sonuç: %s',
+    async (secondResult) => {
+      const llm = createFakeLlm({
+        scenarios: {
+          malformed: ({ instruction }, index) => {
+            if (index === 0) throw new LlmError('INVALID_OUTPUT');
+            expect(instruction).toContain('one complete JSON object');
+            if (secondResult === 'success') return { skills: ['SQL'] };
+            throw new LlmError(secondResult === 'timeout' ? 'TIMEOUT' : 'INVALID_OUTPUT');
+          },
+        },
+      });
+      const { userId, actor } = await cvUser(db);
+      const kit = cvKit(db, { llm });
+      const upload = await uploadCv(kit.deps, actor, pdfForm({ scenario: 'malformed' }));
+      const outcome = await processCvParse(kit.deps, upload.cvUploadId, FRESH);
+      const row = await rowOf(upload.cvUploadId);
+      expect(llm.calls).toBe(2);
+      expect(row.userId).toBe(userId);
+      if (secondResult === 'success') {
+        expect(outcome).toBe('PARSED');
+        expect(row.errorCode).toBeNull();
+      } else {
+        expect(outcome).toBe('FAILED');
+        expect(row.errorCode).toBe(
+          secondResult === 'timeout' ? 'CV_PARSE_TIMEOUT' : 'CV_PARSE_INVALID_OUTPUT',
+        );
+        expect(row.storageKey).toBeNull();
+      }
+    },
+  );
 
   it('boş çıktı CV_PARSE_EMPTY ile FAILED olur (taranmış/okunamayan CV)', async () => {
     const { kit, id } = await queuedUpload('empty');

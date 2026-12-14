@@ -34,7 +34,7 @@ export function createFakePdfTextExtractor(): PdfTextExtractor {
 }
 
 const MAX_TEXT = 200_000;
-const EXTRACTION_TIMEOUT_MS = 5_000;
+export const PDF_TEXT_EXTRACTION_TIMEOUT_MS = 5_000;
 // V8 yığın sınırı (`maxOldGenerationSizeMb`) ArrayBuffer'ları kapsamaz: 5 MB'lık bir sıkıştırma bombası PDF.js'te
 // gigabaytlara açılıp süreci öldürebilir. Çıkarma sırasında süreç RSS'i bu kadar büyürse iş parçacığı sonlandırılır.
 const MAX_RSS_GROWTH_BYTES = 384 * 1024 * 1024;
@@ -44,7 +44,7 @@ export type PdfTextLimits = { timeoutMs?: number; maxRssGrowthBytes?: number };
 
 /** Güvenilmeyen PDF ayrı iş parçacığında sınırlanır; süre ya da bellek dolunca gerçekten sonlandırılır. */
 export function getPdfTextExtractor(limits: PdfTextLimits = {}): PdfTextExtractor {
-  const timeoutMs = limits.timeoutMs ?? EXTRACTION_TIMEOUT_MS;
+  const timeoutMs = limits.timeoutMs ?? PDF_TEXT_EXTRACTION_TIMEOUT_MS;
   const maxRssGrowth = limits.maxRssGrowthBytes ?? MAX_RSS_GROWTH_BYTES;
   return {
     kind: 'real',

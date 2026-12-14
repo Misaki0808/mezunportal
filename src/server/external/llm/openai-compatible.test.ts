@@ -59,6 +59,31 @@ describe('OpenAI uyumlu LLM', () => {
       }),
     ).toBe(true);
   });
+  it('yalnız maskeli satırları atar, aynı tarihleri ve tek kalem ayracını korur', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(ok('{}'));
+    await adapter(fetchImpl).parseRedactedCv!({
+      ...request(),
+      text: [
+        '[AD] [AD]',
+        'E-posta: [E-POSTA]',
+        'Telefon: [TELEFON]',
+        '',
+        '  Staj   ',
+        '2024',
+        '2024',
+        'SQL',
+        '',
+        ' ',
+        'Ad   Soyad: [AD]',
+        '',
+        'Depo Sorumlusu [BAĞLANTI]',
+        '',
+      ].join('\n'),
+    });
+    const body = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body));
+    expect(body.messages[1].content).toBe('Staj\n2024\n2024\nSQL\n\nDepo Sorumlusu [BAĞLANTI]');
+  });
+
   it('ham PDF girişini reddeder ve ağ isteği yapmaz', async () => {
     const fetchImpl = vi.fn<typeof fetch>();
     await expect(
@@ -88,14 +113,19 @@ describe('OpenAI uyumlu LLM', () => {
     expect(String(error)).not.toContain(secret);
     expect(String(error)).not.toContain(text);
   });
-  it.each([null, '', 'not json'])('boş veya JSON olmayan içerik reddedilir', async (content) => {
-    await expect(
-      adapter(vi.fn<typeof fetch>().mockResolvedValue(ok(content))).parseRedactedCv!(request()),
-    ).rejects.toMatchObject({ code: 'REJECTED' });
-  });
+  it.each([null, '', 'not json'])(
+    'boş veya JSON olmayan içerik geçersiz çıktıdır',
+    async (content) => {
+      await expect(
+        adapter(vi.fn<typeof fetch>().mockResolvedValue(ok(content))).parseRedactedCv!(request()),
+      ).rejects.toMatchObject({ code: 'INVALID_OUTPUT' });
+    },
+  );
   it('hatalı taşıma JSON ve ağ hatası sızıntısızdır', async () => {
     const invalid = adapter(vi.fn<typeof fetch>().mockResolvedValue(new Response('not json')));
-    await expect(invalid.parseRedactedCv!(request())).rejects.toMatchObject({ code: 'REJECTED' });
+    await expect(invalid.parseRedactedCv!(request())).rejects.toMatchObject({
+      code: 'INVALID_OUTPUT',
+    });
     const broken = adapter(vi.fn<typeof fetch>().mockRejectedValue(new Error(`${secret} ${text}`)));
     const error = await broken.parseRedactedCv!(request()).catch((e: unknown) => e);
     expect(error).toMatchObject({ code: 'UNAVAILABLE' });
