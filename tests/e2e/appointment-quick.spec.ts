@@ -19,7 +19,8 @@ test('mentor kartından görüşme isteği üç dokunuşta gider (390)', async (
   });
   const profile = await db.mentorProfile.findUniqueOrThrow({ where: { userId: mentor.id } });
   const rules = await db.availabilityRule.findMany({ where: { mentorId: mentor.id } });
-  const pair = { mentorId: mentor.id, menteeId: student.id };
+  // Yalnız bu testin açtığı bekleyen istek: aynı çiftin seed'deki tamamlanmış görüşmesi geri bildirim testlerine lazım.
+  const pair = { mentorId: mentor.id, menteeId: student.id, status: 'REQUESTED' as const };
   try {
     await db.appointment.deleteMany({ where: pair });
     await db.rateLimit.deleteMany({});
@@ -189,6 +190,7 @@ test('saati olmayan mentorda "Randevu iste" yoktur; saat açılınca kartta en y
     await expect(card.getByRole('link', { name: /^Randevu iste: / })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await card.getByRole('link', { name: /^Profili gör: / }).click();
+    await expect(page).toHaveURL(new RegExp(`/uye/${mentor.id}`));
     await expect(page.getByText(line)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Randevu iste', exact: true })).toBeVisible();
   } finally {
