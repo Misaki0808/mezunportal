@@ -1497,6 +1497,17 @@ alan açmaz; seçilen konu mentora giden notun ilk satırıdır (şema ve sunucu
 bilerek önceden seçilmez: hangi saate istek gideceğine kullanıcı karar verir. Boş durumda mesajlaşma kuralları izin veriyorsa
 ana eylem mesajdır; dar mentor kartında da "Randevu iste" görünür.
 
+## 2026-12-14 · Mentor tarafı hızlı yol ve saat açınca mentor satırı
+
+Kart 628 (kullanıcının 13 Ara isteği: mentorluk hızlı olsun). PM kararı: mezun/akademisyen ana sayfasının ilk öğesi gelen kutusudur ve
+bekleyen isteği onaylamak iki dokunuştur. Uygulamada eklenen kural (PM koşullu kabul, 14 Ara): ayar satırı olmayan mentor dizinde görünmediği için
+yalnız saat eklemek işe yaramıyordu; kural içeren ilk haftalık kayıt, satır yoksa önerilen değerlerle AÇIK satırı kurar ve ayarlar ekranı bunu
+kaydetmeden önce söyler. Var olan satır (kapalı olan dahil) değişmez, boş kayıt satır kurmaz. Şema değişmedi.
+İnceleme sonrası (14 Ara): bildirim Kaydet'in hemen üstünde, sabit çubuktadır; kendiliğinden kurulan satırda firma sıralaması görünürlüğü
+kapalı başlar (açmak ayarlarda bilinçli tercih); süresi dolmuş istek öne alınmaz ve bekleyen sayılmaz.
+İkinci tur (14 Ara): haftalık kayıttan sonra firma kutusu sunucudaki tercihi gösterir (kaydedilmemiş elle seçime dokunulmaz);
+randevu listesinin imleci ilk sayfanın anını ve kaydın grubunu taşır, arada süresi dolan ya da süpürülen istek sıradakileri atlatmaz.
+
 ## 2026-12-14 · Rıza kararlarının sırası (kart 630)
 
 Milisaniye çözünürlüğünde aynı anda görünen iki rıza kararında kimlik sırası yazım sırasını göstermez.

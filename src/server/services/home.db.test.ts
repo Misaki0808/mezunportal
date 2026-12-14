@@ -130,6 +130,18 @@ describe('ana sayfa panosu sayıları', () => {
         status: 'REQUESTED',
       },
     });
+    // Süresi dolmuş, henüz süpürülmemiş istek yanıtlanamaz: sayılmaz.
+    await db.appointment.create({
+      data: {
+        mentorId: w.mentor,
+        menteeId: other.student,
+        startsAt: new Date(now.getTime() + 40 * HOUR),
+        endsAt: new Date(now.getTime() + 41 * HOUR),
+        expiresAt: new Date(now.getTime() - HOUR),
+        mode: 'ONLINE',
+        status: 'REQUESTED',
+      },
+    });
     const mentorView = await getHomeSummary(deps, w.mentor);
     expect(mentorView.pending).toEqual({
       contactRequests: 1,

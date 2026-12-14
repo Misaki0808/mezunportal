@@ -6,9 +6,15 @@ import { codedNotFound } from '@/lib/errors';
 
 import { getAdminOverview } from './admin-panel';
 
-/** Mentor olarak yanıt bekleyen randevu talepleri; ana sayfa ve gezinme rozeti aynı sayıyı gösterir. */
-export async function countPendingRequests(db: PrismaClient, mentorId: string): Promise<number> {
-  return db.appointment.count({ where: { mentorId, status: 'REQUESTED' } });
+/** Mentor olarak yanıt bekleyen randevu talepleri; ana sayfa ve gezinme rozeti aynı sayıyı gösterir. Süresi dolan sayılmaz. */
+export async function countPendingRequests(
+  db: PrismaClient,
+  mentorId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  return db.appointment.count({
+    where: { mentorId, status: 'REQUESTED', expiresAt: { gt: now } },
+  });
 }
 
 /**
@@ -51,7 +57,7 @@ export async function getHomeSummary(
     }),
     // Yalnız SAYI gerekir: `feedbackOverview` listesi en çok 50 satır ve her talep için güvenilirlik sorgusu yapar;
     // ana sayfada kullanılırsa sayı 50'de kesilir ve her açılışta gereksiz sorgu üretir.
-    countPendingRequests(db, userId),
+    countPendingRequests(db, userId, now),
     db.appointment.count({
       where: {
         OR: [{ mentorId: userId }, { menteeId: userId }],

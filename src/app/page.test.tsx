@@ -347,12 +347,51 @@ it('mentor panosu ilan/mentor önerisi istemez, randevu rolü sunucu uygunluğun
   renderUi(await HomePage());
   expect(mocks.getSuggestedMentors).not.toHaveBeenCalled();
   expect(mocks.getSuggestedJobs).not.toHaveBeenCalled();
-  expect(mocks.listMyAppointments).toHaveBeenCalledExactlyOnceWith({
-    role: 'MENTOR',
-    statuses: ['CONFIRMED'],
-    limit: 2,
-  });
+  expect(mocks.listMyAppointments.mock.calls.map(([input]) => input)).toEqual([
+    { role: 'MENTOR', statuses: ['CONFIRMED'], limit: 20 },
+    { role: 'MENTOR', statuses: ['REQUESTED'], limit: 20 },
+  ]);
   expect(screen.getByRole('region', { name: 'Bu ayki kapasiten' })).toBeVisible();
+});
+
+it('mentorun bekleyen isteği ayrı okunsa da gelen kutusuna ulaşır', async () => {
+  const startsAt = new Date(Date.now() + 2 * 86_400_000);
+  mocks.listMyAppointments.mockImplementation(async ({ statuses }: { statuses: string[] }) => ({
+    ok: true,
+    data: {
+      items: statuses.includes('REQUESTED')
+        ? [
+            {
+              id: 'bekleyen',
+              status: 'REQUESTED',
+              role: 'MENTOR',
+              counterpart: { userId: 'u1', displayName: 'Deniz Öğrenci' },
+              startsAt,
+              endsAt: new Date(startsAt.getTime() + 1_800_000),
+              expiresAt: startsAt,
+              mode: 'ONLINE',
+              meetUrl: null,
+              note: null,
+            },
+          ]
+        : [],
+      nextCursor: null,
+    },
+  }));
+  mocks.requireUser.mockResolvedValue({ facts: { memberships: [] } });
+  mocks.getVerificationState.mockResolvedValue({ ok: true, data: { status: 'VERIFIED' } });
+  mocks.getOnboardingState.mockResolvedValue({ ok: true, data: completedOnboarding });
+  mocks.getHomeSummary.mockResolvedValue(summary({ role: 'MENTOR' }));
+  mocks.getMyMentorSettings.mockResolvedValue({
+    ok: true,
+    data: { eligible: true, settings: { monthlyCapacity: 6, isActive: true }, rules: [] },
+  });
+  renderUi(await HomePage());
+  expect(screen.getByRole('region', { name: 'Yanıtını bekleyen 1 istek' })).toBeVisible();
+  expect(screen.getByRole('link', { name: /Deniz Öğrenci/ })).toHaveAttribute(
+    'href',
+    '/randevular/bekleyen',
+  );
 });
 
 it('öğrencide onaylı randevu bekleyenlerden ayrı okunur: yirmi istek onu kartın dışına itemez', async () => {

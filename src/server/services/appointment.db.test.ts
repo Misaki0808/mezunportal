@@ -31,6 +31,8 @@ import {
   type AppointmentDeps,
 } from './appointment';
 import { createRecordingNotifier } from './appointment-notifier';
+import { companyMentorRanking } from './company-mentors';
+import { countPendingRequests } from './home';
 import { correctMembership } from './admin-users';
 import { loadActor } from '../permissions/actor';
 import { searchMentors } from './mentor-directory';
@@ -359,6 +361,146 @@ describe('öğrenci mentor (kart 572)', () => {
     expect((await dbRow(requested.id)).status).toBe('REQUESTED');
     await respondAppointment(h.deps, mentor, { decision: 'CONFIRM', appointmentId: requested.id });
     expect((await dbRow(requested.id)).status).toBe('CONFIRMED');
+  });
+
+  it('saat açan mentorun ayar satırı yoksa açık kurulur; boş kayıt kurmaz, kapalı satır açılmaz (kart 628)', async () => {
+    const h = harness();
+    const mentee = await person('STUDENT', inst.deptA1, undefined, FIRST);
+    const alumnus = await person('ALUMNI');
+    await saveAvailability(h.deps, alumnus, { rules: [] });
+    expect(await db.mentorProfile.count({ where: { userId: alumnus } })).toBe(0);
+    await expectCode(listSlots(h.deps, mentee, { mentorId: alumnus }), 'RESOURCE_NOT_FOUND');
+
+    const saved = await saveAvailability(h.deps, alumnus, wedRules);
+    expect(saved.settings).toMatchObject({
+      isActive: true,
+      monthlyCapacity: 4,
+      sessionMinutes: 30,
+      meetingModes: ['ONLINE'],
+    });
+    expect((await listSlots(h.deps, mentee, { mentorId: alumnus })).slots.length).toBeGreaterThan(
+      0,
+    );
+
+    await setMentorActive(h.deps, alumnus, { isActive: false });
+    expect((await saveAvailability(h.deps, alumnus, wedRules)).settings?.isActive).toBe(false);
+    await expectCode(listSlots(h.deps, mentee, { mentorId: alumnus }), 'RESOURCE_NOT_FOUND');
+  });
+
+  it('saat kaydının kurduğu satır firma sıralamasında görünmez; var olan firma tercihi değişmez', async () => {
+    const h = harness();
+    const viewer = await person();
+    const ranked = async () =>
+      (await companyMentorRanking(db, viewer, inst.deptA1)).map((row) => row.id);
+    const fresh = await person('ALUMNI');
+    await saveAvailability(h.deps, fresh, wedRules);
+    expect(await db.mentorProfile.findUniqueOrThrow({ where: { userId: fresh } })).toMatchObject({
+      isActive: true,
+      companyRankingVisible: false,
+    });
+    expect(await ranked()).not.toContain(fresh);
+    // Ayar kaydıyla açık seçim yapan mentor görünür; sonraki saat kaydı tercihi korur.
+    const chosen = await mentorWith();
+    await saveAvailability(h.deps, chosen, wedRules);
+    expect(await ranked()).toContain(chosen);
+  });
+
+  it('süresi dolmuş istekler ilk sayfayı doldurup geçerli isteği dışarı itemez, sayaca girmez', async () => {
+    const h = harness();
+    const mentor = await mentorWith();
+    const expired: string[] = [];
+    for (let index = 0; index < 20; index += 1) {
+      const startsAt = new Date(NOW.getTime() + DAY + index * HOUR);
+      const row = await db.appointment.create({
+        data: {
+          mentorId: mentor,
+          menteeId: await person(),
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + HOUR / 2),
+          mode: 'ONLINE',
+          status: 'REQUESTED',
+          expiresAt: new Date(NOW.getTime() - HOUR),
+        },
+      });
+      expired.push(row.id);
+    }
+    const valid = await ask(h, await person(), mentor);
+    for (const statuses of [['REQUESTED' as const], undefined]) {
+      const input = { role: 'MENTOR' as const, ...(statuses ? { statuses } : {}) };
+      const first = await listMyAppointments(h.deps, mentor, input);
+      expect(first.items[0]!.id).toBe(valid.id);
+      const second = await listMyAppointments(h.deps, mentor, {
+        ...input,
+        cursor: first.nextCursor!,
+      });
+      expect([...first.items, ...second.items].map((item) => item.id)).toEqual([
+        valid.id,
+        ...expired,
+      ]);
+    }
+    expect(await countPendingRequests(db, mentor, NOW)).toBe(1);
+  });
+
+  /** İki geçerli istek: ilki bir saat sonra, ikincisi verilen süre sonra dolar. */
+  async function twoRequests(secondTtl: number) {
+    const h = harness();
+    const mentor = await mentorWith();
+    const first = await ask(h, await person(), mentor);
+    const second = await ask(h, await person(), mentor, WED_1030);
+    for (const [id, ttl] of [
+      [first.id, HOUR],
+      [second.id, secondTtl],
+    ] as const) {
+      await db.appointment.update({
+        where: { id },
+        data: { expiresAt: new Date(NOW.getTime() + ttl) },
+      });
+    }
+    return { h, mentor, first: first.id, second: second.id };
+  }
+
+  it.each([
+    ['ilkinin süresi dolsa da', DAY, false],
+    ['süpürme ilkini EXPIRED yapsa da', DAY, true],
+    ['ikisinin de süresi dolsa da', HOUR, false],
+  ])('iki okuma arasında %s sıradaki istek atlanmaz', async (_, secondTtl, swept) => {
+    const { h, mentor, first, second } = await twoRequests(secondTtl);
+    const input = { role: 'MENTOR' as const, limit: 1 };
+    const opened = await listMyAppointments(h.deps, mentor, input);
+    expect(opened.items.map((item) => item.id)).toEqual([first]);
+    if (swept) await db.appointment.update({ where: { id: first }, data: { status: 'EXPIRED' } });
+    const later = harness({ now: new Date(NOW.getTime() + 2 * HOUR) });
+    const next = await listMyAppointments(later.deps, mentor, {
+      ...input,
+      cursor: opened.nextCursor!,
+    });
+    // Sayfa sınırları ilk okumanın anına göredir.
+    expect(next.items.map((item) => item.id)).toEqual([second]);
+  });
+
+  it('imleçteki uzak gelecek anı şimdiye çekilir', async () => {
+    const { h, mentor, first, second } = await twoRequests(DAY);
+    const forged = await listMyAppointments(h.deps, mentor, {
+      role: 'MENTOR',
+      cursor: `${first}~999999999999999~0`,
+    });
+    expect(forged.items.map((item) => item.id)).toEqual([second]);
+  });
+
+  it('gelen kutusu sorgusu yalnız kendi mentorluk randevularını verir; bekleyenler önce', async () => {
+    const h = harness();
+    const [first, second] = [await mentorWith(), await mentorWith()];
+    const mentee = await person();
+    const request = await ask(h, mentee, first);
+    const inbox = {
+      role: 'MENTOR' as const,
+      statuses: ['REQUESTED' as const, 'CONFIRMED' as const],
+    };
+    expect((await listMyAppointments(h.deps, first, inbox)).items.map((item) => item.id)).toEqual([
+      request.id,
+    ]);
+    expect((await listMyAppointments(h.deps, second, inbox)).items).toEqual([]);
+    expect((await listMyAppointments(h.deps, mentee, inbox)).items).toEqual([]);
   });
 
   it('müsaitliksiz öğrenci mentordan randevu alınamaz; mezun mentor kuralsız da listelenir', async () => {
@@ -1141,10 +1283,13 @@ describe('okuma', () => {
       expect(ids, `limit=${limit}`).toEqual(expected);
     }
     const stranger = await person();
+    // Gerçek bir imleç: başkası, öbür rol ya da filtre dışı kayıt onunla sayfa açamaz.
+    const borrowed = (await listMyAppointments(h.deps, mentor, { role: 'MENTOR', limit: 1 }))
+      .nextCursor!;
     expect(
-      (await listMyAppointments(h.deps, stranger, { role: 'MENTOR', cursor: expected[0] })).items,
+      (await listMyAppointments(h.deps, stranger, { role: 'MENTOR', cursor: borrowed })).items,
     ).toEqual([]);
-    for (const cursor of [expected[0], 'olmayan-imlec']) {
+    for (const cursor of [borrowed, expected[0], 'olmayan-imlec']) {
       expect(
         (
           await listMyAppointments(h.deps, mentor, {
@@ -1156,7 +1301,7 @@ describe('okuma', () => {
       ).toEqual([]);
     }
     expect(
-      (await listMyAppointments(h.deps, mentor, { role: 'MENTEE', cursor: expected[0] })).items,
+      (await listMyAppointments(h.deps, mentor, { role: 'MENTEE', cursor: borrowed })).items,
     ).toEqual([]);
     expect(
       (
