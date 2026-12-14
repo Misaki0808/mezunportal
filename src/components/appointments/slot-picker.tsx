@@ -136,7 +136,13 @@ export function SlotPicker({ list, request, messageMode = null, preset }: Props)
   const [dayKeySelected, setDayKey] = useState(initial.day);
   const [startsAt, setStartsAt] = useState(initial.startsAt);
   const [missed, setMissed] = useState(initial.missed);
-  const [mode, setMode] = useState<Mode | undefined>(preset?.mode);
+  // Bağlantıdan gelen biçim yalnız ön seçili saate aittir: elle herhangi bir saat seçilince düşer (saat bulunamadıysa ilk
+  // seçimde). Ön seçili saat o biçimi sunmuyorsa aşağıdaki varsayılan kural işler. Elle seçilen biçim saatler arasında kalır.
+  const [picked, setPicked] = useState<{ mode?: Mode; fromLink?: boolean }>({
+    mode: preset?.mode,
+    fromLink: true,
+  });
+  const mode = picked.mode;
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     // Ön seçim ekran dışında kalmasın: gün şeridi yana, saat alt çubuğun üstüne (pay CSS'te) kaydırılır.
@@ -283,6 +289,11 @@ export function SlotPicker({ list, request, messageMode = null, preset }: Props)
             {errorText}
           </p>
         )}
+        {missed && (
+          <p role="status" className="mt-4 text-base font-medium text-fg">
+            {t('presetGoneEmpty')}
+          </p>
+        )}
         <EmptyState
           icon={<CalendarIcon width={32} height={32} strokeWidth={1.5} />}
           title={t('unavailableTitle')}
@@ -390,6 +401,7 @@ export function SlotPicker({ list, request, messageMode = null, preset }: Props)
                   accessibleName={t('timeLabel', { time: timeLabel(item.startsAt) })}
                   onSelect={() => {
                     setStartsAt(iso);
+                    setPicked((current) => (current.fromLink ? {} : current));
                     setNeedSlot(false);
                     setMissed(false);
                   }}
@@ -419,7 +431,7 @@ export function SlotPicker({ list, request, messageMode = null, preset }: Props)
                 name={modeName}
                 value={value}
                 checked={value === effectiveMode}
-                onSelect={() => setMode(value)}
+                onSelect={() => setPicked({ mode: value })}
                 className="min-h-11 px-4"
               >
                 {modesT(value)}

@@ -20,7 +20,8 @@ export function bookingHref(
   return `/randevu-al/${mentorId}${query ? `?${query}` : ''}`;
 }
 
-const presetTime = z.iso.datetime();
+/** Yalnız `bookingHref`in yazdığı biçim (milisaniye, UTC): uzun kesir yuvarlanıp listedeki bir saate dönüşmesin. */
+const presetTime = z.iso.datetime({ precision: 3 });
 const presetMode = z.enum(MEETING_MODES);
 
 /** Bozuk, tekrarlanmış ya da tanınmayan değer hata vermez, yok sayılır. */
@@ -30,7 +31,7 @@ export function bookingPreset(
   const time = presetTime.safeParse(params.saat);
   const mode = presetMode.safeParse(params.bicim);
   return {
-    ...(time.success ? { startsAt: new Date(time.data).toISOString() } : {}),
+    ...(time.success ? { startsAt: time.data } : {}),
     ...(mode.success ? { mode: mode.data } : {}),
   };
 }

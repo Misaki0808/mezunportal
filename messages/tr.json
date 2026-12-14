@@ -3159,6 +3159,7 @@
       "submitting": "Gönderiliyor…",
       "chooseSlot": "Önce bir saat seç.",
       "presetGone": "Gördüğün saat artık açık değil, başka bir saat seç.",
+      "presetGoneEmpty": "Gördüğün saat artık açık değil.",
       "sent": "Talebin gönderildi",
       "sentDescription": "Mentor onaylayınca bildirim ve e-posta alırsın. 72 saat içinde yanıt vermezse ya da randevunun başlangıcına 12 saatten az kalırsa talep süresi dolar.",
       "sentAction": "Randevularıma git",

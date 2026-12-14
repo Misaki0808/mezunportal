@@ -1599,4 +1599,6 @@ biçimi (`bicim`) taşır; karttan isteğe iki dokunuş kalır.
 
 - Parametre yalnız ön seçim ipucudur: form saati sunucunun o anki listesinde arar, bulamazsa hiçbir şey seçmez ve bunu
   bir satırla söyler; bozuk değer yok sayılır. Talep her zamanki gibi sunucuda doğrulanır.
+- Biçim ipucu yalnız o ön seçili saate aittir: saat bulunamazsa ya da kişi elle saat seçerse düşer, görmediği bir biçimle
+  istek gitmez.
 - Ana sayfa satırı saati artık yazar: kişinin görmediği bir saat seçili gelmesin.

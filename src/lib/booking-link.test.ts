@@ -29,6 +29,10 @@ describe('randevu formu bağlantısı', () => {
     ['metin', { saat: 'yarın', bicim: 'telefon' }],
     ['yalnız gün', { saat: '2030-06-18' }],
     ['olmayan tarih', { saat: '2030-02-30T11:00:00.000Z' }],
+    ['uzun kesir', { saat: `2030-06-18T11:00:00.000${'0'.repeat(150)}1Z` }],
+    ['mikrosaniye', { saat: '2030-06-18T11:00:00.000001Z' }],
+    ['kesirsiz', { saat: '2030-06-18T11:00:00Z' }],
+    ['saniyesiz', { saat: '2030-06-18T11:00Z' }],
     ['küçük harfli biçim', { bicim: 'online' }],
     ['tekrarlanan', { saat: ['2030-06-18T11:00:00.000Z', 'x'], bicim: ['ONLINE', 'ONLINE'] }],
   ])('bozuk parametre yok sayılır: %s', (_, params) => {
