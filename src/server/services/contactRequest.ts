@@ -356,6 +356,21 @@ export async function listContactRequests(
   return { items: page, nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null };
 }
 
+/** `requestableFieldsOf`un toplu hâli: onaylı talebe açık en az bir alanı olanlar. Görünürlük süzgeci çağırandadır. */
+export async function contactableAmong(
+  db: Pick<PrismaClient, 'fieldVisibility'>,
+  userIds: readonly string[],
+): Promise<Set<string>> {
+  const levels = await loadVisibilityLevels(db, userIds);
+  return new Set(
+    userIds.filter((id) =>
+      CONTACT_FIELDS.some(
+        (field) => effectiveLevel(field, levels.get(id) ?? new Map()) === 'ON_APPROVED_REQUEST',
+      ),
+    ),
+  );
+}
+
 /**
  * Hedefin onaylı talebe açık (`ON_APPROVED_REQUEST`) alanları. Hedef yok/silinmiş/askıdaysa boş. İlan üzerinden önizleme
  * (P2-04) ad döndürmeden bu kümeyi kullanır.

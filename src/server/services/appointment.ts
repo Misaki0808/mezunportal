@@ -59,7 +59,7 @@ import { buildIcs } from '../rules/ics';
 import type { AppointmentNotice, AppointmentNotifier } from './appointment-notifier';
 import { stageAppointmentNotices } from './notification-intent';
 import { viewerUniversityIds } from './search';
-import { confirmedInMonth, slotsOf } from './appointment-slots';
+import { confirmedInMonth, slotsOf, viewerBusyOf } from './appointment-slots';
 import { ensureMentorProfile, setMentorProfileActive } from './mentor-status';
 import { consumeRateLimit } from './rateLimit';
 import { visibleMentorWhere } from './mentor-directory';
@@ -110,6 +110,11 @@ function constraintOf(error: unknown): string {
   return '';
 }
 const isOverlap = (error: unknown) => /no_overlap|23P01/.test(constraintOf(error));
+/** Hangi exclusion kısıtı düştü: öğrencinin kendi randevusu mu, mentorun dolu saati mi? */
+const overlapCode = (error: unknown) =>
+  /Appointment_mentee_no_overlap/.test(constraintOf(error))
+    ? 'APPOINTMENT_MENTEE_OVERLAP'
+    : 'APPOINTMENT_SLOT_TAKEN';
 const isOpenRequestConflict = (error: unknown) =>
   /Appointment_one_open_request/.test(constraintOf(error)) ||
   (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002');
@@ -458,7 +463,8 @@ export async function listSlots(
   return deps.db.$transaction(async (tx) => {
     const actor = await requireMember(tx, userId, now);
     const mentor = await loadVisibleMentor(tx, actor, parsed.mentorId, now);
-    const { rules, slots, fullMonths } = await slotsOf(tx, mentor, now);
+    const viewerBusy = await viewerBusyOf(tx, userId, now);
+    const { rules, slots, fullMonths } = await slotsOf(tx, mentor, now, { viewerBusy });
     const paused = mentor.pausedUntil !== null && mentor.pausedUntil.getTime() > now.getTime();
     const unavailableReason =
       slots.length > 0
@@ -516,8 +522,11 @@ export async function requestAppointment(
     ) {
       throw codedConflict('APPOINTMENT_CAPACITY_FULL');
     }
-    // Doluluk slotun zaman/biçim geçerliliğini değiştirmez; dolu slot exclusion'dan SLOT_TAKEN alır.
-    const { slots, fullMonths } = await slotsOf(tx, mentor, now, false);
+    // Doluluk slotun zaman/biçim geçerliliğini değiştirmez; çakışan slot exclusion'dan hangi tarafın dolu olduğunu alır.
+    const { slots, fullMonths } = await slotsOf(tx, mentor, now, {
+      viewerBusy: [],
+      excludeBusy: false,
+    });
     if (fullMonths.has(monthKey(parsed.startsAt))) throw codedConflict('APPOINTMENT_CAPACITY_FULL');
     const slot = findSlot(slots, parsed.startsAt, parsed.mode);
     if (!slot) throw codedConflict('APPOINTMENT_SLOT_INVALID');
@@ -546,7 +555,7 @@ export async function requestAppointment(
         select: { id: true },
       });
     } catch (error) {
-      if (isOverlap(error)) throw codedConflict('APPOINTMENT_SLOT_TAKEN');
+      if (isOverlap(error)) throw codedConflict(overlapCode(error));
       if (isOpenRequestConflict(error)) throw codedConflict('APPOINTMENT_OPEN_REQUEST_EXISTS');
       throw error;
     }
@@ -645,7 +654,7 @@ export async function respondAppointment(
         },
       });
     } catch (error) {
-      if (isOverlap(error)) throw codedConflict('APPOINTMENT_SLOT_TAKEN');
+      if (isOverlap(error)) throw codedConflict(overlapCode(error));
       throw error;
     }
     const next = await tx.appointment.findUniqueOrThrow({

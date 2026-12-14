@@ -32,7 +32,8 @@ import { normalizeName } from '../rules/dictionary';
 import { monthRange } from '../rules/appointmentSlots';
 import { computeMentorAvailability } from '../rules/mentorAvailability';
 import { rankSimilar, type PathItem, type PathSignals } from '../rules/similarity';
-import { slotsByMentor, slotsOf } from './appointment-slots';
+import { slotsByMentor, slotsOf, viewerBusyOf } from './appointment-slots';
+import { contactableAmong } from './contactRequest';
 import { emitEvent, subjectFromActor, usedFilterKeys } from './event';
 import { messageableAmong } from './messaging';
 import { listedMentorUser } from './mentor-listing';
@@ -281,6 +282,7 @@ async function loadCards(
   mentorIds: string[],
   now: Date,
   knownUsed?: Map<string, number>,
+  knownBusy?: Awaited<ReturnType<typeof viewerBusyOf>>,
 ): Promise<MentorCard[]> {
   if (mentorIds.length === 0) return [];
   const rows = await deps.db.mentorProfile.findMany({
@@ -292,10 +294,12 @@ async function loadCards(
   // "Mesaj gönder" yalnız bakan kişinin gerçekten yazabildiği mentorda görünür (profildeki kararla aynı).
   const messageable = await messageableAmong(deps.db, viewerId, mentorIds, now);
   const openRequests = await openRequestsOf(deps.db, viewerId, mentorIds, now);
+  const contactable = await contactableAmong(deps.db, mentorIds);
   const ratings = await mentorRatings(deps.db, mentorIds);
   // Sayfadaki bütün mentorlar için tek toplu hesap: sorgu sayısı mentor sayısıyla büyümez. Mentor başına ilk saat
   // bulununca takvim üretimi durur (şirket sayfası bütün mentorları birlikte ister).
-  const slots = await slotsByMentor(deps.db, rows, now, true, 1);
+  const viewerBusy = knownBusy ?? (await viewerBusyOf(deps.db, viewerId, now));
+  const slots = await slotsByMentor(deps.db, rows, now, { viewerBusy, limit: 1 });
   const byId = new Map(rows.map((row) => [row.userId, row]));
   // Yarışta görünürlüğü kaybeden (üyeliği kapanan vb.) mentor kartı düşer.
   return mentorIds.flatMap((id) => {
@@ -305,6 +309,7 @@ async function loadCards(
           {
             ...toCard(row, used.get(id) ?? 0, now, slots.get(id)!.slots[0]?.startsAt ?? null),
             acceptsMessages: messageable.has(id),
+            acceptsContactRequests: contactable.has(id),
             ...(openRequests.has(id) ? { openRequestId: openRequests.get(id)! } : {}),
             ...(ratings.has(id) ? { ratingSummary: ratings.get(id)! } : {}),
             ...(photos.has(id) ? { photoSrc: photos.get(id)! } : {}),
@@ -595,13 +600,14 @@ export async function getSuggestedMentors(
   const similar = rankSimilar(viewerSignals, signals, SUGGESTION_CHECK_MAX).map((m) => m.id);
   const others = signals.map((row) => row.id).filter((id) => !similar.includes(id));
   const byId = new Map(pool.map((row) => [row.userId, row]));
+  const viewerBusy = await viewerBusyOf(deps.db, actor.userId, now);
   const ids: string[] = [];
   for (const id of [...similar, ...others].slice(0, SUGGESTION_CHECK_MAX)) {
-    if ((await slotsOf(deps.db, byId.get(id)!, now)).slots.length) ids.push(id);
+    if ((await slotsOf(deps.db, byId.get(id)!, now, { viewerBusy })).slots.length) ids.push(id);
     if (ids.length === SUGGESTED_MENTORS_MAX) break;
   }
   const cards = new Map(
-    (await loadCards(deps, actor.userId, universityIds, ids, now, used)).map((card) => [
+    (await loadCards(deps, actor.userId, universityIds, ids, now, used, viewerBusy)).map((card) => [
       card.userId,
       card,
     ]),
@@ -695,7 +701,11 @@ export async function getMentorEntryPoints(
   const ratingSummary = (await mentorRatings(deps.db, [targetId])).get(targetId) ?? null;
   // Randevu girişi yalnız formda seçilebilecek bir saat varsa açıktır: form boş açılmasın.
   const nextSlotAt = availability.available
-    ? (await slotsOf(deps.db, mentor, now)).slots[0]?.startsAt
+    ? (
+        await slotsOf(deps.db, mentor, now, {
+          viewerBusy: await viewerBusyOf(deps.db, actor.userId, now),
+        })
+      ).slots[0]?.startsAt
     : undefined;
   const openRequestId = (await openRequestsOf(deps.db, actor.userId, [targetId], now)).get(
     targetId,

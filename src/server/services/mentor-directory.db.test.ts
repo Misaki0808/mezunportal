@@ -17,6 +17,7 @@ import { createTestPrisma } from '@/test/db';
 import { addMembership, createInstitution, createUser, type Institution } from '@/test/fixtures';
 import { letterMarker } from '@/test/markers';
 
+import { CONTACT_FIELDS, type ContactField } from '@/contracts/privacy';
 import { pairKeyOf } from '../rules/messaging';
 import { loadActor } from '../permissions/actor';
 import { settleEvents } from './event';
@@ -29,6 +30,7 @@ import {
   type MentorDirectoryDeps,
 } from './mentor-directory';
 import { listSlots } from './appointment';
+import { requestableFieldsOf } from './contactRequest';
 import { createRecordingNotifier } from './appointment-notifier';
 
 const db = createTestPrisma();
@@ -1446,6 +1448,81 @@ describe('kartta en yakın saat (kart 631)', () => {
       expect(cards.get(id)).not.toHaveProperty('openRequestId');
       expect(await entry(id)).not.toHaveProperty('openRequestId');
     }
+  });
+
+  it('öğrencinin kendi randevusuyla çakışan saat kartta, profilde ve öneride açık sayılmaz', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const other = await member(scope.deptA1);
+    const at = () => mentor({ departmentId: scope.deptA1 });
+    const booked = await at();
+    const twoSlots = await at();
+    const oneSlot = await at();
+    await hours(twoSlots);
+    await db.availabilityRule.create({
+      data: { mentorId: oneSlot, weekday: 2, startMinute: 600, endMinute: 630, mode: null },
+    });
+    await book(booked, viewer, '2030-06-18T07:00:00Z', 'CONFIRMED');
+    // Ufuktaki öbür salılar da dolu: tek saatli mentorun izleyiciye açık saati kalmaz.
+    for (const iso of ['2030-06-25T07:00:00Z', '2030-07-02T07:00:00Z'])
+      await book(booked, viewer, iso, 'CONFIRMED');
+
+    const seen = async (who: string) => {
+      const cards = new Map(
+        (await search(who)).items.map((card) => [card.userId, card.nextSlotAt]),
+      );
+      const entry = await getMentorEntryPoints(deps(), await actorOf(who), { userId: oneSlot });
+      const suggested = (await getSuggestedMentors(deps(), await actorOf(who))).items;
+      return {
+        two: cards.get(twoSlots),
+        one: cards.get(oneSlot),
+        profile: entry.nextSlotAt ?? null,
+        suggested: suggested.map((card) => card.userId),
+        suggestedTwo: suggested.find((card) => card.userId === twoSlots)?.nextSlotAt,
+      };
+    };
+    const mine = await seen(viewer);
+    expect(mine.two).toEqual(new Date('2030-06-18T07:30:00Z'));
+    expect(mine.suggestedTwo).toEqual(new Date('2030-06-18T07:30:00Z'));
+    expect(mine.one).toBeNull();
+    expect(mine.profile).toBeNull();
+    expect(mine.suggested).not.toContain(oneSlot);
+
+    const theirs = await seen(other);
+    const tuesday = new Date('2030-06-18T07:00:00Z');
+    expect([theirs.two, theirs.one, theirs.profile]).toEqual([tuesday, tuesday, tuesday]);
+    expect(theirs.suggested).toContain(oneSlot);
+  });
+
+  it('kartın iletişim kararı talep formunun kararıyla aynıdır (talebe açık alan yoksa kapalı)', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const at = () => mentor({ departmentId: scope.deptA1 });
+    const byDefault = await at();
+    const closed = await at();
+    const membersOnly = await at();
+    const phoneOnly = await at();
+    const hide = (userId: string, field: ContactField, level: 'PRIVATE' | 'MEMBERS') =>
+      db.fieldVisibility.create({ data: { userId, field, level } });
+    for (const field of CONTACT_FIELDS) {
+      await hide(closed, field, 'PRIVATE');
+      await hide(membersOnly, field, 'MEMBERS');
+      if (field !== 'PHONE') await hide(phoneOnly, field, 'PRIVATE');
+    }
+
+    const cards = new Map(
+      (await search(viewer)).items.map((card) => [card.userId, card.acceptsContactRequests]),
+    );
+    expect(cards).toEqual(
+      new Map([
+        [byDefault, true],
+        [closed, false],
+        [membersOnly, false],
+        [phoneOnly, true],
+      ]),
+    );
+    for (const [userId, open] of cards)
+      expect((await requestableFieldsOf(db, userId, NOW)).length > 0).toBe(open);
   });
 
   it('dizinin sorgu sayısı mentor sayısıyla büyümez (1 ve 20 mentor)', async () => {

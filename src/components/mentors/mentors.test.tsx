@@ -48,6 +48,7 @@ const mentor = (over: Partial<MentorCardData> = {}): MentorCardData => ({
   meetingModes: ['ONLINE', 'IN_PERSON'],
   nextSlotAt: new Date('2030-06-18T11:00:00Z'),
   cvReviewEnabled: true,
+  acceptsContactRequests: true,
   ...over,
 });
 const page = (items: MentorCardData[], total = items.length): MentorPage => ({
@@ -184,12 +185,42 @@ describe('mentor kartı', () => {
       expect(filled()).toHaveLength(1);
       expect(filled()[0]).toHaveTextContent(primary);
       expect(screen.getByRole('link', { name: /^Profili gör/ })).toBeVisible();
-      expect(screen.getByRole('link', { name: /^İletişim iste/ })).toBeVisible();
+      expect(screen.queryAllByRole('link', { name: /^İletişim iste/ })).toHaveLength(
+        acceptsMessages ? 0 : 1,
+      );
       expect(screen.queryAllByRole('link', { name: /^Mesaj gönder/ })).toHaveLength(
         acceptsMessages ? 1 : 0,
       );
     },
   );
+
+  describe.each([
+    ['saati açık', {}],
+    ['saati yok', { nextSlotAt: null }],
+    ['bekleyen talepli', { openRequestId: 'r1' }],
+    [
+      'randevuya kapalı',
+      {
+        nextSlotAt: null,
+        availability: { available: false, reason: 'CAPACITY_FULL' as const, pausedUntil: null },
+      },
+    ],
+  ])('kartta tek ileti eylemi (%s)', (_, state) => {
+    it.each<[string, boolean, boolean, string[]]>([
+      ['yazılabiliyorsa yalnız mesaj', true, true, ['Mesaj gönder']],
+      ['yazılamıyorsa yalnız iletişim', false, true, ['İletişim iste']],
+      ['ikisi de kapalıysa hiçbiri', false, false, []],
+    ])('%s', (__, acceptsMessages, acceptsContactRequests, expected) => {
+      renderUi(
+        <MentorCard mentor={mentor({ ...state, acceptsMessages, acceptsContactRequests })} />,
+      );
+      const shown = ['Mesaj gönder', 'İletişim iste'].flatMap((action) =>
+        screen.queryAllByRole('link', { name: `${action}: Mert Yıldız` }).map(() => action),
+      );
+      expect(shown).toEqual(expected);
+      expect(screen.getByRole('link', { name: /^Profili gör/ })).toBeVisible();
+    });
+  });
 
   it('kompakt kartta saati olmayan mentorda yalnız profil kalır ve birincildir', () => {
     renderUi(<MentorCard mentor={mentor({ nextSlotAt: null })} compact />);

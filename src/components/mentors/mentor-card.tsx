@@ -147,6 +147,12 @@ export function MentorCard({
         const contactHref = withReturnPath(`/iletisim-iste/${mentor.userId}`, returnTo);
         const messageHref = `/mesajlar/yeni?kime=${encodeURIComponent(mentor.userId)}`;
         const canMessage = mentor.acceptsMessages === true;
+        // Kartta tek ileti eylemi: yazılabiliyorsa "Mesaj gönder", yazılamıyorsa (açıksa) "İletişim iste". Profil ikisini de tutar.
+        const reach = canMessage
+          ? { href: messageHref, key: 'card.message' as const }
+          : mentor.acceptsContactRequests === true
+            ? { href: contactHref, key: 'card.contact' as const }
+            : null;
         const pendingLink = (className: string) =>
           pending && (
             <Link
@@ -184,11 +190,12 @@ export function MentorCard({
           const messageFirst = !pending && !canBook && canMessage;
           const profileFirst = !pending && !canBook && !canMessage;
           const primary = cn(buttonClasses({}), 'col-span-2 w-full sm:col-span-1');
+          // Mesaj birincil düğmeyken altında ikinci ileti bağlantısı kalmaz; profil düğmesi satırı doldurur.
+          const reachLink = messageFirst ? null : reach;
           return (
             <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
               <p className="col-span-2 text-sm text-fg">{slotLine}</p>
-              {/* Uzun yazı yarım sütunda iki satıra kırılıyordu: her genişlikte tam satır. */}
-              {pendingLink(cn(buttonClasses({}), 'col-span-2 w-full'))}
+              {pendingLink(primary)}
               {canBook && (
                 <Link
                   className={primary}
@@ -205,32 +212,29 @@ export function MentorCard({
               )}
               <Link
                 className={
-                  profileFirst ? primary : cn(buttonClasses({ variant: 'secondary' }), 'w-full')
+                  profileFirst
+                    ? primary
+                    : cn(
+                        buttonClasses({ variant: 'secondary' }),
+                        'w-full',
+                        !reachLink && 'col-span-2 sm:col-span-1',
+                      )
                 }
                 href={profileHref}
                 aria-label={named('card.profile')}
               >
                 {t('card.profile')}
               </Link>
-              <Link
-                className={cn(
-                  'press-control inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4',
-                  // Bekleyen talepte "Profili gör" ile aynı satırda kalır; yoksa geniş ekranda alt satıra iner.
-                  !pending && 'sm:col-span-2',
-                  profileFirst && 'col-span-2',
-                )}
-                href={contactHref}
-                aria-label={named('card.contact')}
-              >
-                {t('card.contact')}
-              </Link>
-              {canMessage && !messageFirst && (
+              {reachLink && (
                 <Link
-                  className="press-control col-span-2 inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4"
-                  href={messageHref}
-                  aria-label={named('card.message')}
+                  className={cn(
+                    'press-control inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4 sm:col-span-2',
+                    profileFirst && 'col-span-2',
+                  )}
+                  href={reachLink.href}
+                  aria-label={named(reachLink.key)}
                 >
-                  {t('card.message')}
+                  {t(reachLink.key)}
                 </Link>
               )}
             </div>
@@ -239,13 +243,15 @@ export function MentorCard({
         return (
           <div className="mt-auto flex flex-wrap gap-2 pt-4">
             {pendingLink(buttonClasses({}))}
-            <Link
-              className={buttonClasses({ variant: 'secondary' })}
-              href={contactHref}
-              aria-label={named('card.contact')}
-            >
-              {t('card.contact')}
-            </Link>
+            {reach && (
+              <Link
+                className={buttonClasses({ variant: 'secondary' })}
+                href={reach.href}
+                aria-label={named(reach.key)}
+              >
+                {t(reach.key)}
+              </Link>
+            )}
             <Link
               className={buttonClasses({ variant: 'secondary' })}
               href={profileHref}
@@ -253,15 +259,6 @@ export function MentorCard({
             >
               {t('card.profile')}
             </Link>
-            {canMessage && (
-              <Link
-                className={buttonClasses({ variant: 'secondary' })}
-                href={messageHref}
-                aria-label={named('card.message')}
-              >
-                {t('card.message')}
-              </Link>
-            )}
           </div>
         );
       })()}

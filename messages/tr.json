@@ -450,6 +450,7 @@
       "APPOINTMENT_AVAILABILITY_END_ORDER": "Bitiş, başlangıçtan sonra olmalı. Gece yarısını geçen saatler için iki aralık ekle: ör. 23:00–00:00 ve ertesi gün 00:00–01:00.",
       "APPOINTMENT_SLOT_INVALID": "Bu saat artık seçilemiyor. Müsait saatleri yenile.",
       "APPOINTMENT_SLOT_TAKEN": "Bu saat az önce başkası tarafından alındı. Başka bir saat seç.",
+      "APPOINTMENT_MENTEE_OVERLAP": "O saatte başka bir randevun var. Başka bir saat seç.",
       "APPOINTMENT_MENTOR_UNAVAILABLE": "Bu mentor şu an randevu almıyor.",
       "APPOINTMENT_OPEN_REQUEST_EXISTS": "Bu mentora zaten yanıt bekleyen bir talebin var.",
       "APPOINTMENT_CAPACITY_FULL": "Bu ayki randevu kapasiten doldu; onaylayamazsın.",

@@ -758,13 +758,54 @@ describe('talep', () => {
     await expect(ask(h, student, mentor, WED_11)).resolves.toMatchObject({ status: 'REQUESTED' });
   });
 
-  it('öğrencinin kendi çakışan randevusu (başka mentorla) engellenir', async () => {
+  it('çakışmada kod hangi tarafın dolu olduğunu söyler: öğrencinin kendi randevusu / mentorun saati', async () => {
     const h = harness();
     const m1 = await mentorWith();
     const m2 = await mentorWith();
     const student = await person();
     await ask(h, student, m1, WED_10);
-    await expectCode(ask(h, student, m2, WED_10), 'APPOINTMENT_SLOT_TAKEN');
+    await expectCode(ask(h, student, m2, WED_10), 'APPOINTMENT_MENTEE_OVERLAP');
+    await expectCode(ask(h, await person(), m1, WED_10), 'APPOINTMENT_SLOT_TAKEN');
+  });
+
+  it.each(['REQUESTED', 'CONFIRMED'] as const)(
+    'öğrencinin kendi randevusuyla (%s) çakışan saat ona listelenmez, başkasına listelenir; iptalde geri gelir',
+    async (status) => {
+      const h = harness();
+      const m1 = await mentorWith();
+      const m2 = await mentorWith();
+      // 10.15 başlayan slot 10.00–10.30 randevusuyla kısmen çakışır; 10.45 başlayan çakışmaz.
+      const offset = await mentorWith({
+        rules: [{ weekday: 3, startMinute: 615, endMinute: 720 }],
+      });
+      const student = await person();
+      const other = await person();
+      const first = async (viewer: string, mentorId: string) =>
+        (await listSlots(h.deps, viewer, { mentorId })).slots[0]!.startsAt;
+      const booked = await ask(h, student, m1, WED_10);
+      if (status === 'CONFIRMED')
+        await respondAppointment(h.deps, m1, { appointmentId: booked.id, decision: 'CONFIRM' });
+
+      expect(await first(student, m2)).toEqual(WED_1030);
+      expect(await first(other, m2)).toEqual(WED_10);
+      expect(await first(student, offset)).toEqual(new Date(WED_10.getTime() + 45 * 60_000));
+      expect(await first(other, offset)).toEqual(new Date(WED_10.getTime() + 15 * 60_000));
+
+      await cancelAppointment(h.deps, student, { appointmentId: booked.id });
+      expect(await first(student, m2)).toEqual(WED_10);
+    },
+  );
+
+  it('süresi dolan talep saati kapatmaz (süpürme henüz koşmamış olsa da)', async () => {
+    const h = harness();
+    const m1 = await mentorWith();
+    const m2 = await mentorWith();
+    const student = await person();
+    const booked = await ask(h, student, m1, WED_10);
+    const list = async () => (await listSlots(h.deps, student, { mentorId: m2 })).slots;
+    expect((await list())[0]!.startsAt).toEqual(WED_1030);
+    await db.appointment.update({ where: { id: booked.id }, data: { expiresAt: NOW } });
+    expect((await list())[0]!.startsAt).toEqual(WED_10);
   });
 
   it('hız sınırı: 24 saatte 10 talep; 11. RATE_LIMITED ve kayıt yazılmaz', async () => {

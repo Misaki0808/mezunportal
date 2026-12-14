@@ -180,7 +180,13 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
           return;
         }
         setError(failure.errorCode);
-        if (['APPOINTMENT_SLOT_TAKEN', 'APPOINTMENT_SLOT_INVALID'].includes(failure.errorCode)) {
+        if (
+          [
+            'APPOINTMENT_SLOT_TAKEN',
+            'APPOINTMENT_SLOT_INVALID',
+            'APPOINTMENT_MENTEE_OVERLAP',
+          ].includes(failure.errorCode)
+        ) {
           setRejected((current) => ({
             source: list.slots,
             startsAt: [
