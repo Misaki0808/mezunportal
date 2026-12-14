@@ -30,10 +30,12 @@ export function computeConsentState(
   const documents = CONSENT_DOCUMENTS.map((documentType) => {
     const last = records
       .filter((record) => record.documentType === documentType)
-      .reduce<ConsentDecisionRecord | null>(
-        (latest, record) => (!latest || record.createdAt >= latest.createdAt ? record : latest),
-        null,
-      );
+      .reduce<ConsentDecisionRecord | null>((latest, record) => {
+        if (!latest || record.createdAt > latest.createdAt) return record;
+        // Eski eşit zamanlı satırlarda onay, geri almayı geçersiz kılamaz.
+        const tied = record.createdAt.getTime() === latest.createdAt.getTime();
+        return tied && (!record.granted || latest.granted) ? record : latest;
+      }, null);
     const currentVersion = versions[documentType];
     const required = isRequired(documentType);
     const upToDate = last !== null && last.version === currentVersion;

@@ -55,7 +55,7 @@ const CONSENT_OK = (version: string) => Prisma.sql`(
   SELECT c."granted" AND c."version" = ${version}
   FROM "Consent" c
   WHERE c."userId" = p."userId" AND c."documentType" = 'JOB_SEEKER_VISIBILITY'
-  ORDER BY c."createdAt" DESC, c."id" DESC
+  ORDER BY c."createdAt" DESC, c."granted" ASC, c."id" DESC
   LIMIT 1
 ) IS TRUE`;
 
@@ -74,7 +74,7 @@ function conditions(q: SeekerQuery, extra: Prisma.Sql[] = []): Prisma.Sql {
     SELECT c."granted" AND c."version" = ${q.companyConsentVersion}
     FROM "Consent" c
     WHERE c."userId" = p."userId" AND c."documentType" = 'JOB_SEEKER_COMPANY_VISIBILITY'
-    ORDER BY c."createdAt" DESC, c."id" DESC
+    ORDER BY c."createdAt" DESC, c."granted" ASC, c."id" DESC
     LIMIT 1
   ) IS TRUE`);
   if (!q.keepOpenRequests)

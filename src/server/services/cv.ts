@@ -39,6 +39,7 @@ import {
 import { hasActiveConsent } from '../rules/consent';
 import { normalizeName } from '../rules/dictionary';
 import { checkCvPdf } from '../rules/pdf';
+import { readConsentRecords } from './consent-records';
 import {
   buildDictionaryLookup,
   lookupMatch,
@@ -78,10 +79,7 @@ const cvParseRule = (dailyLimit: number) => ({
 const IN_FLIGHT = ['QUEUED', 'PARSING'] as const;
 
 async function transferConsentGranted(db: Pick<Tx, 'consent'>, userId: string): Promise<boolean> {
-  const records = await db.consent.findMany({
-    where: { userId },
-    select: { documentType: true, version: true, granted: true, createdAt: true },
-  });
+  const records = await readConsentRecords(db, userId);
   return hasActiveConsent(records, 'CROSS_BORDER_TRANSFER');
 }
 

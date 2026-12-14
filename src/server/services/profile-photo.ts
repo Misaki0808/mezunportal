@@ -14,7 +14,7 @@ import { processProfilePhoto } from '../external/profile-photo';
 import { newProfilePhotoKeys } from '../external/storage/keys';
 import type { StorageAdapter } from '../external/storage';
 import { canViewProfilePhoto } from '../rules/visibility';
-import { nextPhotoConsentTime } from './profile-photo-consent';
+import { appendConsentDecisions, latestConsentOrder } from './consent-records';
 import { eraseProfilePhoto } from './profile-photo-erasure';
 import { requireConsent } from './privacy';
 import { viewerUniversityIds } from './search';
@@ -27,7 +27,7 @@ const PHOTO_VERSION = CURRENT_CONSENT_VERSIONS.PROFILE_PHOTO_VISIBILITY;
 const decision = (tx: Pick<Prisma.TransactionClient, 'consent'>, userId: string) =>
   tx.consent.findFirst({
     where: { userId, documentType: 'PROFILE_PHOTO_VISIBILITY' },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    orderBy: latestConsentOrder,
     select: { id: true, granted: true, version: true },
   });
 const permissions = (db: Prisma.TransactionClient, userId: string, now: Date) =>
@@ -72,31 +72,32 @@ export async function uploadProfilePhoto(
   const images = await processProfilePhoto(input.bytes, crop.data);
   const keys = newProfilePhotoKeys(userId);
   try {
-    await deps.db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id"=${userId} FOR UPDATE`;
-      await permissions(tx, userId, now).requireUser();
-      await requireConsent(tx, userId);
-      const current = await decision(tx, userId);
-      const currentPhoto = await tx.profilePhoto.findUnique({
-        where: { userId },
-        select: { largeKey: true },
-      });
-      if (current?.id !== observed.decisionId || currentPhoto?.largeKey !== observed.photoKey)
-        throw codedConflict('RESOURCE_CONFLICT');
-      await deps.storage.put(keys.largeKey, images.large, { contentType: 'image/webp' });
-      await deps.storage.put(keys.smallKey, images.small, { contentType: 'image/webp' });
-      await eraseProfilePhoto(tx, deps.storage, userId);
-      await tx.consent.create({
-        data: {
-          userId,
-          documentType: 'PROFILE_PHOTO_VISIBILITY',
-          createdAt: await nextPhotoConsentTime(tx, userId),
-          version: PHOTO_VERSION,
-          granted: true,
-        },
-      });
-      await tx.profilePhoto.create({ data: { userId, ...keys } });
-    });
+    await deps.db.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id"=${userId} FOR UPDATE`;
+        await permissions(tx, userId, now).requireUser();
+        await requireConsent(tx, userId);
+        const current = await decision(tx, userId);
+        const currentPhoto = await tx.profilePhoto.findUnique({
+          where: { userId },
+          select: { largeKey: true },
+        });
+        if (current?.id !== observed.decisionId || currentPhoto?.largeKey !== observed.photoKey)
+          throw codedConflict('RESOURCE_CONFLICT');
+        await deps.storage.put(keys.largeKey, images.large, { contentType: 'image/webp' });
+        await deps.storage.put(keys.smallKey, images.small, { contentType: 'image/webp' });
+        await eraseProfilePhoto(tx, deps.storage, userId);
+        await appendConsentDecisions(tx, userId, [
+          {
+            documentType: 'PROFILE_PHOTO_VISIBILITY',
+            version: PHOTO_VERSION,
+            granted: true,
+          },
+        ]);
+        await tx.profilePhoto.create({ data: { userId, ...keys } });
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
   } catch (error) {
     await deps.storage.delete(keys.largeKey);
     await deps.storage.delete(keys.smallKey);

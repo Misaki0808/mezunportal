@@ -506,13 +506,19 @@ describe('P2-06 rıza geri alma ve kapatma', () => {
     const student = await makeStudent();
     const alumnus = await makeAlumnus();
     expect(refsOf(await searchSeekers(deps, alumnus, { pageSize: 20 }))).toContain(student.ref);
-    // recordConsents'i atlayan doğrudan rıza satırı (temizlik hiç çalışmadı): bayrak ve ref hâlâ dolu.
+    const grant = await db.consent.findFirstOrThrow({
+      where: { userId: student.userId, documentType: 'JOB_SEEKER_VISIBILITY' },
+      select: { createdAt: true },
+    });
+    // Eşit zaman ve küçük kimlik: eski geri alma satırı yazılmış, temizlik çalışmamış.
     await db.consent.create({
       data: {
+        id: '00000000-0000-7000-8000-000000000632',
         userId: student.userId,
         documentType: 'JOB_SEEKER_VISIBILITY',
         version: VERSION,
         granted: false,
+        createdAt: grant.createdAt,
       },
     });
     const profile = await db.profile.findUniqueOrThrow({ where: { userId: student.userId } });
@@ -529,6 +535,7 @@ describe('P2-06 rıza geri alma ve kapatma', () => {
         documentType: 'JOB_SEEKER_VISIBILITY',
         version: VERSION,
         granted: true,
+        createdAt: new Date(grant.createdAt.getTime() + 1),
       },
     });
     expect(refsOf(await searchSeekers(deps, alumnus, { pageSize: 20 }))).toContain(student.ref);
@@ -537,12 +544,17 @@ describe('P2-06 rıza geri alma ve kapatma', () => {
   it('metin sürümü değişirse (eski sürümde verilmiş rıza) kart görünmez', async () => {
     const student = await makeStudent();
     const alumnus = await makeAlumnus();
+    const grant = await db.consent.findFirstOrThrow({
+      where: { userId: student.userId, documentType: 'JOB_SEEKER_VISIBILITY' },
+      select: { createdAt: true },
+    });
     await db.consent.create({
       data: {
         userId: student.userId,
         documentType: 'JOB_SEEKER_VISIBILITY',
         version: 'eski-0',
         granted: true,
+        createdAt: new Date(grant.createdAt.getTime() + 1),
       },
     });
     expect(refsOf(await searchSeekers(deps, alumnus, { pageSize: 20 }))).not.toContain(student.ref);
