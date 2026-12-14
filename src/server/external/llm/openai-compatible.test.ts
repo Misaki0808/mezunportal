@@ -59,7 +59,7 @@ describe('OpenAI uyumlu LLM', () => {
       }),
     ).toBe(true);
   });
-  it('maskeli iletişim satırlarını ve tekrarları atar, özgeçmiş bilgilerini ve sırasını korur', async () => {
+  it('yalnız maskeli satırları atar, aynı tarihleri ve tek kalem ayracını korur', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(ok('{}'));
     await adapter(fetchImpl).parseRedactedCv!({
       ...request(),
@@ -68,18 +68,20 @@ describe('OpenAI uyumlu LLM', () => {
         'E-posta: [E-POSTA]',
         'Telefon: [TELEFON]',
         '',
-        '  Eğitim   ',
-        'Örnek   Üniversitesi',
-        'Örnek Üniversitesi',
-        'Deneyim',
-        'Örnek Şirket · 2024-01',
+        '  Staj   ',
+        '2024',
+        '2024',
+        'SQL',
+        '',
+        ' ',
+        'Ad   Soyad: [AD]',
+        '',
         'Depo Sorumlusu [BAĞLANTI]',
+        '',
       ].join('\n'),
     });
     const body = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body));
-    expect(body.messages[1].content).toBe(
-      'Eğitim\nÖrnek Üniversitesi\nDeneyim\nÖrnek Şirket · 2024-01\nDepo Sorumlusu [BAĞLANTI]',
-    );
+    expect(body.messages[1].content).toBe('Staj\n2024\n2024\nSQL\n\nDepo Sorumlusu [BAĞLANTI]');
   });
 
   it('ham PDF girişini reddeder ve ağ isteği yapmaz', async () => {

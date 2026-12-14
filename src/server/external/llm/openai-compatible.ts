@@ -31,15 +31,23 @@ function strictSchema(value: unknown): unknown {
   return output;
 }
 
-// Yalnız maskeli kişisel veri satırlarını ve PDF'nin art arda yinelediği satırları at.
+// Yalnız maskeli kişisel veri satırlarını at. Aynı içerik satırı iki ayrı alanı temsil edebilir.
 const MASKED_LINE =
   /^(?:(?:ad(?:ı)? soyad(?:ı)?|e[- ]?posta|telefon|adres|phone|email|name|full name|address)\s*:\s*)?(?:\[(?:AD|E-POSTA|TELEFON|BAĞLANTI|KİMLİK|IBAN|DOĞUM TARİHİ|KİŞİ|ADRES)\][\s|,;:/-]*)+$/iu;
 
 function compactRedactedText(text: string): string {
   const lines: string[] = [];
+  let separator = false;
   for (const line of text.split('\n')) {
-    const value = line.trim().replace(/\s+/gu, ' ');
-    if (value && value !== lines.at(-1) && !MASKED_LINE.test(value)) lines.push(value);
+    const value = line.trim();
+    if (!value) {
+      separator = lines.length > 0;
+      continue;
+    }
+    if (MASKED_LINE.test(value.replace(/\s+/gu, ' '))) continue;
+    if (separator) lines.push('');
+    lines.push(value);
+    separator = false;
   }
   return lines.join('\n');
 }

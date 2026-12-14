@@ -1050,7 +1050,8 @@ incelemesinde 8 mutantla doğrulandı).
 **CV okuma — model yanıtı ve çağrı sınırı (kart 610).** Sunumda aynı yerel modelde 75 saniyelik başarılı okuma ve
 90 saniyelik çağrı zaman aşımları görüldü. Tek çağrıya 105 saniye ayrıldı. İki çağrı 240 saniyelik iş süresine
 PDF çıkarma ve durum yazımı payıyla sığıyor. Okunamayan veya Zod doğrulamasından geçmeyen yanıt aynı işte en fazla
-bir kez yeniden istenir.
+bir kez yeniden istenir. Ardışık aynı satırlar ve kalemleri ayıran tek boş satır korunur. Örneğin iki ayrı alanı temsil eden
+başlangıç ve bitiş yılları aynı olabilir. Yalnız maske içeren satırlar ayıklanır.
 
 ## 2026-11-14 · Kullanıcı kararları: program dili (K-06), veri sorumlusu (K-03), pilot zamanı (K-12)
 

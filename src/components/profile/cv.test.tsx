@@ -411,6 +411,7 @@ describe('CV akışı', () => {
     );
     expect(screen.getByRole('alert')).toHaveTextContent("CV'nden bilgi çıkaramadık");
     expect(screen.getByRole('alert')).not.toHaveTextContent('CV_PARSE_EMPTY');
+    expect(screen.getByRole('button', { name: 'Başka bir CV yükle' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Bilgilerimi elle gir' })).toHaveAttribute(
       'href',
       '/profil',
@@ -428,7 +429,12 @@ describe('CV akışı', () => {
           actions={actions({ upload })}
         />,
       );
-      expect(screen.getByRole('alert')).toHaveTextContent('Biraz sonra tekrar dene');
+      const detail = screen.getByRole('alert');
+      expect(detail).toHaveTextContent('Biraz sonra tekrar dene');
+      if (errorCode === 'CV_PARSE_INVALID_OUTPUT') {
+        expect(detail).toHaveTextContent('Sonucu anlayamadık.');
+        expect(detail).not.toHaveTextContent('CV okunamadı');
+      }
       await user.click(screen.getByRole('button', { name: 'Tekrar dene' }));
       expect(screen.getByLabelText(/CV dosyası/)).toBeInTheDocument();
       expect(upload).not.toHaveBeenCalled();

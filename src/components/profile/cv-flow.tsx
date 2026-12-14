@@ -321,7 +321,7 @@ export function CvFlow({ availability, latest, initialReview, actions, pollMs = 
               setView({ kind: 'idle', applied: false });
             }}
           >
-            {t('failed.retry')}
+            {t(view.errorCode === 'CV_PARSE_EMPTY' ? 'failed.uploadAnother' : 'failed.retry')}
           </Button>
         </div>
       )}

@@ -44,7 +44,7 @@ export type CvParseContext = { retryCount: number; retryLimit: number };
 export type CvParseOutcome = 'SKIPPED' | 'PARSED' | 'FAILED' | 'RETRY';
 
 export const CV_PARSE_TIMEOUT_MS = 60_000;
-const OUTPUT_ATTEMPTS = 2;
+export const CV_PARSE_OUTPUT_ATTEMPTS = 2;
 
 type Failure = { code: CvParseFailureCode; retryable: boolean };
 
@@ -243,7 +243,7 @@ export async function processCvParse(
     }
   }
   let parsed: ParsedCv | null = null;
-  for (let attempt = 1; attempt <= OUTPUT_ATTEMPTS && !parsed; attempt += 1) {
+  for (let attempt = 1; attempt <= CV_PARSE_OUTPUT_ATTEMPTS && !parsed; attempt += 1) {
     let raw: unknown;
     try {
       const instruction = attempt === 1 ? CV_SYSTEM_INSTRUCTION : CV_OUTPUT_RETRY_INSTRUCTION;

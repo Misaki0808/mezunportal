@@ -3,8 +3,14 @@ import type { PgBoss } from 'pg-boss';
 
 import { cvKit, cvUser, pdfForm } from '@/test/cv';
 import { createTestPrisma } from '@/test/db';
+import { OPENAI_COMPATIBLE_TIMEOUT_MS } from '../external/llm/openai-compatible';
+import { PDF_TEXT_EXTRACTION_TIMEOUT_MS } from '../external/pdf-text';
 import { uploadCv } from '../services/cv';
-import { markCvParseExhausted, processCvParse } from '../services/cv-parse';
+import {
+  CV_PARSE_OUTPUT_ATTEMPTS,
+  markCvParseExhausted,
+  processCvParse,
+} from '../services/cv-parse';
 import {
   createCvQueue,
   CV_PARSE_FAILED_QUEUE,
@@ -61,6 +67,20 @@ async function startWorker(kit: ReturnType<typeof kitWithQueue>) {
 }
 
 describe('cv.parse gerçek pg-boss kuyruğu', () => {
+  it('üretim kuyruğu PDF çıkarma ve iki model çağrısından uzun süre tanır', async () => {
+    const queue = await createCvQueue(process.env.DATABASE_URL_TEST!, {
+      schema: 'pgboss_cv_budget_test',
+    });
+    try {
+      const settings = await queue.getQueue(CV_PARSE_QUEUE);
+      const budgetMs =
+        PDF_TEXT_EXTRACTION_TIMEOUT_MS + CV_PARSE_OUTPUT_ATTEMPTS * OPENAI_COMPATIBLE_TIMEOUT_MS;
+      expect(settings?.expireInSeconds).toBeGreaterThan(budgetMs / 1000);
+    } finally {
+      await queue.stop();
+    }
+  });
+
   it('yükleme → iş kuyruğa → worker ayrıştırır → PARSED (istek içinde LLM çağrısı yok)', async () => {
     const user = await cvUser(db);
     const kit = kitWithQueue();
