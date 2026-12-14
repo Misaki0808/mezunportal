@@ -5,9 +5,21 @@ import { watchPageErrors } from './page-errors';
 
 const login = (page: Page) => loginAs(page, 'academic');
 
-test('beş geçersiz filtre bağlantısı çökmeden varsayılan listeyi açar', async ({ page }) => {
+test('beş geçersiz filtre bağlantısı çökmeden varsayılan listeyi açar', async ({
+  page,
+  browserName,
+}) => {
   await login(page);
   const errors = watchPageErrors(page);
+  const abortedCounterMessages = new Set<string>();
+  if (browserName === 'webkit') {
+    const origin = new URL(page.url()).origin;
+    for (const path of ['/api/bildirimler/okunmamis', '/api/mesajlar/okunmamis']) {
+      const url = new URL(path, origin);
+      abortedCounterMessages.add(`Fetch API cannot load ${url.href} due to access control checks.`);
+      abortedCounterMessages.add(`/${url.host}${url.pathname} due to access control checks.`);
+    }
+  }
   for (const query of [
     '?page=NaN',
     '?page=-1',
@@ -15,7 +27,14 @@ test('beş geçersiz filtre bağlantısı çökmeden varsayılan listeyi açar',
     '?types=ROCKET',
     '?termYear=oops',
   ]) {
+    const beforeNavigation = errors.length;
     await page.goto(`/deneyimler${query}`);
+    if (abortedCounterMessages.size > 0) {
+      // WebKit, tam belge gezinmesinde iptal edilen iki aynı kökenli sayaç GET’ini CORS hatası olarak bildirir.
+      // Yalnız gezinme sırasında gelen bu iki URL'nin tam iletisini ayıkla; bütün diğer sayfa hatalarını koru.
+      const navigationErrors = errors.splice(beforeNavigation);
+      errors.push(...navigationErrors.filter((error) => !abortedCounterMessages.has(error)));
+    }
     // Geçersiz parametre sessizce varsayılana düşer: hata ekranı yok, liste açılır (aralık dışı sayfa adresi düzeltir).
     await expect(page.getByRole('heading', { name: 'Deneyimlere bak' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Filtre bağlantısı geçersiz' })).toHaveCount(0);
