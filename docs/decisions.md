@@ -1540,3 +1540,17 @@ Mentor bul ekranında mobil başlık ve tek satır hızlı süzgeç ilk kartın 
 Alt çubukta mercan nokta bekleyen iş anlamını taşır. PM, 628'deki doğrudan yanıt yolunu öğrenci mentora da açtı.
 "Bir mentorla konuş" ilk sırada kalır ve gelen randevu isteği hemen altında ayrıntıya bağlanır. Öğrencinin bekleyen
 talebi varsa boş öneri metni başka mentor kalmadığını söyler.
+## 2026-12-14 · Öğrencinin kendi randevusuyla çakışan saat açık sayılmaz; kartta tek ileti eylemi
+
+Öğrencinin bir mentora bekleyen talebi varken başka mentorda aynı saat açık görünüyor, gönderince "başkası tarafından
+alındı" deniyordu. Veritabanı aynı öğrenciye çakışan iki randevuyu zaten reddeder; artık saat hesabı bakan kişinin açık
+randevularını (onaylı ya da süresi dolmamış talep) da dolu sayar. Kural tek yardımcıdadır (`viewerBusyOf`); form, kart,
+profil, ana sayfa önerisi ve "Yalnız müsait olanlar" süzgeci aynı yerden okur. Yarışta yine yakalanırsa kod ayrıdır (`APPOINTMENT_MENTEE_OVERLAP`); mentorun
+saati doluysa `APPOINTMENT_SLOT_TAKEN` kalır. Süresi dolan talep süpürme koşmadan da saati tutmaz: listede açılır ve yeni
+talep, kendisini engelleyecek süresi dolmuş satırları aynı işlemde süpürmenin geçişiyle (`expireRequest`) kapatır;
+aksi hâlde kısıtlar o satırı hâlâ saydığı için ekranda açık saat gönderilemiyordu. Yalnız kişinin randevu **aldığı** kayıtlar sayılır; öğrenci mentorun verdiği
+görüşmeler sayılmaz (veritabanı da reddetmez).
+
+Mentor kartında "İletişim iste" ile "Mesaj gönder" yan yana durmaz: yazılabiliyorsa "Mesaj gönder", yazılamıyorsa ve
+mentorun talebe açık alanı varsa "İletişim iste". Bakanın yanıt bekleyen profil talebi varsa kart yeni talep açtırmaz,
+"İletişim isteğin bekliyor" ile ona götürür. Profil sayfası ikisini de tutar.

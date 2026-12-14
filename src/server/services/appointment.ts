@@ -59,7 +59,7 @@ import { buildIcs } from '../rules/ics';
 import type { AppointmentNotice, AppointmentNotifier } from './appointment-notifier';
 import { stageAppointmentNotices } from './notification-intent';
 import { viewerUniversityIds } from './search';
-import { confirmedInMonth, slotsOf } from './appointment-slots';
+import { confirmedInMonth, slotsOf, viewerBusyOf } from './appointment-slots';
 import { ensureMentorProfile, setMentorProfileActive } from './mentor-status';
 import { consumeRateLimit } from './rateLimit';
 import { visibleMentorWhere } from './mentor-directory';
@@ -110,6 +110,11 @@ function constraintOf(error: unknown): string {
   return '';
 }
 const isOverlap = (error: unknown) => /no_overlap|23P01/.test(constraintOf(error));
+/** Hangi exclusion kısıtı düştü: öğrencinin kendi randevusu mu, mentorun dolu saati mi? */
+const overlapCode = (error: unknown) =>
+  /Appointment_mentee_no_overlap/.test(constraintOf(error))
+    ? 'APPOINTMENT_MENTEE_OVERLAP'
+    : 'APPOINTMENT_SLOT_TAKEN';
 const isOpenRequestConflict = (error: unknown) =>
   /Appointment_one_open_request/.test(constraintOf(error)) ||
   (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002');
@@ -225,6 +230,21 @@ export async function dispatchNotices(
       // En iyi gayret: kuyruk hatası randevu durumunu geri almaz (ayrıntı loglanmaz).
     }
   }
+}
+
+/**
+ * Süresi dolan talebin tek geçişi (süpürme ve yeni talep aynı yoldan): EXPIRED ve iki tarafa bildirim kaydı. Çağıran iki
+ * tarafı `lockUsers` ile kilitlemiş olur; dönen bildirimler işlemden sonra `dispatchNotices` ile gider.
+ */
+export async function expireRequest(tx: Tx, id: string, now: Date): Promise<AppointmentNotice[]> {
+  await tx.$queryRaw`SELECT "id" FROM "Appointment" WHERE "id" = ${id} FOR UPDATE`;
+  const row = await tx.appointment.findUnique({ where: { id }, select: appointmentSelect });
+  // Yarış: mentor az önce yanıtladıysa dokunma.
+  if (!row || row.status !== 'REQUESTED' || row.expiresAt.getTime() > now.getTime()) return [];
+  await tx.appointment.update({ where: { id }, data: { status: 'EXPIRED' } });
+  const notices = [noticeFor('expired', row, 'MENTEE'), noticeFor('expired', row, 'MENTOR')];
+  await stageAppointmentNotices(tx, notices);
+  return notices;
 }
 
 export function noticeFor(
@@ -458,7 +478,8 @@ export async function listSlots(
   return deps.db.$transaction(async (tx) => {
     const actor = await requireMember(tx, userId, now);
     const mentor = await loadVisibleMentor(tx, actor, parsed.mentorId, now);
-    const { rules, slots, fullMonths } = await slotsOf(tx, mentor, now);
+    const viewerBusy = await viewerBusyOf(tx, userId, now);
+    const { rules, slots, fullMonths } = await slotsOf(tx, mentor, now, { viewerBusy });
     const paused = mentor.pausedUntil !== null && mentor.pausedUntil.getTime() > now.getTime();
     const unavailableReason =
       slots.length > 0
@@ -494,8 +515,22 @@ export async function requestAppointment(
   const parsed = requestAppointmentSchema.parse(input);
   const now = nowOf(deps);
   let notices: AppointmentNotice[] = [];
+  // Süresi dolmuş ama süpürülmemiş talepler: saat listede açıktır, veritabanı kısıtları ise onları hâlâ sayar. İsteyenin
+  // ve hedef mentorunkiler aşağıda aynı işlemde kapatılır; öbür taraflar da baştan, tek sıralı kilitte alınır.
+  const stale = await deps.db.appointment.findMany({
+    where: {
+      status: 'REQUESTED',
+      expiresAt: { lte: now },
+      OR: [{ menteeId: userId }, { mentorId: parsed.mentorId }],
+    },
+    select: { id: true, mentorId: true, menteeId: true, startsAt: true, endsAt: true },
+  });
   const view = await deps.db.$transaction(async (tx) => {
-    await lockUsers(tx, [userId, parsed.mentorId]);
+    await lockUsers(tx, [
+      userId,
+      parsed.mentorId,
+      ...stale.flatMap((row) => [row.mentorId, row.menteeId]),
+    ]);
     const actor = await requireMember(tx, userId, now);
     // Onayla ortak kapasite kilidi: aynı mentorun exclusion yazımlarını serileştirir.
     await tx.$queryRaw`SELECT "userId" FROM "MentorProfile" WHERE "userId" = ${parsed.mentorId} FOR UPDATE`;
@@ -516,8 +551,11 @@ export async function requestAppointment(
     ) {
       throw codedConflict('APPOINTMENT_CAPACITY_FULL');
     }
-    // Doluluk slotun zaman/biçim geçerliliğini değiştirmez; dolu slot exclusion'dan SLOT_TAKEN alır.
-    const { slots, fullMonths } = await slotsOf(tx, mentor, now, false);
+    // Doluluk slotun zaman/biçim geçerliliğini değiştirmez; çakışan slot exclusion'dan hangi tarafın dolu olduğunu alır.
+    const { slots, fullMonths } = await slotsOf(tx, mentor, now, {
+      viewerBusy: [],
+      excludeBusy: false,
+    });
     if (fullMonths.has(monthKey(parsed.startsAt))) throw codedConflict('APPOINTMENT_CAPACITY_FULL');
     const slot = findSlot(slots, parsed.startsAt, parsed.mode);
     if (!slot) throw codedConflict('APPOINTMENT_SLOT_INVALID');
@@ -531,6 +569,13 @@ export async function requestAppointment(
       userId,
       now,
     );
+    // Yalnız bu talebi engelleyecek olanlar: aynı ikilinin açık talebi ya da yeni aralıkla çakışan satır.
+    const expired: AppointmentNotice[] = [];
+    for (const row of stale) {
+      const samePair = row.menteeId === userId && row.mentorId === mentor.userId;
+      const overlaps = row.startsAt < slot.endsAt && row.endsAt > slot.startsAt;
+      if (samePair || overlaps) expired.push(...(await expireRequest(tx, row.id, now)));
+    }
     let created: { id: string };
     try {
       created = await tx.appointment.create({
@@ -546,7 +591,7 @@ export async function requestAppointment(
         select: { id: true },
       });
     } catch (error) {
-      if (isOverlap(error)) throw codedConflict('APPOINTMENT_SLOT_TAKEN');
+      if (isOverlap(error)) throw codedConflict(overlapCode(error));
       if (isOpenRequestConflict(error)) throw codedConflict('APPOINTMENT_OPEN_REQUEST_EXISTS');
       throw error;
     }
@@ -554,8 +599,9 @@ export async function requestAppointment(
       where: { id: created.id },
       select: appointmentSelect,
     });
-    notices = [noticeFor('requested', row, 'MENTOR', { expiresAt: row.expiresAt })];
-    await stageAppointmentNotices(tx, notices);
+    const requested = noticeFor('requested', row, 'MENTOR', { expiresAt: row.expiresAt });
+    await stageAppointmentNotices(tx, [requested]);
+    notices = [...expired, requested];
     return toView(row, userId, now, new Set());
   }, TX);
   emitEvent(deps.db, userId, { type: 'APPOINTMENT_REQUESTED', props: { mode: view.mode } });
@@ -645,7 +691,7 @@ export async function respondAppointment(
         },
       });
     } catch (error) {
-      if (isOverlap(error)) throw codedConflict('APPOINTMENT_SLOT_TAKEN');
+      if (isOverlap(error)) throw codedConflict(overlapCode(error));
       throw error;
     }
     const next = await tx.appointment.findUniqueOrThrow({

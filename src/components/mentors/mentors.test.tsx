@@ -51,6 +51,7 @@ const mentor = (over: Partial<MentorCardData> = {}): MentorCardData => ({
   meetingModes: ['ONLINE', 'IN_PERSON'],
   nextSlotAt: new Date('2030-06-18T11:00:00Z'),
   cvReviewEnabled: true,
+  acceptsContactRequests: true,
   ...over,
 });
 const page = (items: MentorCardData[], total = items.length): MentorPage => ({
@@ -187,12 +188,97 @@ describe('mentor kartı', () => {
       expect(filled()).toHaveLength(1);
       expect(filled()[0]).toHaveTextContent(primary);
       expect(screen.getByRole('link', { name: /^Profili gör/ })).toBeVisible();
-      expect(screen.getByRole('link', { name: /^İletişim iste/ })).toBeVisible();
+      expect(screen.queryAllByRole('link', { name: /^İletişim iste/ })).toHaveLength(
+        acceptsMessages ? 0 : 1,
+      );
       expect(screen.queryAllByRole('link', { name: /^Mesaj gönder/ })).toHaveLength(
         acceptsMessages ? 1 : 0,
       );
     },
   );
+
+  it.each([
+    ['ileti bağlantısı var', true],
+    ['ileti bağlantısı yok', false],
+  ])(
+    'bekleyen talepte talep düğmesi tam satırdır, altında yarım kalan hücre olmaz (%s)',
+    (_, acceptsMessages) => {
+      renderUi(
+        <MentorCard
+          mentor={mentor({
+            openRequestId: 'r1',
+            acceptsMessages,
+            acceptsContactRequests: false,
+          })}
+        />,
+      );
+      const pending = screen.getByRole('link', { name: /^İsteğin yanıt bekliyor/ });
+      expect(pending).toHaveClass('col-span-2');
+      expect(pending).not.toHaveClass('sm:col-span-1');
+      const profile = screen.getByRole('link', { name: /^Profili gör/ });
+      const message = screen.queryByRole('link', { name: /^Mesaj gönder/ });
+      if (message) {
+        expect(message).not.toHaveClass('sm:col-span-2');
+        expect(profile).not.toHaveClass('col-span-2');
+      } else {
+        expect(profile).toHaveClass('col-span-2');
+        expect(profile).not.toHaveClass('sm:col-span-1');
+      }
+    },
+  );
+
+  describe.each([
+    ['saati açık', {}],
+    ['saati yok', { nextSlotAt: null }],
+    ['bekleyen talepli', { openRequestId: 'r1' }],
+    [
+      'randevuya kapalı',
+      {
+        nextSlotAt: null,
+        availability: { available: false, reason: 'CAPACITY_FULL' as const, pausedUntil: null },
+      },
+    ],
+  ])('kartta tek ileti eylemi (%s)', (_, state) => {
+    it.each<[string, boolean, boolean, string[]]>([
+      ['yazılabiliyorsa yalnız mesaj', true, true, ['Mesaj gönder']],
+      ['yazılamıyorsa yalnız iletişim', false, true, ['İletişim iste']],
+      ['ikisi de kapalıysa hiçbiri', false, false, []],
+    ])('%s', (__, acceptsMessages, acceptsContactRequests, expected) => {
+      renderUi(
+        <MentorCard mentor={mentor({ ...state, acceptsMessages, acceptsContactRequests })} />,
+      );
+      const shown = ['Mesaj gönder', 'İletişim iste'].flatMap((action) =>
+        screen.queryAllByRole('link', { name: `${action}: Mert Yıldız` }).map(() => action),
+      );
+      expect(shown).toEqual(expected);
+      expect(screen.getByRole('link', { name: /^Profili gör/ })).toBeVisible();
+    });
+  });
+
+  it.each([
+    ['saati açık', {}],
+    ['saati yok', { nextSlotAt: null }],
+  ])('bekleyen iletişim talebinde kart yeni talep açtırmaz, bekleyene götürür (%s)', (_, state) => {
+    renderUi(<MentorCard mentor={mentor({ ...state, contactRequestPending: true })} />);
+    expect(screen.queryByRole('link', { name: /^İletişim iste:/ })).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'İletişim isteğin bekliyor: Mert Yıldız' }),
+    ).toHaveAttribute('href', '/hesap/iletisim?box=OUTGOING');
+  });
+
+  it('bekleyen iletişim bağlantısı telefonda kendi satırındadır; yazılabiliyorsa yine mesaj çıkar', () => {
+    const { unmount } = renderUi(<MentorCard mentor={mentor({ contactRequestPending: true })} />);
+    expect(screen.getByRole('link', { name: /^İletişim isteğin bekliyor/ })).toHaveClass(
+      'col-span-2',
+    );
+    expect(screen.getByRole('link', { name: /^Profili gör/ })).toHaveClass('col-span-2');
+    unmount();
+    renderUi(
+      <MentorCard mentor={mentor({ contactRequestPending: true, acceptsMessages: true })} />,
+    );
+    expect(screen.getByRole('link', { name: /^Mesaj gönder/ })).toBeVisible();
+    expect(screen.queryByRole('link', { name: /^İletişim isteğin bekliyor/ })).toBeNull();
+  });
 
   it('kompakt kartta saati olmayan mentorda yalnız profil kalır ve birincildir', () => {
     renderUi(<MentorCard mentor={mentor({ nextSlotAt: null })} compact />);

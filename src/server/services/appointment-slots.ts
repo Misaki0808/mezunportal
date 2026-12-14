@@ -5,7 +5,7 @@ import type { MeetingModeName } from '@/contracts/mentor-directory';
 import type { Prisma } from '@/generated/prisma/client';
 
 import { hasCapacity } from '../rules/appointmentLifecycle';
-import { generateSlots, monthKey, monthRange } from '../rules/appointmentSlots';
+import { generateSlots, monthKey, monthRange, type BusyInterval } from '../rules/appointmentSlots';
 import { approvedCountsThisMonth, CAPACITY_STATUSES } from './mentor-load';
 
 /**
@@ -63,26 +63,51 @@ function byMentor<T extends { mentorId: string }>(rows: readonly T[]) {
   return grouped;
 }
 
+/** Saati tutan randevu: onaylı ya da süresi dolmamış talep. */
+const openAt = (now: Date) =>
+  ({
+    OR: [{ status: 'CONFIRMED' }, { status: 'REQUESTED', expiresAt: { gt: now } }],
+  }) satisfies Prisma.AppointmentWhereInput;
+
+/**
+ * Bakan kişinin kendi açık randevuları: onaylılar ve süresi dolmamış talepleri. Bu aralıklarla kesişen saat ona hiçbir
+ * mentorda açık görünmez, çünkü veritabanı aynı öğrenciye çakışan iki randevuyu reddeder. Tek sorgu.
+ */
+export function viewerBusyOf(
+  tx: Pick<Tx, 'appointment'>,
+  viewerId: string,
+  now: Date,
+): Promise<BusyInterval[]> {
+  return tx.appointment.findMany({
+    where: { menteeId: viewerId, endsAt: { gt: now }, ...openAt(now) },
+    select: { startsAt: true, endsAt: true },
+  });
+}
+
+type SlotOptions = {
+  /** `viewerBusyOf` sonucu. Zorunlu: unutulursa karttaki ya da formdaki saat gönderilince reddedilir. */
+  viewerBusy: readonly BusyInterval[];
+  /** `false` yalnız talep doğrulamasında: dolu saati veritabanı kısıtı reddeder ve hata kodu ondan çıkar. */
+  excludeBusy?: boolean;
+  /** Mentor başına yalnız bu kadar en yakın saat üretilir. */
+  limit?: number;
+};
+
 /**
  * Randevu formunun gördüğü seçilebilir saatler: kurallar, açık randevular, kapasite ve ufuk. Toplu çalışır (dizin
- * kartları): sorgu sayısı mentor sayısıyla büyümez. `limit` verilirse mentor başına yalnız o kadar en yakın saat üretilir.
+ * kartları): sorgu sayısı mentor sayısıyla büyümez.
  */
 export async function slotsByMentor(
   tx: Tx,
   mentors: readonly SlotMentor[],
   now: Date,
-  excludeBusy = true,
-  limit?: number,
+  { viewerBusy, excludeBusy = true, limit }: SlotOptions,
 ) {
   const ids = mentors.map((mentor) => mentor.userId);
   const rules = await tx.availabilityRule.findMany({ where: { mentorId: { in: ids } } });
   const busy = excludeBusy
     ? await tx.appointment.findMany({
-        where: {
-          mentorId: { in: ids },
-          status: { in: ['REQUESTED', 'CONFIRMED'] },
-          endsAt: { gt: now },
-        },
+        where: { mentorId: { in: ids }, endsAt: { gt: now }, ...openAt(now) },
         select: { mentorId: true, startsAt: true, endsAt: true },
       })
     : [];
@@ -108,7 +133,7 @@ export async function slotsByMentor(
             sessionMinutes: mentor.sessionMinutes,
             meetingModes: mentor.meetingModes as MeetingModeName[],
             now,
-            busy: busyOf.get(mentor.userId) ?? [],
+            busy: [...(busyOf.get(mentor.userId) ?? []), ...viewerBusy],
             pausedUntil: mentor.pausedUntil,
             fullMonths: full,
             limit,
@@ -120,6 +145,6 @@ export async function slotsByMentor(
 }
 
 /** Tek mentor için `slotsByMentor`. */
-export async function slotsOf(tx: Tx, mentor: SlotMentor, now: Date, excludeBusy = true) {
-  return (await slotsByMentor(tx, [mentor], now, excludeBusy)).get(mentor.userId)!;
+export async function slotsOf(tx: Tx, mentor: SlotMentor, now: Date, options: SlotOptions) {
+  return (await slotsByMentor(tx, [mentor], now, options)).get(mentor.userId)!;
 }

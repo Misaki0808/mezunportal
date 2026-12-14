@@ -111,10 +111,11 @@ LLM çıktısı güvenilmeyen girdidir; yalnız profil alanlarına öneri olur, 
 
 - **Mentor ayarı:** aylık kapasite, görüşme süresi (15/20/30 dk), haftalık müsaitlik, görüşme
   biçimleri, “müsait değilim” modu.
-- **Slot üretimi:** önümüzdeki 21 gün; en az 24 saat sonrası; dolu aralıklar çıkarılır; saatler
-  `Europe/Istanbul`.
+- **Slot üretimi:** önümüzdeki 21 gün; en az 24 saat sonrası; mentorun dolu aralıkları ve bakan öğrencinin kendi açık
+  randevuları çıkarılır; saatler `Europe/Istanbul`.
 - **Akış:** talep (slot, biçim, not) → mentor onay/ret. **Zaman aşımı:** talepten 72 saat sonra
-  ya da randevu başlangıcından 12 saat önce, hangisi erkense `EXPIRED`. Onayda kapasite kontrolü:
+  ya da randevu başlangıcından 12 saat önce, hangisi erkense `EXPIRED` (süpürme koşmadan da saati tutmaz; o saate gelen
+  yeni talep eski satırı kendi işleminde kapatır). Onayda kapasite kontrolü:
   randevu tarihinin takvim ayındaki onaylı randevu sayısı < aylık kapasite.
 - **Çakışma:** veritabanındaki exclusion constraint son sözdür; eşzamanlı iki talepten biri
   reddedilir.
