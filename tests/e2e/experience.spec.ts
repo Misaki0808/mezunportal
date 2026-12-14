@@ -141,3 +141,48 @@ test('deneyim yazma: adım göstergesi 360–1280 arası ne sayfayı ne kendi ka
     expect(m.listShown !== m.summaryShown, `özet/liste (${width} px)`).toBe(true);
   }
 });
+
+test('deneyimlerim yanıtı gelince gözatılan sekme konumu korunur', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await loginAs(page, 'student');
+  await page.goto('/deneyimlerim', { waitUntil: 'networkidle' });
+  const responded = Promise.withResolvers<void>();
+  const requested = Promise.withResolvers<void>();
+  await page.route('**/deneyimlerim*', async (route) => {
+    if (route.request().headers()['next-action']) {
+      requested.resolve();
+      await responded.promise;
+    }
+    await route.continue();
+  });
+
+  const strip = page.getByRole('tablist');
+  const draft = strip.getByRole('tab', { name: 'Taslak', exact: true });
+  const panel = page.getByRole('tabpanel', { name: 'Taslak' });
+  const body = panel.locator('[aria-busy]').first();
+  const scrollLeft = () => strip.evaluate((element) => Math.round(element.scrollLeft));
+  try {
+    await draft.click();
+    await requested.promise;
+    await expect(body).toHaveAttribute('aria-busy', 'true');
+    await page.getByRole('button', { name: 'Sonraki sekmeler' }).click();
+    await expect.poll(scrollLeft).toBeGreaterThan(200);
+    const browsed = await scrollLeft();
+
+    responded.resolve();
+    await expect(body).toHaveAttribute('aria-busy', 'false');
+    const afterResponse = await strip.evaluate(async (element) => {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      return Math.round(element.scrollLeft);
+    });
+    expect(afterResponse).toBe(browsed);
+    await expect(draft).toHaveAttribute('aria-selected', 'true');
+    console.info(
+      `360 px deneyim sekmeleri: gözatma ${browsed} px, yanıttan sonra ${afterResponse} px.`,
+    );
+  } finally {
+    responded.resolve();
+  }
+});
