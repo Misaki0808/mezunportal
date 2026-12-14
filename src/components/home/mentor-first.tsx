@@ -136,15 +136,6 @@ export function MentorFirstCard({
                     <span className="block break-words text-sm text-fg-muted">
                       {mentor.position?.company ?? mentor.departmentName}
                     </span>
-                    {/* Düğme bu saati formda seçili açar; kullanıcı önce burada görür. */}
-                    {mentor.nextSlotAt && (
-                      <span className="block text-sm text-fg">
-                        {card('nextSlot', {
-                          day: shortDayLabel(mentor.nextSlotAt),
-                          time: timeLabel(mentor.nextSlotAt),
-                        })}
-                      </span>
-                    )}
                   </span>
                 </Link>
                 <Link
@@ -157,6 +148,15 @@ export function MentorFirstCard({
                 >
                   {card('appointment')}
                 </Link>
+                {/* Düğme bu saati formda seçili açar; kullanıcı önce burada görür. Ad sütununda kırılmasın diye kendi satırında. */}
+                {mentor.nextSlotAt && (
+                  <p className="-mt-1 w-full pl-14 text-sm text-fg">
+                    {card('nextSlot', {
+                      day: shortDayLabel(mentor.nextSlotAt),
+                      time: timeLabel(mentor.nextSlotAt),
+                    })}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
