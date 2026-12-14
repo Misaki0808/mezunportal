@@ -7,7 +7,8 @@ for (const width of [320, 390]) {
     await loginAs(page, 'student');
     await page.goto('/');
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-    await expect(page.getByText('Henüz planlanmış randevun yok.')).toBeVisible();
+    const talk = page.getByRole('region', { name: 'Bir mentorla konuş' });
+    await expect(talk).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Kısayollar' })).toBeVisible();
     const header = page.getByRole('banner');
     for (const control of [
@@ -28,7 +29,7 @@ for (const width of [320, 390]) {
     const labels = await page.locator('[data-bottom-nav] li').evaluateAll((items) =>
       items.map((item) => {
         const control = item.querySelector('a,button')!;
-        const label = control.querySelector('span')!;
+        const label = control.querySelector(':scope > span:last-child')!;
         const bounds = control.getBoundingClientRect();
         const text = label.getBoundingClientRect();
         return {
@@ -71,14 +72,26 @@ for (const width of [320, 390]) {
         }),
       )
       .toBeLessThanOrEqual(0);
-    const cards = page.locator('dl[aria-label="Günün özeti"] > div');
-    await expect(cards).toHaveCount(3);
-    for (const card of await cards.all()) {
-      const bounds = await card.boundingBox();
-      expect(bounds!.width).toBeGreaterThanOrEqual(160);
+    // Mentor kartındaki her denetim ekrana sığar; kart dar şeride ezilmez.
+    expect((await talk.boundingBox())!.width).toBeGreaterThanOrEqual(width - 64);
+    for (const control of await talk.getByRole('link').all()) {
+      const bounds = (await control.boundingBox())!;
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
     }
   });
 }
+
+test('büyük yazıda mezun ana sayfasının özet kutuları ezilmez', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginAs(page, 'alumniMentor');
+  await page.goto('/');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  const cards = page.locator('dl[aria-label="Günün özeti"] > div');
+  await expect(cards).toHaveCount(3);
+  for (const card of await cards.all())
+    expect((await card.boundingBox())!.width).toBeGreaterThanOrEqual(160);
+});
 
 // Dar yerleşim eşiği yazı boyutuyla büyümez (kart 536 / #257 P2): 768 px'te büyük yazı büyük kalır, 390 px'te mevcut davranış sürer.
 for (const scenario of [
@@ -94,7 +107,7 @@ for (const scenario of [
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     const labels = await page.locator('[data-bottom-nav] li').evaluateAll((items) =>
       items.map((item) => {
-        const label = item.querySelector('a,button')!.querySelector('span:last-child')!;
+        const label = item.querySelector('a,button')!.querySelector(':scope > span:last-child')!;
         return {
           text: label.textContent ?? '',
           fontSize: parseFloat(getComputedStyle(label).fontSize),

@@ -1,12 +1,18 @@
 import Link from 'next/link';
 // @vitest-environment jsdom
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/render';
 import type { AppointmentView } from '@/contracts/appointment';
 import type { HomeDashboardProps } from './dashboard';
 import { HomeDashboard } from './dashboard';
 import { HomeStoryBand, type HomePanels } from './widgets';
+
+const refresh = vi.fn();
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh }),
+}));
 
 const now = new Date('2026-11-16T18:00:00Z');
 const base: HomeDashboardProps['summary'] = {
@@ -25,6 +31,7 @@ const panels = (): HomePanels => ({
   completion: { percent: 60, missing: ['GOALS', 'VISIBILITY'] },
   appointments: { ok: true, data: { items: [], nextCursor: null } },
   mentors: { ok: true, data: { items: [] } },
+  mine: { ok: true, data: { items: [], nextCursor: null } },
   jobs: { ok: true, data: [] },
   settings: {
     ok: true,
@@ -67,6 +74,33 @@ const appointment = (over: Partial<AppointmentView> = {}): AppointmentView => ({
   },
   ...over,
 });
+const mentorSummary = { ...base, role: 'MENTOR' as const };
+const suggestion = (userId: string, displayName: string) => ({
+  userId,
+  displayName,
+  headline: null,
+  mentorType: 'ALUMNI' as const,
+  departmentName: 'YBS',
+  graduationYear: null,
+  position: null,
+  sectorName: null,
+  topics: [],
+  skills: [],
+  availability: { available: true, reason: null, pausedUntil: null },
+  capacity: { monthly: 3, used: 1, remaining: 2 },
+  sessionMinutes: 20,
+  meetingModes: ['ONLINE' as const],
+  cvReviewEnabled: false,
+});
+const suggestions = (...items: ReturnType<typeof suggestion>[]) => ({
+  ok: true as const,
+  data: { items },
+});
+const mineOf = (...items: AppointmentView[]) => ({
+  ok: true as const,
+  data: { items, nextCursor: null },
+});
+const mentorCard = () => within(screen.getByRole('region', { name: 'Bir mentorla konuş' }));
 
 describe('A görünümü kişisel pano', () => {
   it('İstanbul saatinde karşılar, gerçek yüzdeyi ve eksik adımları gösterir; başvuru sayısı uydurmaz', () => {
@@ -80,16 +114,18 @@ describe('A görünümü kişisel pano', () => {
     expect(screen.getByRole('region', { name: 'Profilin' })).toHaveTextContent(
       'Gizlilik tercihlerin',
     );
-    expect(actions().getByRole('link', { name: 'CV’den profilini doldur' })).toHaveAttribute(
-      'href',
-      '/profil/cv',
-    );
+    expect(
+      within(screen.getByRole('region', { name: 'Profilin' })).getByRole('link', {
+        name: 'CV’den profilini doldur',
+      }),
+    ).toHaveAttribute('href', '/profil/cv');
     expect(screen.queryByText(/Başvurular/)).toBeNull();
   });
-  it('profil tamamlanınca CV eylemi kalkar; baş eylem mentor dizinine gider', () => {
+  it('profil tamamlanınca CV eylemi kalkar; öğrencide başlık düğmesi yoktur, mentor kartı dizine götürür', () => {
     show({ panels: { ...panels(), completion: { percent: 100, missing: [] } } });
-    expect(actions().queryByRole('link', { name: 'CV’den profilini doldur' })).toBeNull();
-    expect(actions().getByRole('link', { name: 'Mentor bul' })).toHaveAttribute(
+    expect(screen.queryByRole('link', { name: 'CV’den profilini doldur' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Ana sayfa eylemleri' })).toBeNull();
+    expect(mentorCard().getByRole('link', { name: 'Mentor bul' })).toHaveAttribute(
       'href',
       '/mentorlar',
     );
@@ -97,11 +133,16 @@ describe('A görünümü kişisel pano', () => {
   });
   it('boş pilotta görüşme/ilan/mentor önerisi durumları ve rol kısayolları korunur', () => {
     show();
-    expect(screen.getByText('Henüz planlanmış randevun yok.')).toBeVisible();
     expect(screen.getByText('İlan önerilerini burada göreceksin')).toBeVisible();
-    expect(screen.getByText('Henüz mentor önerin yok')).toBeVisible();
-    // Özet kutusu "0" ve "Şu an bekleyen bir işin yok." der; aynı cümleyi söyleyen boş kart çizilmez.
-    expect(screen.getByLabelText('Günün özeti')).toHaveTextContent('Şu an bekleyen bir işin yok.');
+    expect(mentorCard().getByText('Şu an randevuya açık bir mentor yok.')).toBeVisible();
+    expect(mentorCard().getByRole('link', { name: 'Mentor bul' })).toHaveAttribute(
+      'href',
+      '/mentorlar',
+    );
+    expect(mentorCard().getAllByRole('link')).toHaveLength(1);
+    // Öğrencide sayaç kutuları ve ayrı randevu paneli yoktur (kart 618).
+    expect(screen.queryByLabelText('Günün özeti')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Yaklaşan randevu' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Bekleyen işlerin' })).toBeNull();
     const shortcuts = within(screen.getByRole('region', { name: 'Kısayollar' }));
     expect(shortcuts.getByRole('link', { name: /CV incelemesi/ })).toHaveAttribute(
@@ -115,15 +156,13 @@ describe('A görünümü kişisel pano', () => {
       panels: {
         ...panels(),
         completion: null,
-        appointments: { ok: false, errorCode: 'SERVER_UNEXPECTED' },
         jobs: { ok: false, errorCode: 'SERVER_UNEXPECTED' },
         mentors: { ok: false, errorCode: 'SERVER_UNEXPECTED' },
       },
     });
-    expect(screen.queryByText('Henüz planlanmış randevun yok.')).toBeNull();
-    expect(screen.queryByText('Henüz mentor önerin yok')).toBeNull();
-    expect(screen.getAllByRole('alert')).toHaveLength(4);
-    expect(actions().queryByRole('link', { name: 'CV’den profilini doldur' })).toBeNull();
+    expect(screen.queryByText('Şu an randevuya açık bir mentor yok.')).toBeNull();
+    expect(screen.getAllByRole('alert')).toHaveLength(3);
+    expect(screen.queryByRole('link', { name: 'CV’den profilini doldur' })).toBeNull();
   });
   it('sıfır olmayan bekleyen işler sayılarıyla kendi sayfalarına bağlanır', () => {
     show({
@@ -144,6 +183,7 @@ describe('A görünümü kişisel pano', () => {
   it('geçmiş görüşmeyi atlar, ilk gelecekteki onaylı görüşmeyi ve izinli takvim indirmesini gösterir', () => {
     const next = appointment();
     show({
+      summary: mentorSummary,
       panels: {
         ...panels(),
         appointments: {
@@ -177,6 +217,7 @@ describe('A görünümü kişisel pano', () => {
   it('onaylı görüşmede takvim izni yoksa indirme bağlantısı oluşmaz', () => {
     const a = appointment();
     show({
+      summary: mentorSummary,
       panels: {
         ...panels(),
         appointments: {
@@ -248,51 +289,27 @@ describe('A görünümü kişisel pano', () => {
           ok: true,
           data: [{ id: 'job1', title: 'Bir Staj', organizationName: 'Örnek Kurum' }],
         },
-        mentors: {
-          ok: true,
-          data: {
-            items: [
-              {
-                reasons: [],
-                mentor: {
-                  userId: 'm1',
-                  displayName: 'Önerilen Mentor',
-                  headline: null,
-                  mentorType: 'ALUMNI',
-                  departmentName: 'YBS',
-                  graduationYear: null,
-                  position: null,
-                  sectorName: null,
-                  topics: [],
-                  skills: [],
-                  availability: { available: true, reason: null, pausedUntil: null },
-                  capacity: { monthly: 3, used: 1, remaining: 2 },
-                  sessionMinutes: 20,
-                  meetingModes: ['ONLINE'],
-                  cvReviewEnabled: false,
-                },
-              },
-            ],
-          },
-        },
+        mentors: suggestions(suggestion('m1', 'Önerilen Mentor')),
       },
     });
     expect(screen.getByRole('link', { name: /Bir Staj/ })).toHaveAttribute('href', '/ilanlar/job1');
-    expect(screen.getByRole('link', { name: /Önerilen Mentor/ })).toHaveAttribute(
+    expect(mentorCard().getByRole('link', { name: /^Önerilen Mentor/ })).toHaveAttribute(
       'href',
       '/uye/m1',
     );
+    expect(
+      mentorCard().getByRole('link', { name: 'Randevu iste: Önerilen Mentor' }),
+    ).toHaveAttribute('href', '/randevu-al/m1');
   });
-  it('hikâye başlıktan sonra gelir; telefonun okuma sırası ızgaradan bağımsızdır', () => {
+  it('hikâye başlıktan sonra gelir; telefonun okuma sırası mentor kartıyla başlar', () => {
     show({
       feature: <Link href="/hikayeler">Hikâye arşivi</Link>,
     });
     const elements = [
       screen.getByRole('heading', { level: 1 }),
-      screen.getByRole('region', { name: 'Yaklaşan randevu' }),
-      screen.getByRole('region', { name: 'Profilin' }),
+      screen.getByRole('region', { name: 'Bir mentorla konuş' }),
       screen.getByRole('region', { name: 'Sana uygun ilanlar' }),
-      screen.getByRole('region', { name: 'Mentorlar' }),
+      screen.getByRole('region', { name: 'Profilin' }),
       screen.getByRole('link', { name: 'Hikâye arşivi' }),
       screen.getByRole('region', { name: 'Kısayollar' }),
     ];
@@ -322,6 +339,7 @@ describe('A görünümü kişisel pano', () => {
   });
   it('sıradaki görüşmeyi yalnız özet kutusu söyler; başlık altında yinelenmez', () => {
     show({
+      summary: mentorSummary,
       panels: {
         ...panels(),
         appointments: { ok: true, data: { items: [appointment()], nextCursor: null } },
@@ -331,15 +349,15 @@ describe('A görünümü kişisel pano', () => {
     expect(screen.queryByText(/Sıradaki randevun/)).toBeNull();
   });
   it('alt sıra kalan karta göre dizilir: bekleyen iş yokken kısayollar tam genişlik, iş varken yanında', () => {
-    const { unmount } = show();
+    const { unmount } = show({ summary: mentorSummary });
     const cell = () => screen.getByRole('region', { name: 'Kısayollar' }).parentElement!;
     expect(cell().className).toContain('lg:col-span-12');
     unmount();
-    show({ summary: { ...base, pending: { ...base.pending, contactRequests: 1 } } });
-    expect(cell().className).toContain('lg:col-span-5');
+    show({ summary: { ...mentorSummary, pending: { ...base.pending, contactRequests: 1 } } });
+    expect(cell().className).toContain('lg:col-span-7');
     expect(
       screen.getByRole('region', { name: 'Bekleyen işlerin' }).parentElement!.className,
-    ).toContain('lg:col-span-7');
+    ).toContain('lg:col-span-5');
   });
   it('mentorda kapasite kutusu varken kısayollar 7, kapasite 5 sütun; kapasite öğrenciye çizilmez', () => {
     show({
@@ -403,6 +421,7 @@ describe('A görünümü kişisel pano', () => {
       endsAt: new Date('2026-11-18T07:20:00Z'),
     });
     show({
+      summary: mentorSummary,
       panels: {
         ...panels(),
         appointments: { ok: true, data: { items: [past, first, second], nextCursor: null } },
@@ -419,7 +438,162 @@ describe('A görünümü kişisel pano', () => {
     expect(upcoming.queryByText(/Geçmiş Mentor/)).toBeNull();
     expect(upcoming.getByText(/Sonra:.*İkinci Mentor/)).toBeVisible();
     expect(stats.getByText('%60')).toBeVisible();
-    // Öğrenci kapasite kutusu görmez.
+    // Mentor olmaya uygun olmayan hesapta kapasite kutusu yoktur.
     expect(screen.queryByRole('region', { name: 'Bu ayki kapasiten' })).toBeNull();
+  });
+});
+
+describe('öğrenci: "Bir mentorla konuş" kartı (kart 618)', () => {
+  const meetingAt = (id: string, start: string, end: string, over: Partial<AppointmentView> = {}) =>
+    appointment({
+      id,
+      counterpart: { userId: `user-${id}`, displayName: `Mentor ${id}` },
+      startsAt: new Date(start),
+      endsAt: new Date(end),
+      ...over,
+    });
+
+  it('en çok üç mentor, her biri tek dokunuşla randevu formuna; yalnız ilki birincil düğmedir', () => {
+    show({
+      panels: {
+        ...panels(),
+        mentors: suggestions(
+          ...['Bir', 'İki', 'Üç', 'Dört'].map((name, i) => suggestion(`m${i}`, name)),
+        ),
+      },
+    });
+    const links = mentorCard().getAllByRole('link', { name: /^Randevu iste: / });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/randevu-al/m0',
+      '/randevu-al/m1',
+      '/randevu-al/m2',
+    ]);
+    expect(links[0]!.className).toContain('bg-primary ');
+    expect(links[1]!.className).not.toContain('bg-primary ');
+  });
+
+  it('yaklaşan görüşme varsa zamanı ve katılma bağlantısıyla önce o gösterilir, öneri listesi çizilmez', () => {
+    show({
+      panels: {
+        ...panels(),
+        mentors: suggestions(suggestion('m1', 'Önerilen Mentor')),
+        mine: mineOf(
+          meetingAt('sonra', '2026-11-19T07:00:00Z', '2026-11-19T07:20:00Z'),
+          meetingAt('once', '2026-11-17T07:00:00Z', '2026-11-17T07:20:00Z', {
+            meetUrl: 'https://meet.example.test/abc',
+          }),
+        ),
+      },
+    });
+    const card = mentorCard();
+    expect(card.getByRole('heading', { level: 3, name: 'Mentor once ile randevu' })).toBeVisible();
+    expect(card.getByRole('link', { name: 'Görüşmeye katıl' })).toHaveAttribute(
+      'href',
+      'https://meet.example.test/abc',
+    );
+    expect(card.getByRole('link', { name: 'Randevuyu aç' })).toHaveAttribute(
+      'href',
+      '/randevular/once',
+    );
+    expect(card.queryByRole('link', { name: /^Randevu iste/ })).toBeNull();
+    expect(card.getByRole('link', { name: 'Tüm mentorlar' })).toBeVisible();
+  });
+
+  it('süren görüşme hâlâ görünür, biten görünmez; yüz yüze görüşmede katılma düğmesi yoktur', () => {
+    const { unmount } = show({
+      panels: {
+        ...panels(),
+        mine: mineOf(
+          meetingAt('suren', '2026-11-16T17:50:00Z', '2026-11-16T18:10:00Z', {
+            mode: 'IN_PERSON',
+            meetUrl: 'https://meet.example.test/eski',
+          }),
+        ),
+      },
+    });
+    expect(mentorCard().getByRole('link', { name: 'Randevuyu aç' })).toBeVisible();
+    expect(mentorCard().queryByRole('link', { name: 'Görüşmeye katıl' })).toBeNull();
+    unmount();
+    show({
+      panels: {
+        ...panels(),
+        mine: mineOf(meetingAt('biten', '2026-11-16T17:00:00Z', '2026-11-16T17:20:00Z')),
+      },
+    });
+    expect(mentorCard().queryByRole('link', { name: 'Randevuyu aç' })).toBeNull();
+  });
+
+  it('yanıt bekleyen talep ayrı satırda görünür ve o mentor yeniden önerilmez', () => {
+    show({
+      panels: {
+        ...panels(),
+        mentors: suggestions(suggestion('user-bekleyen', 'Bekleyen'), suggestion('m2', 'Diğer')),
+        mine: mineOf(
+          meetingAt('bekleyen', '2026-11-20T07:00:00Z', '2026-11-20T07:20:00Z', {
+            status: 'REQUESTED',
+          }),
+        ),
+      },
+    });
+    expect(
+      mentorCard().getByRole('link', { name: /Mentor bekleyen ile talebin yanıt bekliyor/ }),
+    ).toHaveAttribute('href', '/randevular/bekleyen');
+    expect(
+      mentorCard()
+        .getAllByRole('link', { name: /^Randevu iste: / })
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/randevu-al/m2']);
+  });
+
+  it('mentor olan öğrencinin verdiği görüşmeler ayrı panelde kalır', () => {
+    const settings = panels().settings!;
+    if (!settings.ok) throw new Error('beklenmeyen');
+    show({
+      panels: {
+        ...panels(),
+        settings: { ok: true, data: { ...settings.data, eligible: true, studentMentor: true } },
+        appointments: mineOf(appointment({ role: 'MENTOR' })),
+      },
+    });
+    expect(screen.getByRole('region', { name: 'Yaklaşan randevu' })).toHaveTextContent(
+      'Bir Mentor ile randevu',
+    );
+  });
+});
+
+describe('öğrenci kartı: okunamayan veri boş sonuç değildir', () => {
+  it.each([
+    [
+      'randevular kodlu hata verdi',
+      { mine: { ok: false as const, errorCode: 'AUTH_FORBIDDEN' as const } },
+    ],
+    ['randevu okuması düştü', { mine: null }],
+  ])('%s: hata ve "Tekrar dene"; randevu bilinmeden öneri gösterilmez', async (_name, over) => {
+    refresh.mockClear();
+    const { user } = show({
+      panels: {
+        ...panels(),
+        mentors: suggestions(suggestion('m1', 'Önerilen Mentor')),
+        ...over,
+      },
+    });
+    const card = mentorCard();
+    expect(card.getByRole('alert')).toBeVisible();
+    expect(card.queryByRole('link', { name: /^Randevu iste/ })).toBeNull();
+    expect(card.queryByText('Şu an randevuya açık bir mentor yok.')).toBeNull();
+    await user.click(card.getByRole('button', { name: 'Tekrar dene' }));
+    expect(refresh).toHaveBeenCalledOnce();
+    // Odak kartın başlığında kalır (yeniden deneme düğmesi kalkabilir).
+    expect(screen.getByRole('heading', { name: 'Bir mentorla konuş' })).toHaveFocus();
+  });
+
+  it('öneri okuması düştüyse hata; yaklaşan randevu varsa o yine gösterilir', () => {
+    const first = show({ panels: { ...panels(), mentors: null } });
+    expect(mentorCard().getByRole('alert')).toBeVisible();
+    expect(mentorCard().queryByText('Şu an randevuya açık bir mentor yok.')).toBeNull();
+    first.unmount();
+    show({ panels: { ...panels(), mentors: null, mine: mineOf(appointment()) } });
+    expect(mentorCard().queryByRole('alert')).toBeNull();
+    expect(mentorCard().getByText('Sıradaki randevun')).toBeVisible();
   });
 });

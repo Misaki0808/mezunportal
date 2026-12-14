@@ -12,27 +12,25 @@ import {
   PageHeader,
   ShieldCheckIcon,
   UserIcon,
-  UsersIcon,
   buttonClasses,
 } from '@/components/ui';
 import { homeDate, homeGreeting } from './presentation';
+import { MentorFirstCard } from './mentor-first';
 import {
   JobsPanel,
   MentorCapacityPanel,
-  MentorsPanel,
   ProfilePanel,
   UpcomingPanel,
   type HomePanels,
 } from './widgets';
 
-type ShortcutKey = 'search' | 'mentors' | 'cvReview' | 'cvInbox' | 'write' | 'profile';
+type ShortcutKey = 'search' | 'cvReview' | 'cvInbox' | 'write' | 'profile';
 const SHORTCUTS: Record<
   HomeSummary['role'],
   readonly { key: ShortcutKey; href: string; icon: ReactNode }[]
 > = {
   STUDENT: [
     { key: 'search', href: '/deneyimler', icon: <BriefcaseIcon /> },
-    { key: 'mentors', href: '/mentorlar', icon: <UsersIcon /> },
     { key: 'cvReview', href: '/hesap/cv-inceleme', icon: <FileTextIcon /> },
     { key: 'write', href: '/deneyim/yeni', icon: <ClipboardCheckIcon /> },
   ],
@@ -71,7 +69,6 @@ export function HomeDashboard({ summary, panels, feature, now = new Date() }: Ho
   const student = summary.role === 'STUDENT';
   const canMentor = panels.settings?.ok && panels.settings.data.eligible;
   const showCapacity = !student && (canMentor || !panels.settings?.ok);
-  const incomplete = panels.completion !== null && panels.completion.percent < 100;
   const next = panels.appointments?.ok
     ? panels.appointments.data.items.find(
         (item) => item.status === 'CONFIRMED' && item.startsAt >= now,
@@ -133,6 +130,25 @@ export function HomeDashboard({ summary, panels, feature, now = new Date() }: Ho
   const capacityCard = showCapacity ? <MentorCapacityPanel result={panels.settings} /> : null;
   // Kısayol kartı tek başına ya da iki kartla birlikte tam genişlikte olunca iki sütuna açılır.
   const shortcutsWide = Number(Boolean(pendingCard)) + Number(Boolean(capacityCard)) !== 1;
+  const adminCard = summary.adminPending !== null && (
+    <Link
+      href="/yonetim"
+      className="press-row flex min-h-16 items-center justify-between gap-3 rounded-card border border-primary bg-primary-soft px-4 py-3 text-on-primary-soft"
+    >
+      <span className="flex items-center gap-3">
+        <ShieldCheckIcon />
+        <span>
+          <span className="block text-lg font-semibold">{t('admin.title')}</span>
+          <span className="block">
+            {summary.adminPending > 0
+              ? t('admin.pending', { count: summary.adminPending })
+              : t('admin.none')}
+          </span>
+        </span>
+      </span>
+      <span aria-hidden="true">→</span>
+    </Link>
+  );
   const shortcutsCard = (
     <Card as="section" aria-labelledby="home-shortcuts" className="h-full min-w-0 bg-surface">
       <h2 id="home-shortcuts" className="font-heading text-lg font-bold">
@@ -140,9 +156,11 @@ export function HomeDashboard({ summary, panels, feature, now = new Date() }: Ho
       </h2>
       <ul
         className={
-          shortcutsWide
-            ? 'mt-3 grid grid-cols-1 gap-x-8 lg:grid-cols-2 lg:[&>li:nth-last-child(-n+2)]:border-b-0'
-            : 'mt-3'
+          student
+            ? 'mt-3 grid grid-cols-1 gap-x-8 lg:grid-cols-3 lg:[&>li]:border-b-0'
+            : shortcutsWide
+              ? 'mt-3 grid grid-cols-1 gap-x-8 lg:grid-cols-2 lg:[&>li:nth-last-child(-n+2)]:border-b-0'
+              : 'mt-3'
         }
       >
         {SHORTCUTS[summary.role].map((item, index) => (
@@ -168,6 +186,52 @@ export function HomeDashboard({ summary, panels, feature, now = new Date() }: Ho
       </ul>
     </Card>
   );
+  const header = (
+    <PageHeader
+      className="min-w-0 max-w-none flex-1"
+      eyebrow={
+        <time dateTime={now.toISOString()}>
+          {homeDate(now, { weekday: 'long', day: 'numeric', month: 'long' })}
+        </time>
+      }
+      title={
+        summary.firstName ? a('greetingNamed', { greeting, name: summary.firstName }) : greeting
+      }
+      description={description}
+    />
+  );
+
+  // Öğrenci (kart 618): önce mentor kartı, sonra bekleyen iş; sayaç kutuları ve ayrı randevu/mentor panelleri yoktur.
+  if (student)
+    return (
+      <div className="flex w-full min-w-0 flex-col gap-5 sm:gap-6">
+        {header}
+        <MentorFirstCard mine={panels.mine} mentors={panels.mentors} now={now} />
+        {pendingCard}
+        {adminCard}
+        <div className="grid min-w-0 grid-cols-1 items-stretch gap-4 lg:grid-cols-12 lg:gap-5">
+          {/* Öğrenci mentorun KENDİ verdiği görüşmeler mentor kartında yoktur; ayrı panelde kalır. */}
+          {canMentor && (
+            <div className="min-w-0 lg:col-span-12">
+              <UpcomingPanel result={panels.appointments} now={now} student={false} />
+            </div>
+          )}
+          <div className="min-w-0 lg:col-span-7">
+            <JobsPanel result={panels.jobs} />
+          </div>
+          <div className="min-w-0 lg:col-span-5">
+            <ProfilePanel
+              completion={panels.completion}
+              continueOnboarding={panels.continueOnboarding}
+              offerCv
+            />
+          </div>
+          {feature && <div className="min-w-0 lg:col-span-12">{feature}</div>}
+          <div className="min-w-0 lg:col-span-12">{shortcutsCard}</div>
+        </div>
+      </div>
+    );
+
   // Kalan kartlar (bekleyen iş yalnız iş varken): tek kart tam genişlik, iki kart 7/5, üç kart 7/5 + tam genişlik kısayol.
   const rest: { key: string; node: ReactNode }[] = [];
   if (pendingCard) rest.push({ key: 'pending', node: pendingCard });
@@ -176,15 +240,10 @@ export function HomeDashboard({ summary, panels, feature, now = new Date() }: Ho
     rest.length === 0
       ? [{ key: 'shortcuts', span: 'lg:col-span-12', node: shortcutsCard }]
       : rest.length === 1
-        ? student
-          ? [
-              { ...rest[0]!, span: 'lg:col-span-7' },
-              { key: 'shortcuts', span: 'lg:col-span-5', node: shortcutsCard },
-            ]
-          : [
-              { key: 'shortcuts', span: 'lg:col-span-7', node: shortcutsCard },
-              { ...rest[0]!, span: 'lg:col-span-5' },
-            ]
+        ? [
+            { key: 'shortcuts', span: 'lg:col-span-7', node: shortcutsCard },
+            { ...rest[0]!, span: 'lg:col-span-5' },
+          ]
         : [
             { ...rest[0]!, span: 'lg:col-span-7' },
             { ...rest[1]!, span: 'lg:col-span-5' },
@@ -193,63 +252,33 @@ export function HomeDashboard({ summary, panels, feature, now = new Date() }: Ho
   return (
     <div className="flex w-full min-w-0 flex-col gap-5 sm:gap-6">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between xl:gap-6">
-        <PageHeader
-          className="min-w-0 max-w-none flex-1"
-          eyebrow={
-            <time dateTime={now.toISOString()}>
-              {homeDate(now, { weekday: 'long', day: 'numeric', month: 'long' })}
-            </time>
-          }
-          title={
-            summary.firstName ? a('greetingNamed', { greeting, name: summary.firstName }) : greeting
-          }
-          description={description}
-        />
+        {header}
         <nav
           aria-label={a('actions.label')}
           className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center"
         >
-          {student ? (
-            <>
-              {incomplete && (
-                <Link
-                  className={buttonClasses({ variant: 'secondary' }) + ' max-sm:hidden'}
-                  href="/mentorlar"
-                >
-                  {a('actions.mentors')}
-                </Link>
-              )}
-              <Link
-                className={buttonClasses({ size: 'lg' }) + ' w-full sm:w-auto'}
-                href={incomplete ? '/profil/cv' : '/mentorlar'}
-              >
-                {incomplete ? a('actions.cv') : a('actions.mentors')}
-              </Link>
-            </>
-          ) : (
-            <Link
-              className={buttonClasses({ size: 'lg' }) + ' w-full sm:w-auto'}
-              href={
-                summary.pending.appointmentRequests > 0
-                  ? '/randevular'
-                  : canMentor
-                    ? '/mentor/ayarlar'
-                    : summary.adminPending !== null
-                      ? '/yonetim'
-                      : '/profil'
-              }
-            >
-              {a(
-                summary.pending.appointmentRequests > 0
-                  ? 'actions.requests'
-                  : canMentor
-                    ? 'actions.mentorSettings'
-                    : summary.adminPending !== null
-                      ? 'actions.admin'
-                      : 'actions.profile',
-              )}
-            </Link>
-          )}
+          <Link
+            className={buttonClasses({ size: 'lg' }) + ' w-full sm:w-auto'}
+            href={
+              summary.pending.appointmentRequests > 0
+                ? '/randevular'
+                : canMentor
+                  ? '/mentor/ayarlar'
+                  : summary.adminPending !== null
+                    ? '/yonetim'
+                    : '/profil'
+            }
+          >
+            {a(
+              summary.pending.appointmentRequests > 0
+                ? 'actions.requests'
+                : canMentor
+                  ? 'actions.mentorSettings'
+                  : summary.adminPending !== null
+                    ? 'actions.admin'
+                    : 'actions.profile',
+            )}
+          </Link>
         </nav>
       </div>
       <dl
@@ -270,25 +299,7 @@ export function HomeDashboard({ summary, panels, feature, now = new Date() }: Ho
           </Card>
         ))}
       </dl>
-      {summary.adminPending !== null && (
-        <Link
-          href="/yonetim"
-          className="press-row flex min-h-16 items-center justify-between gap-3 rounded-card border border-primary bg-primary-soft px-4 py-3 text-on-primary-soft"
-        >
-          <span className="flex items-center gap-3">
-            <ShieldCheckIcon />
-            <span>
-              <span className="block text-lg font-semibold">{t('admin.title')}</span>
-              <span className="block">
-                {summary.adminPending > 0
-                  ? t('admin.pending', { count: summary.adminPending })
-                  : t('admin.none')}
-              </span>
-            </span>
-          </span>
-          <span aria-hidden="true">→</span>
-        </Link>
-      )}
+      {adminCard}
       <div className="grid min-w-0 grid-cols-1 items-stretch gap-4 lg:grid-cols-12 lg:gap-5">
         <div className="min-w-0 lg:col-span-7">
           <UpcomingPanel result={panels.appointments} now={now} student={!canMentor} />
@@ -299,23 +310,12 @@ export function HomeDashboard({ summary, panels, feature, now = new Date() }: Ho
             continueOnboarding={panels.continueOnboarding}
           />
         </div>
-        {student ? (
-          <>
-            <div className="min-w-0 lg:col-span-7">
-              <JobsPanel result={panels.jobs} />
-            </div>
-            <div className="min-w-0 lg:col-span-5">
-              <MentorsPanel result={panels.mentors} />
-            </div>
-          </>
-        ) : null}
-        {student && feature && <div className="min-w-0 lg:col-span-12">{feature}</div>}
         {lowerRow.map((cell) => (
           <div key={cell.key} className={`min-w-0 ${cell.span}`}>
             {cell.node}
           </div>
         ))}
-        {!student && feature && <div className="min-w-0 lg:col-span-12">{feature}</div>}
+        {feature && <div className="min-w-0 lg:col-span-12">{feature}</div>}
       </div>
     </div>
   );

@@ -4,7 +4,12 @@ import { codedForbidden, codedUnauthenticated } from '@/lib/errors';
 
 const mocks = vi.hoisted(() => ({
   requireVerifiedMember: vi.fn(),
-  service: { searchMentors: vi.fn(), getSimilarMentors: vi.fn(), getMentorEntryPoints: vi.fn() },
+  service: {
+    searchMentors: vi.fn(),
+    getSimilarMentors: vi.fn(),
+    getSuggestedMentors: vi.fn(),
+    getMentorEntryPoints: vi.fn(),
+  },
 }));
 vi.mock('../permissions', () => ({ requireVerifiedMember: mocks.requireVerifiedMember }));
 vi.mock('../db', () => ({ getDb: () => ({ marker: 'db' }) }));
@@ -21,6 +26,7 @@ beforeEach(() => {
 const calls: [string, () => Promise<unknown>, keyof typeof mocks.service][] = [
   ['searchMentors', () => actions.searchMentors({ onlyAvailable: true }), 'searchMentors'],
   ['getSimilarMentors', () => actions.getSimilarMentors(), 'getSimilarMentors'],
+  ['getSuggestedMentors', () => actions.getSuggestedMentors(), 'getSuggestedMentors'],
   [
     'getMentorEntryPoints',
     () => actions.getMentorEntryPoints({ userId: 'hedef' }),

@@ -1,7 +1,7 @@
 import { expect, test } from './fixture';
 import { loginAs } from './login';
 
-// Kart 387: telefon alt çubuğu = dört sekme + "Menü" alt sayfası. 390 px'te her ekrana alt çubuktan ya da Menü'den ulaşılır;
+// Kart 387 + 618: öğrenci alt çubuğu = Ana sayfa, İlanlar, ortada "Mentor bul", Mesajlar + "Daha fazla" alt sayfası. 390 px'te her ekrana alt çubuktan ya da Menü'den ulaşılır;
 // alt sayfa klavye ve ekran okuyucuyla kullanılır (odak hapsi, Esc, kapatınca odak geri döner).
 test.describe('telefon alt çubuğu ve Menü (390 px)', () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -14,20 +14,21 @@ test.describe('telefon alt çubuğu ve Menü (390 px)', () => {
     const bottom = page.getByRole('navigation', { name: 'Ana gezinme' });
     for (const [name, path] of [
       ['İlanlar', '/ilanlar'],
-      ['Mentorlar', '/mentorlar'],
-      ['Randevular', '/randevular'],
+      ['Mentor bul', '/mentorlar'],
+      ['Mesajlar', '/mesajlar'],
       ['Ana sayfa', '/'],
     ] as const) {
       await bottom.getByRole('link', { name }).click();
       await expect.poll(() => new URL(page.url()).pathname).toBe(path);
       await expect(bottom.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
-      await expect(bottom.getByRole('button', { name: 'Menü' })).not.toHaveAttribute(
+      await expect(bottom.getByRole('button', { name: 'Daha fazla' })).not.toHaveAttribute(
         'aria-current',
         'true',
       );
     }
-    const menu = bottom.getByRole('button', { name: 'Menü' });
+    const menu = bottom.getByRole('button', { name: 'Daha fazla' });
     for (const [name, path] of [
+      ['Randevular', '/randevular'],
       ['Deneyimler', '/deneyimler'],
       ['Mezunlar', '/mezunlar'],
       ['Etkinlikler', '/etkinlikler'],
@@ -37,12 +38,12 @@ test.describe('telefon alt çubuğu ve Menü (390 px)', () => {
       ['Hesap ayarları', '/hesap'],
     ] as const) {
       await menu.click();
-      const sheet = page.getByRole('dialog', { name: 'Menü' });
+      const sheet = page.getByRole('dialog', { name: 'Daha fazla' });
       await expect(sheet).toBeVisible();
       await sheet.getByRole('link', { name: new RegExp(`^${name}`) }).click();
       await expect.poll(() => new URL(page.url()).pathname, name).toBe(path);
       // Alt sayfa kapanır; Menü düğmesi etkin, hiçbir alt çubuk sekmesi etkin değildir.
-      await expect(page.getByRole('dialog', { name: 'Menü' })).toHaveCount(0);
+      await expect(page.getByRole('dialog', { name: 'Daha fazla' })).toHaveCount(0);
       await expect(menu).toHaveAttribute('aria-current', 'true');
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
@@ -57,10 +58,10 @@ test.describe('telefon alt çubuğu ve Menü (390 px)', () => {
     await page.goto('/', { waitUntil: 'networkidle' });
     const menu = page
       .getByRole('navigation', { name: 'Ana gezinme' })
-      .getByRole('button', { name: 'Menü' });
+      .getByRole('button', { name: 'Daha fazla' });
     await menu.focus();
     await page.keyboard.press('Enter');
-    const sheet = page.getByRole('dialog', { name: 'Menü' });
+    const sheet = page.getByRole('dialog', { name: 'Daha fazla' });
     await expect(sheet).toBeVisible();
     await expect(menu).toHaveAttribute('aria-expanded', 'true');
     // Odak hapsi: art arda Tab ve Shift+Tab'te odak her zaman alt sayfanın içindedir.
@@ -86,7 +87,7 @@ test.describe('telefon alt çubuğu ve Menü (390 px)', () => {
       );
     }
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog', { name: 'Menü' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Daha fazla' })).toHaveCount(0);
     await expect(menu).toBeFocused();
     await expect(menu).toHaveAttribute('aria-expanded', 'false');
   });

@@ -267,10 +267,6 @@
         "title": "Deneyim ara",
         "description": "Staj ve Erasmus deneyimlerini incele."
       },
-      "mentors": {
-        "title": "Mentor bul",
-        "description": "Bir mezunla randevu ayarla."
-      },
       "cvReview": {
         "title": "CV incelemesi",
         "description": "Özgeçmişin için mentordan yorum iste."
@@ -363,13 +359,6 @@
         "all": "Tüm ilanları gör",
         "emptyTitle": "İlan önerilerini burada göreceksin"
       },
-      "mentors": {
-        "title": "Mentorlar",
-        "all": "Tüm mentorları gör",
-        "available": "Müsait",
-        "empty": "Henüz mentor önerin yok",
-        "emptyDescription": "Mentor dizinindeki kişilere göz atabilirsin."
-      },
       "capacity": {
         "title": "Bu ayki kapasiten",
         "settings": "Mentor ayarlarını aç",
@@ -383,6 +372,15 @@
         "title": "Ayın mezunu",
         "read": "Hikâyeyi oku"
       }
+    },
+    "mentorFirst": {
+      "title": "Bir mentorla konuş",
+      "lead": "Saat seç, isteğini gönder.",
+      "all": "Tüm mentorlar",
+      "next": "Sıradaki randevun",
+      "waiting": "{count, plural, =0 {{name} ile talebin yanıt bekliyor} other {{name} ile talebin ve # talep daha yanıt bekliyor}}",
+      "none": "Şu an randevuya açık bir mentor yok.",
+      "find": "Mentor bul"
     }
   },
   "errors": {
@@ -546,9 +544,6 @@
     "brand": "MezunPortal",
     "labelBottom": "Ana gezinme",
     "labelSide": "Yan menü",
-    "menu": {
-      "title": "Menü"
-    },
     "skipToContent": "İçeriğe geç",
     "comingSoon": "yakında",
     "items": {
@@ -565,14 +560,19 @@
       "notifications": "Bildirimler",
       "profile": "Profilim",
       "account": "Hesap ayarları",
-      "menu": "Menü"
+      "menu": "Menü",
+      "findMentor": "Mentor bul",
+      "more": "Daha fazla"
     },
     "shortItems": {
       "home": "Ana sayfa",
       "jobs": "İlanlar",
       "mentors": "Mentorlar",
       "appointments": "Randevular",
-      "menu": "Menü"
+      "menu": "Menü",
+      "findMentor": "Mentor bul",
+      "messages": "Mesajlar",
+      "more": "Daha fazla"
     },
     "groups": {
       "explore": "Diğer sayfalar",
@@ -592,7 +592,8 @@
       "link": "Hesap ayarları: {name}",
       "alumni": "Mezun",
       "academic": "Akademisyen"
-    }
+    },
+    "pendingRequestsLabel": "{page}, {count} talep yanıt bekliyor"
   },
   "ui": {
     "namedAction": "{action}: {target}",

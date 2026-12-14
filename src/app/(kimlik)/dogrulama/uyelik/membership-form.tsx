@@ -2,7 +2,6 @@
 import { useHydrated } from '@/hooks/use-hydrated';
 
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
@@ -96,9 +95,11 @@ export function MembershipForm({
           {t('success')}
         </p>
         <div className="mt-auto pt-8">
-          <Link href="/baslangic" className={buttonClasses({ fullWidth: true, size: 'lg' })}>
+          {/* Tam sayfa yüklemesi: gezinme doğrulanan üyeliğe göre yeniden kurulsun (kart 618). Burada `router.refresh`
+              kullanılamaz; sayfa doğrulanmış hesabı yönlendirir ve bu ekran kaybolur. */}
+          <a href="/baslangic" className={buttonClasses({ fullWidth: true, size: 'lg' })}>
             {t('start')}
-          </Link>
+          </a>
         </div>
       </div>
     );

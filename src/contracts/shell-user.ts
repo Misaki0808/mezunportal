@@ -4,6 +4,13 @@
  */
 export type ShellStanding = 'GRADE' | 'PREPARATORY' | 'ALUMNI' | 'ACADEMIC' | 'NONE';
 
+/**
+ * Gezinmenin kime göre kurulacağı (kart 618 "mentor önce"). `student` ve `mentor` (mezun/akademisyen) telefonda ortada
+ * ayırt edici bir düğme görür; `default` (yönetici, doğrulanmamış hesap) eski beş öğeli çubuktur. Sunucu, doğrulanmış
+ * etkin üyelikten türetir; yalnız görünüm seçer, yetki vermez.
+ */
+export type NavAudience = 'student' | 'mentor' | 'default';
+
 export type ShellUser = {
   name: string;
   photoSrc?: string;

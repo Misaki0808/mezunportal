@@ -8,6 +8,7 @@ import {
   type MentorPage,
   type SearchMentorsInput,
   type SimilarMentors,
+  type SuggestedMentors,
 } from '@/contracts/mentor-directory';
 import type { ActionResult } from '@/contracts/result';
 import { actionOk, parseInput } from '@/lib/action-result';
@@ -39,6 +40,16 @@ export async function getSimilarMentors(): Promise<ActionResult<SimilarMentors>>
     return actionOk(await directory.getSimilarMentors({ db: getDb() }, actor));
   } catch (error) {
     return failAction(error, 'getSimilarMentors');
+  }
+}
+
+/** Ana sayfa "Bir mentorla konuş" kartı (kart 618): saat açmış müsait mentorlar, benzerler önde. */
+export async function getSuggestedMentors(): Promise<ActionResult<SuggestedMentors>> {
+  try {
+    const actor = await requireVerifiedMember();
+    return actionOk(await directory.getSuggestedMentors({ db: getDb() }, actor));
+  } catch (error) {
+    return failAction(error, 'getSuggestedMentors');
   }
 }
 
