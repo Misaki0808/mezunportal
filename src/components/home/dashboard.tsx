@@ -218,6 +218,7 @@ export function HomeDashboard({ summary, panels, feature, now = new Date() }: Ho
         {hasRequests && (
           <MentorInboxCard
             appointments={incoming}
+            primaryAnswer={false}
             settings={panels.settings}
             pendingCount={summary.pending.appointmentRequests}
             now={now}

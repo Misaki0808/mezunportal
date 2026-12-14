@@ -3,6 +3,24 @@ import { type ReactNode, type RefObject, useId, useLayoutEffect, useRef, useStat
 
 import { ChevronLeftIcon, ChevronRightIcon } from '@/components/ui';
 
+function reveal(rail: HTMLDivElement, { left, right }: Pick<DOMRect, 'left' | 'right'>) {
+  const view = rail.getBoundingClientRect();
+  // Yonganın başlangıcına hizala ki şeridin snap noktası yongayı tekrar kesmesin.
+  if (left < view.left - 0.5 || right > view.right + 0.5) {
+    rail.scrollTo?.({ left: rail.scrollLeft + left - view.left, behavior: 'instant' });
+  }
+}
+
+function revealSelection(rail: HTMLDivElement) {
+  const selected = rail.querySelectorAll<HTMLButtonElement>('button[aria-pressed="true"]');
+  const first = selected[0]?.getBoundingClientRect();
+  const last = selected[selected.length - 1]?.getBoundingClientRect();
+  if (!first || !last) return;
+  // Birlikte sığmayan seçimlerde şeridin ilerisindeki seçime öncelik ver.
+  const left = last.right - first.left <= rail.clientWidth ? first.left : last.left;
+  reveal(rail, { left, right: last.right });
+}
+
 export function MentorQuickFilterRail({
   children,
   scrollPositionRef,
@@ -22,9 +40,16 @@ export function MentorQuickFilterRail({
 
   useLayoutEffect(() => {
     const element = rail.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    element.scrollTo({ left: scrollPositionRef.current, behavior: 'instant' });
-    const observer = new ResizeObserver(() => update(element));
+    if (!element) return;
+    element.scrollTo?.({ left: scrollPositionRef.current, behavior: 'instant' });
+    revealSelection(element);
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const focused = element.querySelector<HTMLButtonElement>('button[aria-pressed]:focus');
+      if (focused) reveal(element, focused.getBoundingClientRect());
+      else revealSelection(element);
+      update(element);
+    });
     observer.observe(element);
     for (const child of element.children) observer.observe(child);
     return () => observer.disconnect();
@@ -37,6 +62,10 @@ export function MentorQuickFilterRail({
         id={id}
         role="group"
         aria-label={t('quick')}
+        onFocus={(event) => {
+          const chip = event.target.closest('button[aria-pressed]');
+          if (chip) reveal(event.currentTarget, chip.getBoundingClientRect());
+        }}
         onScroll={(event) => {
           scrollPositionRef.current = event.currentTarget.scrollLeft;
           update(event.currentTarget);

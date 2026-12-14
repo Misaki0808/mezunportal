@@ -643,11 +643,70 @@ describe('süzgeçler', () => {
 
 // =============================================================================================
 describe('müsaitlik', () => {
+  it('kapasitesi boş ama açık saati olmayan mentor yalnız-müsait listesinden çıkar', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const open = await mentor({ departmentId: scope.deptA1 });
+    const noHours = await mentor({ departmentId: scope.deptA1 });
+    await openHours(open);
+
+    const all = await search(viewer);
+    expect(ids(all)).toEqual(expect.arrayContaining([open, noHours]));
+    expect(all.items.find((card) => card.userId === noHours)).toMatchObject({
+      nextSlotAt: null,
+      availability: { available: true },
+    });
+    const filtered = await search(viewer, { onlyAvailable: true });
+    expect(ids(filtered)).toEqual([open]);
+    expect(filtered.items[0]?.nextSlotAt).toEqual(
+      all.items.find((card) => card.userId === open)?.nextSlotAt,
+    );
+    expect(filtered.items[0]?.nextSlotAt).toBeInstanceOf(Date);
+  });
+
+  it('son açık saat onaylanınca mentor filtre dışına çıkar, aylık kapasitesi kalır', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const mentorId = await mentor({ departmentId: scope.deptA1 });
+    await db.availabilityRule.create({
+      data: { mentorId, weekday: 2, startMinute: 600, endMinute: 630, mode: null },
+    });
+    // 21 gün içinde üç salı var. Son gerçek saat, ilk iki hafta dolduktan sonra temmuzda.
+    const book = (iso: string) => {
+      const startsAt = new Date(iso);
+      return db.appointment.create({
+        data: {
+          mentorId,
+          menteeId: viewer,
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + 30 * 60_000),
+          status: 'CONFIRMED',
+          mode: 'ONLINE',
+          decidedAt: NOW,
+          expiresAt: new Date(NOW.getTime() + DAY),
+        },
+      });
+    };
+    await book('2030-06-18T07:00:00Z');
+    await book('2030-06-25T07:00:00Z');
+    const before = await search(viewer, { onlyAvailable: true });
+    expect(before.items[0]?.nextSlotAt).toEqual(new Date('2030-07-02T07:00:00Z'));
+
+    await book('2030-07-02T07:00:00Z');
+    expect(ids(await search(viewer, { onlyAvailable: true }))).toEqual([]);
+    const all = await search(viewer);
+    expect(all.items[0]).toMatchObject({
+      userId: mentorId,
+      nextSlotAt: null,
+      capacity: { remaining: 2 },
+    });
+  });
   it('“müsait değilim” modundaki mentor yalnız-müsait listesinde çıkmaz; süresi dolan çıkar; genel listede kalır', async () => {
     const viewer = await member();
     const free = await mentor();
     const paused = await mentor({ pausedUntil: new Date(NOW.getTime() + DAY) });
     const expired = await mentor({ pausedUntil: new Date(NOW.getTime() - DAY) });
+    for (const id of [free, paused, expired]) await openHours(id);
     const all = await search(viewer);
     expect(ids(all)).toEqual(expect.arrayContaining([free, paused, expired]));
     const pausedCard = all.items.find((card) => card.userId === paused)!;
@@ -667,6 +726,7 @@ describe('müsaitlik', () => {
     const roomy = await mentor({ monthlyCapacity: 4 });
     const full = await mentor({ monthlyCapacity: 2 });
     const zero = await mentor({ monthlyCapacity: 0 });
+    for (const id of [roomy, full, zero]) await openHours(id);
     const approvedCounts = async () =>
       new Map([
         [full, 2],
@@ -688,30 +748,52 @@ describe('müsaitlik', () => {
     });
   });
 
-  it('yalnız-müsait ile toplam ve sayfalama kapasite süzgecinden SONRA hesaplanır', async () => {
+  it('toplam, sayfalama ve olay kovası kapasite ve açık saat süzgecinden sonra hesaplanır', async () => {
     const scope = await createInstitution(db);
     const viewer = await member(scope.deptA1);
     const mentors: string[] = [];
-    for (let index = 0; index < 5; index += 1)
+    // İki dolu mentor elenince saat denetiminden önce 6 (MANY), sonra 5 (FEW) kalır.
+    for (let index = 0; index < 7; index += 1)
       mentors.push(await mentor({ departmentId: scope.deptA1 }));
+    for (const id of mentors) await openHours(id);
+    const noHours = await mentor({ departmentId: scope.deptA1 });
     const fullOnes = new Set([mentors[0]!, mentors[2]!]);
     const approvedCounts = async (_db: unknown, list: readonly string[]) =>
       new Map(list.map((id) => [id, fullOnes.has(id) ? 4 : 0]));
-    const first = await search(viewer, { onlyAvailable: true, pageSize: 2 }, { approvedCounts });
-    expect(first).toMatchObject({ total: 3, hasMore: true, page: 1 });
+    expect((await search(viewer, {}, { approvedCounts })).total).toBe(8);
+    const first = await search(viewer, { onlyAvailable: true, pageSize: 3 }, { approvedCounts });
+    expect(first).toMatchObject({ total: 5, hasMore: true, page: 1 });
     const second = await search(
       viewer,
-      { onlyAvailable: true, pageSize: 2, page: 2 },
+      { onlyAvailable: true, pageSize: 3, page: 2 },
       { approvedCounts },
     );
-    expect(second).toMatchObject({ total: 3, hasMore: false, page: 2 });
+    expect(second).toMatchObject({ total: 5, hasMore: false, page: 2 });
     const seen = [...ids(first), ...ids(second)];
-    expect(new Set(seen).size).toBe(3);
-    for (const id of seen) expect(fullOnes.has(id)).toBe(false);
+    expect(seen).toHaveLength(5);
+    expect(new Set(seen)).toEqual(new Set(mentors.filter((id) => !fullOnes.has(id))));
+    expect(seen).not.toContain(noHours);
+    const third = await search(
+      viewer,
+      { onlyAvailable: true, pageSize: 3, page: 3 },
+      { approvedCounts },
+    );
+    expect(third).toMatchObject({ items: [], total: 5, hasMore: false, page: 3 });
+
+    await settleEvents();
+    const eventProps = await db.event.findMany({
+      where: { userId: viewer, type: 'MENTOR_SEARCH' },
+      select: { props: true },
+    });
+    expect(eventProps).toHaveLength(4);
     expect(
-      (await search(viewer, { onlyAvailable: true, pageSize: 2, page: 3 }, { approvedCounts }))
-        .items,
-    ).toEqual([]);
+      eventProps.filter(({ props }) => (props as { results: string }).results === 'MANY'),
+    ).toEqual([{ props: { filters: [], results: 'MANY' } }]);
+    expect(
+      eventProps.filter(({ props }) => (props as { results: string }).results === 'FEW'),
+    ).toEqual(
+      Array.from({ length: 3 }, () => ({ props: { filters: ['onlyAvailable'], results: 'FEW' } })),
+    );
   });
 });
 

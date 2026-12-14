@@ -184,6 +184,8 @@ describe('A görünümü kişisel pano', () => {
       'href',
       '/randevular/from-student',
     );
+    expect(within(inbox).getByText('Yanıtla')).toHaveClass('border');
+    expect(within(inbox).getByText('Yanıtla')).not.toHaveClass('bg-primary');
     const pending = within(screen.getByRole('region', { name: 'Bekleyen işlerin' }));
     expect(pending.queryByRole('link', { name: /randevu talebi/ })).toBeNull();
     expect(pending.getByRole('link', { name: /görüşme/ })).toBeVisible();
@@ -200,6 +202,18 @@ describe('A görünümü kişisel pano', () => {
     const card = mentorCard();
     expect(card.getByText('Randevu isteyebileceğin başka mentor yok.')).toBeVisible();
     expect(card.queryByText('Şu an randevuya açık bir mentor yok.')).toBeNull();
+  });
+
+  it('tek talebin süresi geçmişse genel boş mentor metni kalır', () => {
+    show({
+      panels: {
+        ...panels(),
+        mine: mineOf(appointment({ status: 'REQUESTED', expiresAt: new Date(now.getTime() - 1) })),
+      },
+    });
+    const card = mentorCard();
+    expect(card.getByText('Şu an randevuya açık bir mentor yok.')).toBeVisible();
+    expect(card.queryByText('Randevu isteyebileceğin başka mentor yok.')).toBeNull();
   });
 
   it('hata alınan kutu veri yokmuş gibi gösterilmez', () => {

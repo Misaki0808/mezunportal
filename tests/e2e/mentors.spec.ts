@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { loginAs } from './login';
 import { expect, test } from './fixture';
 import { SCAN } from './contrast-scan';
@@ -104,6 +105,46 @@ test('mentor bul: 390×664 ilk ekranda randevu isteği alt çubuğun üzerinde',
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await action.click();
   await expect(page).toHaveURL(/\/randevu-al\/[^/?]+$/);
+});
+
+test('mentor bul: seçili ve klavyeyle odaklanan yonga dar şeritte tam görünür', async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await login(page, 'student');
+  const rail = page.getByRole('group', { name: 'Hızlı filtreler' });
+  const student = rail.getByRole('button', { name: 'Öğrenci mentor' });
+  const fits = async (chip: Locator) =>
+    chip.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const strip = element.parentElement!.getBoundingClientRect();
+      return bounds.left >= strip.left - 1 && bounds.right <= strip.right + 1;
+    });
+
+  await page.goto('/mentorlar?mentorTypes=STUDENT', { waitUntil: 'networkidle' });
+  await expect(student).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => fits(student)).toBe(true);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect.poll(() => fits(student)).toBe(true);
+
+  const academic = rail.getByRole('button', { name: 'Akademisyen' });
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 664 });
+    await page.goto('/mentorlar', { waitUntil: 'networkidle' });
+    const previous = width === 390 ? academic : rail.getByRole('button', { name: 'Mezun' });
+    await previous.evaluate((element: HTMLButtonElement) => element.focus({ preventScroll: true }));
+    await expect(previous).toBeFocused();
+    const y = await page.evaluate(() => window.scrollY);
+    for (const chip of width === 390 ? [student] : [academic, student]) {
+      // Safari'nin varsayılanında Option+Tab düğmeleri de odak sırasına alır.
+      await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+      await expect(chip).toBeFocused();
+      await expect.poll(() => fits(chip)).toBe(true);
+      expect(await page.evaluate(() => window.scrollY)).toBe(y);
+    }
+  }
 });
 
 test('inceleyici: uzun beceri/gerekçe taşmaz ve bekleyen filtre isteği tekrarlanmaz', async ({

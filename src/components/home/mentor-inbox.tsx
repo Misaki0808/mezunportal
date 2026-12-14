@@ -36,12 +36,14 @@ export function MentorInboxCard({
   settings,
   pendingCount,
   now,
+  primaryAnswer = true,
 }: {
   /** Mentorun gelen kutusu: yanıt bekleyen ve onaylı randevular (sunucu sırası: bekleyenler önce, saate göre). */
   appointments: HomePanels['appointments'];
   settings: HomePanels['settings'];
   pendingCount: number;
   now: Date;
+  primaryAnswer?: boolean;
 }) {
   const t = useTranslations('home.mentorInbox');
   const home = useTranslations('home.dashboard');
@@ -111,7 +113,11 @@ export function MentorInboxCard({
                       <span className="block truncate text-sm text-fg-muted">{item.note}</span>
                     )}
                   </span>
-                  <span className={buttonClasses({ variant: index ? 'secondary' : 'primary' })}>
+                  <span
+                    className={buttonClasses({
+                      variant: primaryAnswer && index === 0 ? 'primary' : 'secondary',
+                    })}
+                  >
                     {t('answer')}
                   </span>
                 </Link>
