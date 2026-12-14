@@ -122,7 +122,10 @@ Açık şikâyetin kopyası karar süresince kalır; her iki kararda yer tutucuy
 - `RateLimit`: Better Auth'un hız sınırı deposu; uygulamanın kendi sınırları (iletişim talebi, veri dökümü,
   hesap silme) aynı tabloda `app:` önekli anahtarla, kullanıcı kimliğiyle tutulur (anahtarda kişisel veri yok).
 - `Consent`: geri çekme ve yeni sürüm onayı yeni satırdır; bir belgenin geçerli durumu o belge için en son
-  satırdır. Rızası olan kullanıcı satırı silinemez (hesap silme anonimleştirir).
+  satırdır. Kullanıcı satırı kilidi altında aynı belgeye eklenen her karar önceki karardan en az bir
+  milisaniye ileridedir. Karar zamanı oturumun saat diliminden bağımsız olarak UTC yazılır.
+  Eski eşit zamanlı kayıtlarda geri alma erişimi kapatır ve fotoğraf süpürmesi dosyayı temizler.
+  Rızası olan kullanıcı satırı silinemez (hesap silme anonimleştirir).
 - `FieldVisibility`: kullanıcı × alan başına tek satır; satır yoksa varsayılan geçerlidir
   (`src/contracts/privacy.ts`).
 - `ContactRequest`: kendine talep yok; NULL olmayan, tek boyutlu listede 1–4 tekrarsız alan; not ≤ 500 karakter; aynı ikili için aynı anda en

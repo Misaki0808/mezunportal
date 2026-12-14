@@ -1507,3 +1507,11 @@ kaydetmeden önce söyler. Var olan satır (kapalı olan dahil) değişmez, boş
 kapalı başlar (açmak ayarlarda bilinçli tercih); süresi dolmuş istek öne alınmaz ve bekleyen sayılmaz.
 İkinci tur (14 Ara): haftalık kayıttan sonra firma kutusu sunucudaki tercihi gösterir (kaydedilmemiş elle seçime dokunulmaz);
 randevu listesinin imleci ilk sayfanın anını ve kaydın grubunu taşır, arada süresi dolan ya da süpürülen istek sıradakileri atlatmaz.
+
+## 2026-12-14 · Rıza kararlarının sırası (kart 630)
+
+Milisaniye çözünürlüğünde aynı anda görünen iki rıza kararında kimlik sırası yazım sırasını göstermez.
+Fotoğraf yazımındaki kullanıcı kilidi ve artan zaman damgası tüm rıza belgeleri için kullanılır.
+Karar zamanı, veritabanı oturumunun saat diliminden bağımsız olarak UTC yazılır.
+Eski bir eşitlikte geri alma erişimi kapatır ve süpürme fotoğraf dosyalarını siler.
+Rıza günlüğü yalnız eklenen kayıtları korur. [PostgreSQL işlem görünürlüğü](https://www.postgresql.org/docs/16/transaction-iso.html#XACT-READ-COMMITTED)

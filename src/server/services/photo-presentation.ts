@@ -4,6 +4,7 @@ import { CURRENT_CONSENT_VERSIONS } from '@/contracts/privacy';
 import { profilePhotoHref } from '@/contracts/profile-photo';
 import { accountStatusOf } from '../rules/authorization';
 import { canViewProfilePhoto } from '../rules/visibility';
+import { latestConsentOrder } from './consent-records';
 
 type PhotoReader = Pick<Prisma.TransactionClient, 'profilePhoto' | 'user'>;
 /** İsimli kartlara yalnız görülebilir fotoğraf adresi ekler; anonim kart kimliği bu işleve verilmez. Tek toplu fotoğraf sorgusu. */
@@ -50,7 +51,7 @@ export async function photoSources(
           },
           consents: {
             where: { documentType: 'PROFILE_PHOTO_VISIBILITY' },
-            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            orderBy: latestConsentOrder,
             take: 1,
             select: { granted: true, version: true },
           },

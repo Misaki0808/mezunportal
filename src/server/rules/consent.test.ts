@@ -65,6 +65,20 @@ describe('computeConsentState', () => {
     expect(byDoc(state, 'CROSS_BORDER_TRANSFER').lastDecision?.granted).toBe(false);
   });
 
+  it.each([
+    [true, false],
+    [false, true],
+  ])(
+    'aynı milisaniyedeki eski rızalarda geri alma sorgu sırasından bağımsız kazanır (%s, %s)',
+    (first, second) => {
+      const state = computeConsentState(
+        [first, second].map((granted) => rec('CROSS_BORDER_TRANSFER', 'taslak-1', granted, 3)),
+        V1,
+      );
+      expect(byDoc(state, 'CROSS_BORDER_TRANSFER').lastDecision?.granted).toBe(false);
+    },
+  );
+
   it('isteğe bağlı rıza eski sürümde onaylıysa yeni metni görmeli; geri çekilmişse beklemez; hiç kilitlemez', () => {
     const v2x = { ...V1, CROSS_BORDER_TRANSFER: 'taslak-2' } as const;
     const ok = [

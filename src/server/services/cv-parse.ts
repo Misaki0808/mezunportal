@@ -16,6 +16,7 @@ import { CV_OUTPUT_RETRY_INSTRUCTION } from '../external/llm/prompt';
 import { hasActiveConsent } from '../rules/consent';
 import { splitLinkedInSections } from '../rules/linkedin-pdf';
 import type { PdfTextExtractor } from '../external/pdf-text';
+import { readConsentRecords } from './consent-records';
 import {
   DbNull,
   heldUploadIds,
@@ -192,10 +193,7 @@ export async function processCvParse(
 
   if (!deps.llm) return fail('CV_PROVIDER_NOT_CONFIGURED');
   // Rıza iş başında yeniden okunur: geri çekilmiş/eskimiş rıza varsa LLM'e hiçbir şey gitmez.
-  const records = await db.consent.findMany({
-    where: { userId: upload.userId },
-    select: { documentType: true, version: true, granted: true, createdAt: true },
-  });
+  const records = await readConsentRecords(db, upload.userId);
   if (!hasActiveConsent(records, 'CROSS_BORDER_TRANSFER')) {
     return fail('CV_TRANSFER_CONSENT_REQUIRED');
   }
