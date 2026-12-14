@@ -71,15 +71,15 @@ Mercan, Nane, yazı tipleri). Ölçü ilkeleri (değerler `globals.css`'te):
   - **Mezun / akademisyen:** ortada **Randevular** (`/randevular`, yanıt bekleyen talep sayısı); Daha fazla'da Mentorlar.
   - **Yönetici ve doğrulanmamış hesap:** Ana sayfa, İlanlar, Mentorlar, Randevular ve **Menü**. Firma hesabı üye kabuğunu almaz.
 
-  Ortadaki düğme İris zeminli yuvarlaktır (öğrencide logo dilinden Mercan nokta; yıldız/parıltı yok) ve **çubuğun içinde kalır**: yukarı taşsaydı
+  Ortadaki düğme İris zeminli yuvarlaktır ve **çubuğun içinde kalır**: yukarı taşsaydı
   hemen üstündeki sabit eylem çubuğunun birincil düğmesini örterdi. Çubuk yüksekliği yaklaşık 62 px'tir (ilk ekrandaki liste kartları altında kalmasın). Alt sayfada ayrıca Hesap (Bildirimler + okunmamış
   rozeti, Profilim `/profil`, Hesap ayarları `/hesap`) ve yöneticide Yönetici (Yönetim) grupları vardır. Alt sayfadaki bir ekran açıkken düğme ve o
   satır etkin görünür; alt sayfa klavye ve ekran okuyucuyla kullanılır (odak hapsi, Esc, kapatınca odak düğmeye döner). Hesap ayarlarına üst
-  çubuktaki avatar da götürür.
+  çubuktaki avatar da götürür. Öğrenci mentorun gelen isteği varsa "Daha fazla" düğmesinde mercan nokta görünür.
 - **Mentor önce (bilgisayar):** aynı hedef yan menünün en üstünde İris zeminli satırdır (yükseltilmiş yuvarlak yok) ve düz listede yinelenmez.
 - **Öğrenci ana sayfası:** başlığın altında tek birincil kart "Bir mentorla konuş": yaklaşan randevu varsa zamanı ve katılma bağlantısı, yoksa en
   çok üç müsait mentor (benzerler önde; yalnız formda seçilebilir saati olanlar) ve her birinde "Randevu iste" (randevu formuna tek dokunuş). Yanıt bekleyen talep ayrı satırdır. Sayaç kutuları
-  yoktur; CV'den doldurma profil kartındadır.
+  yoktur; CV'den doldurma profil kartındadır. Öğrenci mentorun gelen istekleri ilk kartın altında ad, saat ve "Yanıtla" ile görünür.
 - **Mezun / akademisyen mentor ana sayfası:** başlığın altında tek birincil kart, sırayla bir durum: yanıt bekleyen istekler (ad, zaman, not; en çok
   üç, satır ayrıntıya gider) → yoksa sıradaki randevu → o da yoksa ve mentorluk açıkken öğrenci randevu isteyemiyorsa saat açma uyarısı. Başlık
   düğmesi, sayaç kutuları ve yaklaşan randevu paneli yoktur. Randevu ayrıntısında "Onayla" ve "Reddet" telefonda alt eylem çubuğundadır;
@@ -170,7 +170,8 @@ galerisindedir (yalnız `local`/`test`). Düzen `src/components/layout/app-shell
 
 - **Liste filtreleri** (`/ilanlar`, `/mentorlar`): sık kullanılanlar arama satırıyla birlikte, az kullanılanlar tek “Diğer filtreler”de;
   seçili her filtre `ActiveFilters` etiketi olur (etiketin tamamı kaldırır, serbest değer alan adıyla yazılır: “Şirket: …”; yanında
-  “Filtreleri temizle”). Durum adrestedir.
+  “Filtreleri temizle”). Durum adrestedir. Mentor dizininde telefonda hızlı filtreler tek satırda kaydırılır ve sağdaki ok gizli
+  filtreleri açığa çıkarır. Sektör seçimi mobil “Filtreler” alt sayfasındadır.
 - **Modal / Sheet:** Modal masaüstünde ortada pencere, Sheet masaüstünde sağ yan panel; ikisi de
   mobilde alt sayfadır. Filtre ve ikincil işlem için Sheet.
 - **Basınca görünüm:** `press-control` (kart/düğme küçülür) ve `press-row` (liste satırı: zemin

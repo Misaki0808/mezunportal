@@ -395,13 +395,6 @@ export function AppShellClient({
           )}
         >
           {item.icon}
-          {/* Mercan nokta logo dilindendir; bekleyen talep sayısı varsa yerini sayı alır. */}
-          {item.id === 'findMentor' && (
-            <span
-              aria-hidden="true"
-              className="absolute top-0 right-0 size-2.5 rounded-full bg-accent ring-2 ring-surface"
-            />
-          )}
           {count > 0 && <TabBadge count={count} testId="tab-requests-badge" />}
         </span>
         <span className={cn(TAB_LABEL_CLASSES, 'font-bold')}>{t(`shortItems.${item.id}`)}</span>

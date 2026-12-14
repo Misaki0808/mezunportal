@@ -152,6 +152,70 @@ describe('A görünümü kişisel pano', () => {
     );
     expect(screen.queryByRole('region', { name: 'Ayın mezunu' })).toBeNull();
   });
+  it('öğrenci mentorun gelen isteği ilk mentor kartının altında ad, saat ve Yanıtla ile açılır', () => {
+    const incoming = appointment({
+      id: 'from-student',
+      status: 'REQUESTED',
+      role: 'MENTOR',
+      counterpart: { userId: 'student1', displayName: 'Aylin Kaya' },
+    });
+    const fixture = panels();
+    show({
+      summary: { ...base, pending: { ...base.pending, appointmentRequests: 1, feedbackForms: 2 } },
+      panels: {
+        ...fixture,
+        incoming: mineOf(incoming),
+        settings: {
+          ok: true,
+          data: {
+            eligible: true,
+            studentMentor: true,
+            openAppointments: 1,
+            settings: null,
+            rules: [],
+          },
+        },
+      },
+    });
+    const first = screen.getByRole('region', { name: 'Bir mentorla konuş' });
+    const inbox = screen.getByRole('region', { name: 'Yanıtını bekleyen 1 istek' });
+    expect(first.nextElementSibling).toBe(inbox);
+    expect(within(inbox).getByRole('link', { name: /Aylin Kaya.*10:00.*Yanıtla/ })).toHaveAttribute(
+      'href',
+      '/randevular/from-student',
+    );
+    expect(within(inbox).getByText('Yanıtla')).toHaveClass('border');
+    expect(within(inbox).getByText('Yanıtla')).not.toHaveClass('bg-primary');
+    const pending = within(screen.getByRole('region', { name: 'Bekleyen işlerin' }));
+    expect(pending.queryByRole('link', { name: /randevu talebi/ })).toBeNull();
+    expect(pending.getByRole('link', { name: /görüşme/ })).toBeVisible();
+  });
+
+  it('bekleyen istekler bütün mentorları tüketince başka mentor kalmadığını söyler', () => {
+    show({
+      panels: {
+        ...panels(),
+        mine: mineOf(appointment({ status: 'REQUESTED' })),
+        mentors: suggestions(suggestion('mentor1', 'Bir Mentor')),
+      },
+    });
+    const card = mentorCard();
+    expect(card.getByText('Randevu isteyebileceğin başka mentor yok.')).toBeVisible();
+    expect(card.queryByText('Şu an randevuya açık bir mentor yok.')).toBeNull();
+  });
+
+  it('tek talebin süresi geçmişse genel boş mentor metni kalır', () => {
+    show({
+      panels: {
+        ...panels(),
+        mine: mineOf(appointment({ status: 'REQUESTED', expiresAt: new Date(now.getTime() - 1) })),
+      },
+    });
+    const card = mentorCard();
+    expect(card.getByText('Şu an randevuya açık bir mentor yok.')).toBeVisible();
+    expect(card.queryByText('Randevu isteyebileceğin başka mentor yok.')).toBeNull();
+  });
+
   it('hata alınan kutu veri yokmuş gibi gösterilmez', () => {
     show({
       panels: {

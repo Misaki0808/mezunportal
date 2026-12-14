@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { loginAs } from './login';
 import { expect, test } from './fixture';
 import { SCAN } from './contrast-scan';
@@ -23,17 +24,31 @@ test('mentor bul: liste, mobil filtre alt sayfası, çip, boş durum ve geçersi
   const quickFilters = page.getByRole('group', { name: 'Hızlı filtreler' });
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 });
-    const fits = await quickFilters.evaluate((group) => group.scrollWidth <= group.clientWidth + 1);
-    expect(fits, `${width} px hızlı filtreler`).toBe(true);
+    const overflows = await quickFilters.evaluate((group) => group.scrollWidth > group.clientWidth);
+    expect(overflows, `${width} px tek satır hızlı filtreler`).toBe(true);
+    await expect(quickFilters.getByLabel('Sektör')).toBeHidden();
+    const arrow = page.getByRole('button', { name: 'Sonraki hızlı filtreler' });
+    const arrowBox = (await arrow.boundingBox())!;
+    expect(arrowBox.width).toBeGreaterThanOrEqual(44);
+    expect(arrowBox.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     for (const chip of await quickFilters.getByRole('button').all()) {
       const box = await chip.boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.y).toBe(arrowBox.y);
     }
+    await arrow.click();
+    const back = page.getByRole('button', { name: 'Önceki hızlı filtreler' });
+    await expect(back).toBeVisible();
+    await back.click();
+    await expect.poll(() => quickFilters.evaluate((group) => group.scrollLeft)).toBe(0);
   }
 
   // Mobilde alt sayfa: geçersiz girdi alt sayfayı kapatmaz, hata alanın altında görünür.
   await page.getByRole('button', { name: 'Filtreler', exact: true }).click();
   const sheet = page.getByRole('dialog');
+  await expect(sheet.getByLabel('Sektör')).toBeVisible();
   await sheet.getByLabel('Şirket').fill('a');
   await sheet.getByRole('button', { name: 'Uygula' }).click();
   await expect(sheet.getByText('En az 2 karakter yaz.')).toBeVisible();
@@ -73,6 +88,100 @@ test('mentor bul: liste, mobil filtre alt sayfası, çip, boş durum ve geçersi
   await page.waitForLoadState('networkidle');
   await page.getByRole('link', { name: 'Profili gör' }).first().click();
   await expect(page).toHaveURL(/\/uye\/[A-Za-z0-9-]+$/);
+});
+
+test('mentor bul: 390×664 ilk ekranda randevu isteği alt çubuğun üzerinde', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await login(page, 'student');
+  await page.goto('/mentorlar', { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const first = page.locator('main article').first();
+  await expect(first.getByRole('heading').first()).toBeInViewport({ ratio: 1 });
+  const action = first.getByRole('link', { name: /^Randevu iste/ });
+  await expect(action).toBeInViewport({ ratio: 1 });
+  const actionBox = (await action.boundingBox())!;
+  const nav = page.getByRole('navigation', { name: 'Ana gezinme' });
+  expect(actionBox.y + actionBox.height).toBeLessThanOrEqual((await nav.boundingBox())!.y);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await action.click();
+  await expect(page).toHaveURL(/\/randevu-al\/[^/?]+$/);
+});
+
+test('mentor bul: seçili ve klavyeyle odaklanan yonga dar şeritte tam görünür', async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await login(page, 'student');
+  const rail = page.getByRole('group', { name: 'Hızlı filtreler' });
+  const student = rail.getByRole('button', { name: 'Öğrenci mentor' });
+  const fits = async (chip: Locator) =>
+    chip.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const strip = element.parentElement!.getBoundingClientRect();
+      return bounds.left >= strip.left - 1 && bounds.right <= strip.right + 1;
+    });
+
+  await page.goto('/mentorlar?mentorTypes=STUDENT', { waitUntil: 'networkidle' });
+  await expect(student).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => fits(student)).toBe(true);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect.poll(() => fits(student)).toBe(true);
+
+  const academic = rail.getByRole('button', { name: 'Akademisyen' });
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 664 });
+    await page.goto('/mentorlar', { waitUntil: 'networkidle' });
+    const previous = width === 390 ? academic : rail.getByRole('button', { name: 'Mezun' });
+    await previous.evaluate((element: HTMLButtonElement) => element.focus({ preventScroll: true }));
+    await expect(previous).toBeFocused();
+    const y = await page.evaluate(() => window.scrollY);
+    for (const chip of width === 390 ? [student] : [academic, student]) {
+      // Safari'nin varsayılanında Option+Tab düğmeleri de odak sırasına alır.
+      await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+      await expect(chip).toBeFocused();
+      await expect.poll(() => fits(chip)).toBe(true);
+      expect(await page.evaluate(() => window.scrollY)).toBe(y);
+    }
+  }
+});
+
+test.describe('mentor bul: kısmen görünen hızlı yongaya dokunma', () => {
+  test.use({ hasTouch: true });
+
+  for (const width of [360, 375]) {
+    test(`mentor bul: ${width} px kısmen görünen Akademisyen yongası seçilir`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 664 });
+      await login(page, 'student');
+      const rail = page.getByRole('group', { name: 'Hızlı filtreler' });
+      const academic = rail.getByRole('button', { name: 'Akademisyen' });
+
+      for (const input of ['mouse', 'touch'] as const) {
+        await page.goto('/mentorlar', { waitUntil: 'networkidle' });
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await expect(academic).toHaveAttribute('aria-pressed', 'false');
+        const point = await academic.evaluate((chip) => {
+          const item = chip.getBoundingClientRect();
+          const strip = chip.parentElement!.getBoundingClientRect();
+          const left = Math.max(item.left, strip.left);
+          const right = Math.min(item.right, strip.right);
+          return {
+            x: (left + right) / 2,
+            y: item.top + item.height / 2,
+            visible: right - left,
+            width: item.width,
+          };
+        });
+        expect(point.visible).toBeGreaterThan(0);
+        expect(point.visible).toBeLessThan(point.width - 1);
+        // Locator tıklaması yongayı önce tam görünüme kaydırır. Görünen bölümün ortasına bas.
+        if (input === 'mouse') await page.mouse.click(point.x, point.y);
+        else await page.touchscreen.tap(point.x, point.y);
+        await expect(page, `${width} px, ${input}`).toHaveURL(/[?&]mentorTypes=ACADEMIC(?:&|$)/);
+      }
+    });
+  }
 });
 
 test('inceleyici: uzun beceri/gerekçe taşmaz ve bekleyen filtre isteği tekrarlanmaz', async ({

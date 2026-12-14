@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { NextIntlClientProvider } from 'next-intl';
+import { renderToString } from 'react-dom/server';
+import messages from '../../../messages/tr.json';
 import { screen, within } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -504,6 +507,25 @@ describe('giriş noktaları', () => {
 });
 
 describe('mentor dizini', () => {
+  it('hızlı süzgeçler sunucudan tek satır, kaydırılabilir ve 44 px hedeflerle gelir', () => {
+    const initial = document.createElement('div');
+    initial.innerHTML = renderToString(
+      <NextIntlClientProvider locale="tr" timeZone="Europe/Istanbul" messages={messages}>
+        <MentorDirectory filter={{}} results={page([mentor()])} similar={null} sectors={sectors} />
+      </NextIntlClientProvider>,
+    );
+    const rail = initial.querySelector('[role="group"][aria-label="Hızlı filtreler"]')!;
+    expect(rail).toHaveClass('flex-nowrap', 'overflow-x-auto');
+    const toggles = rail.querySelectorAll('button[aria-pressed]');
+    expect(toggles).toHaveLength(4);
+    for (const toggle of toggles) expect(toggle).toHaveClass('min-h-11', 'shrink-0');
+    const arrow = initial.querySelector('[aria-label="Sonraki hızlı filtreler"]');
+    expect(arrow).toHaveAttribute('aria-controls', rail.id);
+    expect(arrow).toHaveAttribute('tabindex', '-1');
+    expect(arrow).toHaveClass('size-11', 'lg:hidden');
+    expect(rail.querySelector('select')?.closest('label')).toHaveClass('hidden', 'lg:flex');
+  });
+
   const dialogFilters = () => within(screen.getByRole('dialog'));
 
   it('başlık hiyerarşisi atlamaz: sonuç listesinin üstünde h2, kartlarda h3 (mobilde filtre paneli kapalıyken de)', () => {

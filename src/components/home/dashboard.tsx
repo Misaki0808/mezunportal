@@ -16,7 +16,7 @@ import {
 } from '@/components/ui';
 import { homeDate, homeGreeting } from './presentation';
 import { MentorFirstCard } from './mentor-first';
-import { MentorInboxCard } from './mentor-inbox';
+import { MentorInboxCard, mentorInboxRequests } from './mentor-inbox';
 import {
   JobsPanel,
   MentorCapacityPanel,
@@ -203,13 +203,28 @@ export function HomeDashboard({ summary, panels, feature, now = new Date() }: Ho
     />
   );
 
-  // Öğrenci (kart 618): önce mentor kartı, sonra bekleyen iş; sayaç kutuları ve ayrı randevu/mentor panelleri yoktur.
-  if (student)
+  // Öğrencinin kendi mentor yolu ilk sırada kalır. Gelen istekler varsa eski sayı satırının yerini alır.
+  if (student) {
+    const incoming = panels.incoming;
+    const hasRequests = canMentor && incoming?.ok && mentorInboxRequests(incoming, now).length > 0;
+    const otherPending = hasRequests
+      ? pending.filter((item) => item.key !== 'appointmentRequests')
+      : pending;
+
     return (
       <div className="flex w-full min-w-0 flex-col gap-5 sm:gap-6">
         {header}
         <MentorFirstCard mine={panels.mine} mentors={panels.mentors} now={now} />
-        {pendingCard}
+        {hasRequests && (
+          <MentorInboxCard
+            appointments={incoming}
+            primaryAnswer={false}
+            settings={panels.settings}
+            pendingCount={summary.pending.appointmentRequests}
+            now={now}
+          />
+        )}
+        {otherPending.length > 0 && pendingList(otherPending)}
         {adminCard}
         <div className="grid min-w-0 grid-cols-1 items-stretch gap-4 lg:grid-cols-12 lg:gap-5">
           {/* Öğrenci mentorun KENDİ verdiği görüşmeler mentor kartında yoktur; ayrı panelde kalır. */}
@@ -233,6 +248,7 @@ export function HomeDashboard({ summary, panels, feature, now = new Date() }: Ho
         </div>
       </div>
     );
+  }
 
   // Mentor olabilen mezun/akademisyen (kart 628): üstte gelen kutusu. Aynı bilgiyi yineleyen başlık düğmesi, sayaç kutuları,
   // yaklaşan randevu paneli ve bekleyen iş kartındaki randevu satırı çizilmez.

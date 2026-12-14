@@ -1534,6 +1534,12 @@ Karar zamanı, veritabanı oturumunun saat diliminden bağımsız olarak UTC yaz
 Eski bir eşitlikte geri alma erişimi kapatır ve süpürme fotoğraf dosyalarını siler.
 Rıza günlüğü yalnız eklenen kayıtları korur. [PostgreSQL işlem görünürlüğü](https://www.postgresql.org/docs/16/transaction-iso.html#XACT-READ-COMMITTED)
 
+## 2026-12-14 · Mobil mentor yolunda ilk ekran ve öğrenci mentorun gelen istekleri (kart 643)
+
+Mentor bul ekranında mobil başlık ve tek satır hızlı süzgeç ilk kartın eylemine alan açar. Sektör mobil filtrelere taşınır.
+Alt çubukta mercan nokta bekleyen iş anlamını taşır. PM, 628'deki doğrudan yanıt yolunu öğrenci mentora da açtı.
+"Bir mentorla konuş" ilk sırada kalır ve gelen randevu isteği hemen altında ayrıntıya bağlanır. Öğrencinin bekleyen
+talebi varsa boş öneri metni başka mentor kalmadığını söyler.
 ## 2026-12-14 · Öğrencinin kendi randevusuyla çakışan saat açık sayılmaz; kartta tek ileti eylemi
 
 Öğrencinin bir mentora bekleyen talebi varken başka mentorda aynı saat açık görünüyor, gönderince "başkası tarafından

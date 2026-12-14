@@ -797,6 +797,8 @@ describe('AppShell: "mentor önce" gezinmesi (kart 618)', () => {
       </AppShell>,
     );
     expect(within(bottom()).getByTestId('menu-message-dot')).toBeInTheDocument();
+    const find = within(bottom()).getByRole('link', { name: 'Mentor bul' });
+    expect(within(find).getByTestId('featured-tab').querySelector('.bg-accent')).toBeNull();
     const sheet = await openMore();
     const row = sheet.getByRole('link', { name: 'Randevular, 1 talep yanıt bekliyor' });
     expect(within(row).getByTestId('requests-badge')).toHaveTextContent('1');
