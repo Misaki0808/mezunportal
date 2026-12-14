@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createTestAuth, signInWithMagicLink } from '@/test/auth';
 import { createLocalStorage } from '../external/storage/local';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { CONSENT_DOCUMENTS, dataExportSchema } from '@/contracts/privacy';
 import { isCodedError } from '@/lib/errors';
@@ -21,6 +21,7 @@ import {
   sendContactRequest,
   withdrawContactRequest,
 } from './contactRequest';
+import { appendConsentDecisions } from './consent-records';
 import { buildDataExport } from './dataExport';
 import { getConsentState, getFieldVisibility, recordConsents, setFieldVisibility } from './privacy';
 
@@ -55,6 +56,70 @@ async function person() {
 }
 
 describe('rıza', () => {
+  it('rıza kararı veritabanı oturumunun saat diliminden bağımsız UTC yazılır', async () => {
+    const userId = await createUser(prisma);
+    const before = Date.now();
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SET LOCAL TIME ZONE 'Europe/Istanbul'`;
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id"=${userId} FOR UPDATE`;
+      await appendConsentDecisions(tx, userId, [
+        { documentType: 'TERMS_OF_USE', version: V1.TERMS_OF_USE, granted: true },
+        {
+          documentType: 'PROFILE_PHOTO_VISIBILITY',
+          version: V1.PROFILE_PHOTO_VISIBILITY,
+          granted: true,
+        },
+      ]);
+    });
+    const rows = await prisma.consent.findMany({ where: { userId } });
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(Math.abs(row.createdAt.getTime() - before)).toBeLessThan(60_000);
+  });
+
+  it('rıza yazımı kullanıcı kilidinde bekler ve kilit sahibinin kararını bir milisaniye geçer', async () => {
+    const userId = await createUser(prisma);
+    const previousAt = new Date(Date.now() + 60_000);
+    const decision = { documentType: 'TERMS_OF_USE' as const, version: V1.TERMS_OF_USE };
+    const locked = Promise.withResolvers<number>();
+    const release = Promise.withResolvers<void>();
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id"=${userId} FOR UPDATE`;
+        await tx.consent.create({
+          data: { ...decision, userId, granted: false, createdAt: previousAt },
+        });
+        const [session] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+        locked.resolve(session!.pid);
+        await release.promise;
+      },
+      { timeout: 10_000 },
+    );
+
+    const holderPid = await locked.promise;
+    const writer = recordConsents(prisma, userId, [{ ...decision, granted: true }], V1);
+    try {
+      await vi.waitFor(
+        async () => {
+          const [row] = await prisma.$queryRaw<{ waiting: boolean }[]>`
+          SELECT EXISTS (
+            SELECT 1 FROM pg_stat_activity
+            WHERE datname = current_database() AND ${holderPid}::int = ANY(pg_blocking_pids(pid))
+          ) AS waiting`;
+          expect(row!.waiting).toBe(true);
+        },
+        { interval: 20, timeout: 3_000 },
+      );
+    } finally {
+      release.resolve();
+      await Promise.all([holder, writer]);
+    }
+
+    const written = await prisma.consent.findFirstOrThrow({
+      where: { userId, documentType: decision.documentType, granted: true },
+    });
+    expect(written.createdAt).toEqual(new Date(previousAt.getTime() + 1));
+  });
+
   it('eşzamanlı toplu kararlar her belge için önceki milisaniyeyi kesin olarak geçer', async () => {
     const userId = await createUser(prisma);
     const previousAt = new Date(Date.now() + 60_000);

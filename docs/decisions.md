@@ -1490,5 +1490,6 @@ ana eylem mesajdır; dar mentor kartında da "Randevu iste" görünür.
 
 Milisaniye çözünürlüğünde aynı anda görünen iki rıza kararında kimlik sırası yazım sırasını göstermez.
 Fotoğraf yazımındaki kullanıcı kilidi ve artan zaman damgası tüm rıza belgeleri için kullanılır.
-Eski bir eşitlikte geri alma erişimi kapatır. Fotoğrafın fiziksel temizliği için kesin geri alma gerekir.
+Karar zamanı, veritabanı oturumunun saat diliminden bağımsız olarak UTC yazılır.
+Eski bir eşitlikte geri alma erişimi kapatır ve süpürme fotoğraf dosyalarını siler.
 Rıza günlüğü yalnız eklenen kayıtları korur. [PostgreSQL işlem görünürlüğü](https://www.postgresql.org/docs/16/transaction-iso.html#XACT-READ-COMMITTED)

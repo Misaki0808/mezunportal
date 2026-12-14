@@ -28,7 +28,10 @@ export async function appendConsentDecisions(
   const documents = [...new Set(decisions.map((decision) => decision.documentType))];
   const rows = await tx.$queryRaw<{ documentType: ConsentDocument; decidedAt: Date }[]>`
     SELECT document.kind AS "documentType",
-      GREATEST(statement_timestamp()::timestamp(3), latest."createdAt" + INTERVAL '1 millisecond') AS "decidedAt"
+      GREATEST(
+        (statement_timestamp() AT TIME ZONE 'UTC')::timestamp(3),
+        latest."createdAt" + INTERVAL '1 millisecond'
+      ) AS "decidedAt"
     FROM unnest(${documents}::text[]) AS document(kind)
     LEFT JOIN LATERAL (
       SELECT "createdAt" FROM "Consent"
