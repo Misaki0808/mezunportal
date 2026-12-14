@@ -1593,7 +1593,7 @@ oluşturulmuş çevrimiçi randevu ayrıntısında görünür.
 
 ## 2026-12-15 · Randevu ayrıntısı görüşmenin saatine göre eylem gösterir (kart 657)
 
-Katılma bağlantısı görüşme aralığında açılır. Bitiş saati geçtiğinde, iki yanıt gelene kadar randevu
+Katılma bağlantısı onaydan görüşmenin bitişine kadar görünür. Bitiş saati geçtiğinde, iki yanıt gelene kadar randevu
 onaylı kalsa da ayrıntı görüşmenin bittiğini gösterir. Geri bildirim formu mevcut bir saatlik bekleme
 sonunda açılır. Yeni istek için aynı mentorun hâlâ talebe açık ve danışana uygun bir saati olması gerekir.
 Kapanan görüşmenin yeni istek eylemi telefonda alt gezinmenin üstünde durur.

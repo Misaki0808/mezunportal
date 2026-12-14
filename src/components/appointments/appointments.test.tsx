@@ -835,12 +835,12 @@ describe('randevu detayı', () => {
   });
 
   it.each([
-    { time: '06:59:59.999', joins: false },
+    { time: '06:55:00.000', joins: true },
     { time: '07:00:00.000', joins: true },
     { time: '07:15:00.000', joins: true },
     { time: '07:30:00.000', joins: true },
     { time: '07:30:00.001', joins: false },
-  ])('katıl eylemi görüşme aralığıyla sınırlı ($time)', ({ time, joins }) => {
+  ])('katıl eylemi onaydan görüşmenin bitişine kadar görünür ($time)', ({ time, joins }) => {
     renderUi(
       <AppointmentDetail
         appointment={view(
@@ -855,6 +855,60 @@ describe('randevu detayı', () => {
       />,
     );
     expect(Boolean(screen.queryByRole('link', { name: 'Görüşmeye katıl' }))).toBe(joins);
+  });
+
+  it('biten çevrimiçi görüşmede bağlantı bölümü tamamen kalkar', () => {
+    renderUi(
+      <AppointmentDetail
+        appointment={view(
+          { status: 'CONFIRMED', checkedAt: new Date('2026-11-12T07:30:00.001Z') },
+          { canConfirm: false, canDecline: false },
+        )}
+        actions={detailActions()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Görüşme bitti' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Görüşme bağlantısı' })).toBeNull();
+  });
+
+  it('açık ayrıntı başlangıçta değil, bitiş anı geçince yenilenir', () => {
+    vi.useFakeTimers();
+    try {
+      renderUi(
+        <AppointmentDetail
+          appointment={view(
+            { status: 'CONFIRMED', checkedAt: new Date('2026-11-12T06:59:59.900Z') },
+            { canConfirm: false, canDecline: false },
+          )}
+          actions={detailActions()}
+        />,
+      );
+
+      act(() => vi.advanceTimersByTime(30 * 60_000 + 100));
+      expect(router.refresh).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(1));
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('bitmiş görüşmede mentorun formu alt eylem çubuğundadır', () => {
+    renderUi(
+      <AppointmentDetail
+        appointment={view(
+          { status: 'CONFIRMED', role: 'MENTOR', checkedAt: new Date('2026-11-12T08:30:00Z') },
+          { canConfirm: false, canDecline: false },
+        )}
+        actions={detailActions()}
+        feedbackAvailable
+      />,
+    );
+
+    const form = screen.getByRole('link', { name: 'Formu doldur' });
+    expect(form.closest('[data-action-bar]')).not.toBeNull();
+    expect(screen.queryByRole('link', { name: 'Yeni randevu iste' })).toBeNull();
   });
 
   it('bitmiş görüşmede ilk saatin beklemesi ile gönderilmiş yanıt birbirinden ayrılır', () => {

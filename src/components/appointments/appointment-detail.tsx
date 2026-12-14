@@ -95,13 +95,11 @@ export function AppointmentDetail({
   }, [error]);
   const a = appointment;
   const meetingEnded = a.status === 'CONFIRMED' && a.endsAt < a.checkedAt;
-  const canJoin = a.startsAt <= a.checkedAt && !meetingEnded;
+  const canJoin = !meetingEnded;
   const nextMeetingChangeIn =
-    a.status === 'CONFIRMED' && !meetingEnded
-      ? (canJoin ? a.endsAt.getTime() + 1 : a.startsAt.getTime()) - a.checkedAt.getTime()
-      : null;
+    a.status === 'CONFIRMED' && canJoin ? a.endsAt.getTime() + 1 - a.checkedAt.getTime() : null;
 
-  // Ayrıntı açık kalırsa başlangıç ve bitişte eylemler sunucudan yeniden okunur.
+  // Ayrıntı açık kalırsa görüşme bittiğinde eylemler sunucudan yeniden okunur.
   useEffect(() => {
     if (nextMeetingChangeIn === null || nextMeetingChangeIn > 2_147_483_647) return;
     const timer = window.setTimeout(() => router.refresh(), nextMeetingChangeIn);
@@ -326,7 +324,7 @@ export function AppointmentDetail({
         </section>
       )}
 
-      {a.mode === 'ONLINE' && a.status === 'CONFIRMED' && !meetingEnded && (
+      {a.mode === 'ONLINE' && a.status === 'CONFIRMED' && canJoin && (
         <section
           className={cn(
             'flex flex-col gap-3 rounded-card border p-4',
@@ -350,18 +348,14 @@ export function AppointmentDetail({
               >
                 {shortDayLabel(a.startsAt)} · {rangeLabel(a.startsAt, a.endsAt)}
               </time>
-              {canJoin ? (
-                <a
-                  className={buttonClasses({ size: 'lg', fullWidth: true })}
-                  href={a.meetUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {t('meetOpen')}
-                </a>
-              ) : (
-                <p className="text-base">{t('meetAtStart')}</p>
-              )}
+              <a
+                className={buttonClasses({ size: 'lg', fullWidth: true })}
+                href={a.meetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t('meetOpen')}
+              </a>
             </>
           ) : a.actions.canSetLink ? (
             <>
