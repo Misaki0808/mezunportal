@@ -54,12 +54,16 @@ export function AppointmentDetail({
   appointment,
   actions,
   feedbackAvailable = false,
+  feedbackSubmitted = false,
+  feedbackNotReady = false,
   calendarEventCreated = false,
   canRequestAgain = false,
 }: {
-  appointment: AppointmentView;
+  appointment: AppointmentView & { checkedAt: Date };
   actions: AppointmentActions;
   feedbackAvailable?: boolean;
+  feedbackSubmitted?: boolean;
+  feedbackNotReady?: boolean;
   calendarEventCreated?: boolean;
   canRequestAgain?: boolean;
 }) {
@@ -90,6 +94,17 @@ export function AppointmentDetail({
     if (error) errorRef.current?.focus();
   }, [error]);
   const a = appointment;
+  const meetingEnded = a.status === 'CONFIRMED' && a.endsAt < a.checkedAt;
+  const canJoin = !meetingEnded;
+  const nextMeetingChangeIn =
+    a.status === 'CONFIRMED' && canJoin ? a.endsAt.getTime() + 1 - a.checkedAt.getTime() : null;
+
+  // Ayrıntı açık kalırsa görüşme bittiğinde eylemler sunucudan yeniden okunur.
+  useEffect(() => {
+    if (nextMeetingChangeIn === null || nextMeetingChangeIn > 2_147_483_647) return;
+    const timer = window.setTimeout(() => router.refresh(), nextMeetingChangeIn);
+    return () => window.clearTimeout(timer);
+  }, [nextMeetingChangeIn, router]);
 
   async function run(name: string, action: () => Result, onFail?: (code: ErrorCode) => void) {
     if (locked.current) return;
@@ -170,6 +185,29 @@ export function AppointmentDetail({
   const confirmBlocked = !a.actions.canConfirm && a.actions.confirmBlockedReason !== null;
   // Süresi dolmuş istekte yanıtlanacak bir şey yoktur; sabit çubukta yalnız pasif düğme durmaz.
   const mentorAnswering = a.actions.canConfirm || a.actions.canDecline;
+  const followUpLinks = (
+    <>
+      {feedbackAvailable && (
+        <Link
+          className={buttonClasses() + ' w-full lg:w-auto'}
+          href={`/hesap/gorusme/${encodeURIComponent(a.id)}`}
+        >
+          {feedback('open')}
+        </Link>
+      )}
+      {canRequestAgain && (
+        <Link
+          className={
+            buttonClasses({ variant: feedbackAvailable ? 'secondary' : 'primary' }) +
+            ' w-full lg:w-auto'
+          }
+          href={`/randevu-al/${encodeURIComponent(a.counterpart.userId)}`}
+        >
+          {t('requestAgain')}
+        </Link>
+      )}
+    </>
+  );
   const answerButtons = (
     <>
       {confirmBlocked && (
@@ -262,9 +300,31 @@ export function AppointmentDetail({
         </p>
       )}
 
-      <AppointmentTimeline status={a.status} role={a.role} feedbackPending={feedbackAvailable} />
+      <AppointmentTimeline
+        status={a.status}
+        role={a.role}
+        feedbackPending={feedbackAvailable}
+        meetingEnded={meetingEnded}
+      />
 
-      {a.mode === 'ONLINE' && a.status === 'CONFIRMED' && (
+      {meetingEnded && (
+        <section
+          className="flex flex-col gap-2 rounded-card border border-border p-4"
+          aria-labelledby="meeting-ended-title"
+        >
+          <h2 id="meeting-ended-title" className="text-lg font-semibold">
+            {t('meetingEnded')}
+          </h2>
+          {feedbackSubmitted && (
+            <p className="text-base text-fg-muted">{t('waitingForFeedback')}</p>
+          )}
+          {feedbackNotReady && (
+            <p className="text-base text-fg-muted">{errors('FEEDBACK_NOT_READY')}</p>
+          )}
+        </section>
+      )}
+
+      {a.mode === 'ONLINE' && a.status === 'CONFIRMED' && canJoin && (
         <section
           className={cn(
             'flex flex-col gap-3 rounded-card border p-4',
@@ -289,11 +349,7 @@ export function AppointmentDetail({
                 {shortDayLabel(a.startsAt)} · {rangeLabel(a.startsAt, a.endsAt)}
               </time>
               <a
-                className={buttonClasses({
-                  size: 'lg',
-                  fullWidth: true,
-                  variant: feedbackAvailable ? 'secondary' : 'primary',
-                })}
+                className={buttonClasses({ size: 'lg', fullWidth: true })}
                 href={a.meetUrl}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -380,24 +436,17 @@ export function AppointmentDetail({
       </dl>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-        {feedbackAvailable && (
-          <Link
-            className={buttonClasses() + ' w-full sm:w-auto'}
-            href={`/hesap/gorusme/${encodeURIComponent(a.id)}`}
+        {canRequestAgain || (meetingEnded && feedbackAvailable) ? (
+          <ActionBar
+            className={cn(
+              'gap-2 py-3 lg:contents',
+              canRequestAgain && feedbackAvailable ? 'grid grid-cols-2' : 'flex',
+            )}
           >
-            {feedback('open')}
-          </Link>
-        )}
-        {canRequestAgain && (
-          <Link
-            className={
-              buttonClasses({ variant: feedbackAvailable ? 'secondary' : 'primary' }) +
-              ' w-full sm:w-auto'
-            }
-            href={`/randevu-al/${encodeURIComponent(a.counterpart.userId)}`}
-          >
-            {t('requestAgain')}
-          </Link>
+            {followUpLinks}
+          </ActionBar>
+        ) : (
+          followUpLinks
         )}
         {/* Mentorun yanıtı telefonda alt çubukta durur (kart 628): kaydırmadan "Onayla". Bilgisayarda akıştaki yeridir. */}
         {mentorAnswering ? (

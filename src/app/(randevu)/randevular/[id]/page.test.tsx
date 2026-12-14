@@ -41,10 +41,16 @@ it('ayrıntının yeni istek ve takvim bilgisi sunucu sonucundan gelir', async (
   expect(result.props).toMatchObject({ canRequestAgain: true, calendarEventCreated: true });
 });
 it.each([
-  { ok: false, errorCode: 'FEEDBACK_NOT_READY' },
-  { ok: true, data: { submitted: true } },
-])('inceleyici: hazır olmayan veya yanıtlanmış formda gönderim girişi yok (%j)', async (value) => {
+  [
+    { ok: false, errorCode: 'FEEDBACK_NOT_READY' },
+    { feedbackNotReady: true, feedbackSubmitted: false },
+  ],
+  [
+    { ok: true, data: { submitted: true } },
+    { feedbackNotReady: false, feedbackSubmitted: true },
+  ],
+])('görüşme ayrıntısı açılmamış form ile gönderilmiş formu ayırır (%j)', async (value, state) => {
   mocks.feedback.mockResolvedValue(value);
   const result = await Page({ params: Promise.resolve({ id: 'allowed' }) });
-  expect(result.props.feedbackAvailable).toBe(false);
+  expect(result.props).toMatchObject({ feedbackAvailable: false, ...state });
 });
