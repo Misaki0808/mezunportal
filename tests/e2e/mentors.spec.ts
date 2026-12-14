@@ -20,6 +20,17 @@ test('mentor bul: liste, mobil filtre alt sayfası, çip, boş durum ve geçersi
     expect.stringMatching(/@|\+90/),
   );
 
+  const quickFilters = page.getByRole('group', { name: 'Hızlı filtreler' });
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const fits = await quickFilters.evaluate((group) => group.scrollWidth <= group.clientWidth + 1);
+    expect(fits, `${width} px hızlı filtreler`).toBe(true);
+    for (const chip of await quickFilters.getByRole('button').all()) {
+      const box = await chip.boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+
   // Mobilde alt sayfa: geçersiz girdi alt sayfayı kapatmaz, hata alanın altında görünür.
   await page.getByRole('button', { name: 'Filtreler', exact: true }).click();
   const sheet = page.getByRole('dialog');
@@ -223,3 +234,36 @@ for (const scheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('360 pikselde mentor aramasının yer tutucusu görünür alana sığar', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await login(page, 'student');
+  await page.goto('/mentorlar', { waitUntil: 'networkidle' });
+  const search = page.getByRole('searchbox', { name: 'Mentor ara' });
+  await expect(search).toHaveAccessibleDescription('Ad, şirket veya unvan ara');
+
+  const { textWidth, availableWidth } = await search.evaluate((node: HTMLInputElement) => {
+    const placeholder = getComputedStyle(node, '::placeholder');
+    const input = getComputedStyle(node);
+    const text = document.createElement('span');
+    text.style.position = 'absolute';
+    text.style.whiteSpace = 'pre';
+    text.style.fontFamily = placeholder.fontFamily;
+    text.style.fontSize = placeholder.fontSize;
+    text.style.fontWeight = placeholder.fontWeight;
+    text.style.letterSpacing = placeholder.letterSpacing;
+    text.textContent = node.placeholder;
+    document.body.append(text);
+    const textWidth = text.getBoundingClientRect().width;
+    text.remove();
+    return {
+      textWidth,
+      availableWidth:
+        node.clientWidth - parseFloat(input.paddingLeft) - parseFloat(input.paddingRight),
+    };
+  });
+  expect(textWidth).toBeLessThanOrEqual(availableWidth);
+  console.info(
+    `360 px mentor araması: yer tutucu ${Math.round(textWidth)} px, yazı alanı ${Math.round(availableWidth)} px.`,
+  );
+});

@@ -187,9 +187,19 @@ export function CompanyScreen({
       ),
     },
     {
-      id: 'interviews',
-      label: interviews('tab'),
-      content: <CompanyQuestionCards key={company.id} companyId={company.id} />,
+      id: 'mentors',
+      label: t('mentors'),
+      content: company.mentors.length ? (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {company.mentors.map((mentor) => (
+            <li key={mentor.userId}>
+              <MentorCard mentor={mentor} compact />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState title={t('emptyMentors')} />
+      ),
     },
     {
       id: 'periods',
@@ -204,19 +214,9 @@ export function CompanyScreen({
       ),
     },
     {
-      id: 'mentors',
-      label: t('mentors'),
-      content: company.mentors.length ? (
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {company.mentors.map((mentor) => (
-            <li key={mentor.userId}>
-              <MentorCard mentor={mentor} compact />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <EmptyState title={t('emptyMentors')} />
-      ),
+      id: 'interviews',
+      label: interviews('tab'),
+      content: <CompanyQuestionCards key={company.id} companyId={company.id} />,
     },
     ...(company.postings.length
       ? [
@@ -279,12 +279,7 @@ export function CompanyScreen({
           )}
         </div>
       )}
-      <Tabs
-        className="mt-8 [&_[role=tab]]:px-2 sm:[&_[role=tab]]:px-4"
-        label={t('tabs')}
-        items={tabs}
-        bleed
-      />
+      <Tabs className="mt-8" label={t('tabs')} items={tabs} />
     </div>
   );
 }

@@ -49,6 +49,40 @@ describe('gerçek sağlayıcı sınırı', () => {
     },
   );
 
+  it('bozuk ilk yanıttan sonra gerçek adaptör aynı maskeli metni tekrar yollar', async () => {
+    const { actor, userId } = await cvUser(db);
+    await db.user.update({ where: { id: userId }, data: { name: 'Suna Karaca' } });
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: 'bozuk JSON' } }] }))
+      .mockResolvedValueOnce(
+        Response.json({ choices: [{ message: { content: JSON.stringify(DEMO_CV_OUTPUT) } }] }),
+      );
+    const kit = cvKit(db, {
+      llm: createOpenAiCompatibleLlm({
+        baseUrl: 'http://127.0.0.1:11434/v1',
+        model: 'test',
+        fetchImpl,
+      }),
+      pdfTextExtractor: withCvTextRedaction(getPdfTextExtractor()),
+    });
+    const pdf = buildRealTestPdf(['Suna Karaca suna@example.com SQL']);
+    const upload = await uploadCv(kit.deps, actor, rawForm(pdf));
+
+    expect(await processCvParse(kit.deps, upload.cvUploadId, fresh)).toBe('PARSED');
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const texts = fetchImpl.mock.calls.map(([, init]) => {
+      const payload = String(init?.body);
+      expect(payload).not.toMatch(/Suna|Karaca|suna@example\.com|%PDF/);
+      const content = JSON.parse(payload).messages;
+      expect(content[1]).toMatchObject({ role: 'user' });
+      return content[1].content;
+    });
+    const [firstText, secondText] = texts;
+    expect(firstText).toMatch(/\[AD\].*\[E-POSTA\].*SQL/);
+    expect(secondText).toBe(firstText);
+  });
+
   it.each(['CV', 'LINKEDIN_PDF'] as const)(
     '%s: adı sunucudan alır, yalnız maskeli metni gönderir',
     async (source) => {

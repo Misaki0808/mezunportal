@@ -14,3 +14,8 @@ export const CV_SYSTEM_INSTRUCTION = [
   'employmentType is one of FULL_TIME, PART_TIME, INTERNSHIP, CONTRACT, FREELANCE, VOLUNTEER, OTHER.',
   'Keep original names (companies, schools, titles) as written; do not translate them.',
 ].join('\n');
+
+export const CV_OUTPUT_RETRY_INSTRUCTION = [
+  CV_SYSTEM_INSTRUCTION,
+  'Check the schema before responding. Return one complete JSON object with the requested fields only.',
+].join('\n');

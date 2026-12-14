@@ -53,7 +53,7 @@ export async function createCvQueue(
       retryDelay: options.retryDelay ?? 5,
       retryBackoff: options.retryDelay !== 0,
       ...(options.retryDelay === 0 ? {} : { retryDelayMax: 60 }),
-      // İki 90 sn model çağrısı ve dosya işleme için pay; süre dolarsa iş yeniden teslim edilir.
+      // İki 105 sn model çağrısı, PDF çıkarma ve durum yazımı için pay bırak. Süre dolarsa iş yeniden teslim edilir.
       expireInSeconds: options.expireInSeconds ?? 240,
       retentionSeconds: CV_PENDING_RETENTION_SECONDS,
       deleteAfterSeconds: 60,

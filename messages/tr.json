@@ -442,8 +442,8 @@
       "CV_REVIEW_STALE": "Profilin ya da CV sonucu değişti. Sayfayı yenileyip kalemleri yeniden gözden geçir.",
       "CV_CONFLICT_UNRESOLVED": "Elle düzelttiğin bir kalemin üzerine yazmak için bunu açıkça seçmelisin.",
       "CV_PARSE_UNAVAILABLE": "CV'n şu an okunamadı. Biraz sonra tekrar deneyebilir ya da bilgilerini elle girebilirsin.",
-      "CV_PARSE_TIMEOUT": "CV'nin okunması çok uzun sürdü. Tekrar dene ya da bilgilerini elle gir.",
-      "CV_PARSE_INVALID_OUTPUT": "CV'ndeki bilgiler anlaşılamadı. Bilgilerini elle girebilirsin.",
+      "CV_PARSE_TIMEOUT": "CV okuma süresi doldu. Biraz sonra tekrar dene veya bilgilerini elle gir.",
+      "CV_PARSE_INVALID_OUTPUT": "Sonucu anlayamadık. Biraz sonra tekrar dene ya da bilgilerini elle gir.",
       "CV_PARSE_EMPTY": "CV'nden bilgi çıkaramadık. Boş ya da okunamayan bir dosya olabilir; bilgilerini elle girebilirsin.",
       "PROFILE_TAG_INVALID": "Seçtiğin etiketlerden biri geçerli değil. Seçimini yenile.",
       "MENTOR_NOT_ELIGIBLE": "Mentorluk için koşullar henüz tamamlanmadı.",
@@ -642,6 +642,10 @@
       "firstPage": "ilk sayfadasın",
       "lastPage": "son sayfadasın"
     },
+    "tabs": {
+      "previous": "Önceki sekmeler",
+      "next": "Sonraki sekmeler"
+    },
     "stepper": {
       "label": "Adımlar",
       "status": "Adım {current} / {total}",
@@ -731,10 +735,11 @@
   "mentors": {
     "eyebrow": "MENTORLAR",
     "title": "Mentor bul",
-    "description": "Mezun, akademisyen ve öğrenci mentorlar burada. Müsait olanları süzüp randevu ya da iletişim isteyebilirsin.",
+    "description": "Müsait mentorları bul, randevu ya da iletişim iste.",
     "resultsHeading": "Mentorlar",
     "search": "Mentor ara",
-    "searchPlaceholder": "Ad, şirket veya unvan ara",
+    "searchPlaceholder": "Ad, şirket",
+    "searchDescription": "Ad, şirket veya unvan ara",
     "searchButton": "Ara",
     "filters": {
       "mentorTypes": "Mentor türü",
@@ -744,6 +749,7 @@
       "experienceTypes": "Deneyim türü",
       "meetingModes": "Görüşme biçimi",
       "onlyAvailable": "Yalnız müsait olanlar",
+      "onlyAvailableQuick": "Müsait olanlar",
       "onlyAvailableHint": "Ara vermiş ya da bu ay kapasitesi dolan mentorlar gizlenir.",
       "all": "Tümü",
       "noSectors": "Henüz seçilebilir sektör yok.",
@@ -1000,7 +1006,8 @@
       "failed": {
         "title": "CV'n okunamadı",
         "manual": "Bilgilerimi elle gir",
-        "retry": "Başka bir CV yükle"
+        "retry": "Tekrar dene",
+        "uploadAnother": "Başka bir CV yükle"
       },
       "applied": "Son CV'nin bilgileri profiline işlendi.",
       "review": {
@@ -3169,6 +3176,7 @@
       "browseExperiences": "Deneyimlere bak",
       "findMentor": "Mentor bul",
       "open": "Aç",
+      "openFor": "{name} ile {date} randevusunu aç",
       "more": "Daha fazla göster",
       "settings": "Mentor ayarlarım",
       "expires": "Yanıt son tarihi: {date}",

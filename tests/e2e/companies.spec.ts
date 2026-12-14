@@ -91,3 +91,104 @@ test('şirketi takma adla bulur; anonim deneyim ve güvenli boş dönem görün�
     await db.company.deleteMany({ where: { id: company.id } });
   }
 });
+
+test('dar şirkette sekmeler tam görünür ve kaydırma seçimi değiştirmez', async ({ page }) => {
+  const company = await db.company.findFirstOrThrow({
+    where: { name: 'Örnek Yazılım A.Ş.' },
+    select: { id: true },
+  });
+  await loginAs(page, 'student');
+  for (const width of [360, 390, 610]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/sirketler/${company.id}`, { waitUntil: 'networkidle' });
+    const strip = page.getByRole('tablist');
+    const experiences = strip.getByRole('tab', { name: 'Deneyimler', exact: true });
+    const mentors = strip.getByRole('tab', { name: 'Mentorlar', exact: true });
+    const interviews = strip.getByRole('tab', { name: 'Mülakat tüyoları', exact: true });
+    const fullyVisible = (element: Element) => {
+      const rail = element.closest('[role=tablist]')!.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      return box.left >= rail.left - 1 && box.right <= rail.right + 1;
+    };
+
+    await expect(experiences).toHaveAttribute('aria-selected', 'true');
+    expect(await mentors.evaluate(fullyVisible)).toBe(true);
+    expect(
+      await strip.evaluate((element) => {
+        const rail = element.getBoundingClientRect();
+        return Array.from(element.querySelectorAll('[role=tab]')).every((tab) => {
+          const box = tab.getBoundingClientRect();
+          const visible = Math.min(box.right, rail.right) - Math.max(box.left, rail.left);
+          return visible <= 1 || visible >= box.width - 1;
+        });
+      }),
+    ).toBe(true);
+    const next = page.locator('[data-tabs-scroll=end]');
+    await expect(next).toBeVisible();
+    await expect(strip.locator('..').locator('[data-tabs-fade=end]')).toBeVisible();
+    await next.click();
+    await expect.poll(() => interviews.evaluate(fullyVisible)).toBe(true);
+    await expect(experiences).toHaveAttribute('aria-selected', 'true');
+
+    await interviews.click();
+    await expect(interviews).toBeFocused();
+    await expect(interviews).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tabpanel', { name: 'Mülakat tüyoları' })).toBeVisible();
+    const top = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press('Home');
+    await expect(experiences).toBeFocused();
+    await expect(experiences).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => experiences.evaluate(fullyVisible)).toBe(true);
+    expect(await page.evaluate(() => window.scrollY)).toBe(top);
+  }
+});
+
+test('dar şirket paneli hidrasyonda yer değiştirmez ve Tab doğrudan panele gider', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const company = await db.company.findFirstOrThrow({
+    where: { name: 'Örnek Yazılım A.Ş.' },
+    select: { id: true },
+  });
+  const viewport = { width: 360, height: 780 };
+  await page.setViewportSize(viewport);
+  await loginAs(page, 'student');
+  const context = await browser.newContext({
+    baseURL,
+    viewport,
+    storageState: await page.context().storageState(),
+  });
+
+  try {
+    // Next.js'in sunucudan akan HTML'i yerleştiren satır içi betiği çalışır; React hidrasyonu başlamaz.
+    await context.route('**/_next/static/**/*.js*', (route) => route.abort());
+    const server = await context.newPage();
+    const path = `/sirketler/${company.id}`;
+    await server.goto(path, { waitUntil: 'networkidle' });
+    const staticPanel = server.getByRole('tabpanel', { name: 'Deneyimler' });
+    await expect(staticPanel).toBeVisible();
+    await expect(server.locator('[data-tabs-root]')).not.toHaveAttribute('data-hydrated', 'true');
+    const first = (await staticPanel.boundingBox())!.y;
+
+    await page.goto(path, { waitUntil: 'networkidle' });
+    const next = page.getByRole('button', { name: 'Sonraki sekmeler' });
+    await expect(next).toBeVisible();
+    await expect(next).toHaveAttribute('tabindex', '-1');
+    await expect(page.getByRole('button', { name: 'Önceki sekmeler' })).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+    const panel = page.getByRole('tabpanel', { name: 'Deneyimler' });
+    const hydrated = (await panel.boundingBox())!.y;
+    expect(Math.abs(hydrated - first)).toBeLessThanOrEqual(1);
+
+    await page.getByRole('tab', { name: 'Deneyimler', exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(panel).toBeFocused();
+    console.info(`360 px şirket paneli: ilk çizim ${first} px, hidrasyon sonrası ${hydrated} px.`);
+  } finally {
+    await context.close();
+  }
+});

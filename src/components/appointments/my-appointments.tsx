@@ -145,6 +145,7 @@ export function MyAppointments({
                   <ul className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface shadow-card">
                     {list.map((item) => {
                       const block = dateBlock(item.startsAt);
+                      const date = fullLabel(item.startsAt);
                       return (
                         <li
                           key={item.id}
@@ -174,7 +175,7 @@ export function MyAppointments({
                                   {item.counterpart.displayName}
                                 </h3>
                               </div>
-                              <p className="mt-0.5 text-base text-fg">{fullLabel(item.startsAt)}</p>
+                              <p className="mt-0.5 text-base text-fg">{date}</p>
                               <p className="text-base text-fg-muted">
                                 <span>{rangeLabel(item.startsAt, item.endsAt)}</span> ·{' '}
                                 <span>{modes(item.mode)}</span>
@@ -195,6 +196,7 @@ export function MyAppointments({
                                 variant: item.actions.canConfirm ? 'primary' : 'secondary',
                               }) + ' w-full sm:w-auto sm:shrink-0'
                             }
+                            aria-label={t('openFor', { name: item.counterpart.displayName, date })}
                             href={`/randevular/${item.id}`}
                           >
                             {t('open')}
