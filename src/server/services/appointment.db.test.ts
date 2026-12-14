@@ -1442,6 +1442,30 @@ describe('okuma', () => {
     expect(detail).toMatchObject({ status: 'CONFIRMED', canRequestAgain: false });
   });
 
+  it('onaylı görüşmenin bitişinden sonra yalnız danışan yeniden istek açabilir', async () => {
+    const h = harness();
+    const mentor = await mentorWith();
+    const mentee = await person();
+    const row = await ask(h, mentee, mentor);
+    const input = { appointmentId: row.id };
+    await respondAppointment(h.deps, mentor, { ...input, decision: 'CONFIRM' });
+
+    const read = (userId: string, now: Date) =>
+      getAppointment({ ...h.deps, now: () => now }, userId, input);
+    const after = new Date(row.endsAt.getTime() + 1);
+    expect((await read(mentee, row.endsAt)).canRequestAgain).toBe(false);
+    expect(await read(mentee, after)).toMatchObject({
+      status: 'CONFIRMED',
+      canRequestAgain: true,
+      actions: { canCancel: false },
+    });
+    expect((await read(mentor, after)).canRequestAgain).toBe(false);
+    await expectCode(
+      cancelAppointment({ ...h.deps, now: () => after }, mentee, input),
+      'APPOINTMENT_NOT_CANCELLABLE',
+    );
+  });
+
   it('bu ayın kapasitesi doluysa sonraki ayın saatleri açık olsa da ayrıntıda yeni istek yok', async () => {
     const h = harness();
     const mentor = await mentorWith({ capacity: 1 });

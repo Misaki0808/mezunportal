@@ -1602,3 +1602,10 @@ biçimi (`bicim`) taşır; karttan isteğe iki dokunuş kalır.
 - Biçim ipucu yalnız o ön seçili saate aittir: saat bulunamazsa ya da kişi elle saat seçerse düşer, görmediği bir biçimle
   istek gitmez.
 - Ana sayfa satırı saati artık yazar: kişinin görmediği bir saat seçili gelmesin.
+
+## 2026-12-15 · Randevu ayrıntısı görüşmenin saatine göre eylem gösterir (kart 657)
+
+Katılma bağlantısı onaydan görüşmenin bitişine kadar görünür. Bitiş saati geçtiğinde, iki yanıt gelene kadar randevu
+onaylı kalsa da ayrıntı görüşmenin bittiğini gösterir. Geri bildirim formu mevcut bir saatlik bekleme
+sonunda açılır. Yeni istek için aynı mentorun hâlâ talebe açık ve danışana uygun bir saati olması gerekir.
+Kapanan görüşmenin yeni istek eylemi telefonda alt gezinmenin üstünde durur.
