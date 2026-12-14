@@ -79,6 +79,11 @@ Mercan, Nane, yazı tipleri). Ölçü ilkeleri (değerler `globals.css`'te):
 - **Öğrenci ana sayfası:** başlığın altında tek birincil kart "Bir mentorla konuş": yaklaşan randevu varsa zamanı ve katılma bağlantısı, yoksa en
   çok üç müsait mentor (benzerler önde; yalnız formda seçilebilir saati olanlar) ve her birinde "Randevu iste" (randevu formuna tek dokunuş). Yanıt bekleyen talep ayrı satırdır. Sayaç kutuları
   yoktur; CV'den doldurma profil kartındadır.
+- **Mezun / akademisyen mentor ana sayfası:** başlığın altında tek birincil kart, sırayla bir durum: yanıt bekleyen istekler (ad, zaman, not; en çok
+  üç, satır ayrıntıya gider) → yoksa sıradaki randevu → o da yoksa ve mentorluk açıkken öğrenci randevu isteyemiyorsa saat açma uyarısı. Başlık
+  düğmesi, sayaç kutuları ve yaklaşan randevu paneli yoktur. Randevu ayrıntısında "Onayla" ve "Reddet" telefonda alt eylem çubuğundadır;
+  `/randevular` mentor görünümünde bekleyen istekler sayısıyla ayrı ve en üsttedir. Mentor ayarlarında haftalık saatler yaygın aralıklarla tek
+  dokunuşla doldurulur; kayıt yine "Kaydet" iledir.
 - **İçerik genişliği:** `AppShellClient` içeriği en çok 1280 px, telefonda 16 px, bilgisayarda 28/32 px dolguyla verir ve **masaüstünde ortalar** (yan menünün
   sağındaki alanda sola yaslı değil; kullanıcı sağ boşluğu "bomboş" buldu, kart 561). Kabın doğrudan çocukları `mx-auto` alır: dar sayfa kökleri
   (`max-w-2xl/3xl/4xl`) kendi genişliğinde ortada durur, geniş liste sayfaları dolu kalır; sayfa kendi `mx-auto max-w-* px-* py-*` kabını kurmaz, yalnız okuma

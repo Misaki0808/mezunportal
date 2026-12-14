@@ -361,6 +361,46 @@ describe('öğrenci mentor (kart 572)', () => {
     expect((await dbRow(requested.id)).status).toBe('CONFIRMED');
   });
 
+  it('saat açan mentorun ayar satırı yoksa açık kurulur; boş kayıt kurmaz, kapalı satır açılmaz (kart 628)', async () => {
+    const h = harness();
+    const mentee = await person('STUDENT', inst.deptA1, undefined, FIRST);
+    const alumnus = await person('ALUMNI');
+    await saveAvailability(h.deps, alumnus, { rules: [] });
+    expect(await db.mentorProfile.count({ where: { userId: alumnus } })).toBe(0);
+    await expectCode(listSlots(h.deps, mentee, { mentorId: alumnus }), 'RESOURCE_NOT_FOUND');
+
+    const saved = await saveAvailability(h.deps, alumnus, wedRules);
+    expect(saved.settings).toMatchObject({
+      isActive: true,
+      monthlyCapacity: 4,
+      sessionMinutes: 30,
+      meetingModes: ['ONLINE'],
+    });
+    expect((await listSlots(h.deps, mentee, { mentorId: alumnus })).slots.length).toBeGreaterThan(
+      0,
+    );
+
+    await setMentorActive(h.deps, alumnus, { isActive: false });
+    expect((await saveAvailability(h.deps, alumnus, wedRules)).settings?.isActive).toBe(false);
+    await expectCode(listSlots(h.deps, mentee, { mentorId: alumnus }), 'RESOURCE_NOT_FOUND');
+  });
+
+  it('gelen kutusu sorgusu yalnız kendi mentorluk randevularını verir; bekleyenler önce', async () => {
+    const h = harness();
+    const [first, second] = [await mentorWith(), await mentorWith()];
+    const mentee = await person();
+    const request = await ask(h, mentee, first);
+    const inbox = {
+      role: 'MENTOR' as const,
+      statuses: ['REQUESTED' as const, 'CONFIRMED' as const],
+    };
+    expect((await listMyAppointments(h.deps, first, inbox)).items.map((item) => item.id)).toEqual([
+      request.id,
+    ]);
+    expect((await listMyAppointments(h.deps, second, inbox)).items).toEqual([]);
+    expect((await listMyAppointments(h.deps, mentee, inbox)).items).toEqual([]);
+  });
+
   it('müsaitliksiz öğrenci mentordan randevu alınamaz; mezun mentor kuralsız da listelenir', async () => {
     const h = harness();
     const mentee = await person('STUDENT', inst.deptA1, undefined, FIRST);

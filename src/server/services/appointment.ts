@@ -60,7 +60,7 @@ import type { AppointmentNotice, AppointmentNotifier } from './appointment-notif
 import { stageAppointmentNotices } from './notification-intent';
 import { viewerUniversityIds } from './search';
 import { confirmedInMonth, slotsOf } from './appointment-slots';
-import { setMentorProfileActive } from './mentor-status';
+import { ensureMentorProfile, setMentorProfileActive } from './mentor-status';
 import { consumeRateLimit } from './rateLimit';
 import { visibleMentorWhere } from './mentor-directory';
 import { requireConsent } from './privacy';
@@ -370,6 +370,7 @@ export async function saveAvailability(
     } catch {
       throw codedValidation('MENTOR_SETTINGS_INVALID');
     }
+    if (parsed.rules.length) await ensureMentorProfile(tx, userId);
     return settingsView(tx, userId, standing, now);
   }, TX);
 }

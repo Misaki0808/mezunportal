@@ -76,8 +76,13 @@ export function MyAppointments({
   const isUpcoming = (item: AppointmentPage['items'][number]) =>
     (item.status === 'REQUESTED' || item.status === 'CONFIRMED') &&
     new Date(item.endsAt).getTime() >= now;
-  const upcoming = items.filter(isUpcoming);
+  // Mentorun yanıtlaması gereken istekler ayrı gruptur (kart 628); sunucu onları listenin başında verir.
+  const isRequest = (item: AppointmentPage['items'][number]) =>
+    role === 'MENTOR' && item.status === 'REQUESTED' && isUpcoming(item);
+  const requests = items.filter(isRequest);
+  const upcoming = items.filter((item) => isUpcoming(item) && !isRequest(item));
   const past = items.filter((item) => !isUpcoming(item));
+  const moreRequests = Boolean(cursor) && requests.length === items.length;
 
   const body = (
     <div className="flex flex-col gap-4" aria-busy={pending}>
@@ -118,6 +123,7 @@ export function MyAppointments({
         <div className="flex flex-col gap-6">
           {(
             [
+              ['requests', requests],
               ['upcoming', upcoming],
               ['past', past],
             ] as const
@@ -129,7 +135,9 @@ export function MyAppointments({
                     id={`appointments-${key}`}
                     className="px-1 pb-2 text-xs font-semibold tracking-[0.08em] text-fg-muted uppercase"
                   >
-                    {t(key)}
+                    {key === 'requests'
+                      ? t(moreRequests ? 'requestsMore' : 'requests', { count: list.length })
+                      : t(key)}
                   </h2>
                   <ul className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface shadow-card">
                     {list.map((item) => {

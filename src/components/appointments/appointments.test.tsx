@@ -1046,7 +1046,10 @@ describe('randevularım', () => {
     );
     const upcoming = screen.getByRole('region', { name: 'Yaklaşan' });
     const past = screen.getByRole('region', { name: 'Geçmiş' });
-    expect(within(upcoming).getAllByRole('listitem')).toHaveLength(2);
+    // Mentorun yanıtlayacağı istek ayrı gruptadır (kart 628).
+    const requests = screen.getByRole('region', { name: 'Yanıt bekleyen istekler (1)' });
+    expect(within(requests).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(upcoming).getAllByRole('listitem')).toHaveLength(1);
     expect(within(past).getAllByRole('listitem')).toHaveLength(2);
     // Kutu duvarı yok: bölümün listesi tek kart, satırlar bölücüyle ayrılır.
     const list = within(upcoming).getByRole('list');
@@ -1308,4 +1311,134 @@ it('sunucudan Bitiş alanına dönen hata doğru günün doğru alanına ve oda�
   expect(end).toBeInvalid();
   expect(end).toHaveAccessibleDescription(/Gece yarısını geçen saatler için iki aralık ekle/);
   expect(start).not.toBeInvalid();
+});
+
+describe('mentor hızlı yolu (kart 628)', () => {
+  const bar = () => document.querySelector<HTMLElement>('[data-action-bar]');
+
+  it('bekleyen istekte Onayla ve Reddet telefonun eylem çubuğundadır; öğrencide çubuk yoktur', () => {
+    const mentor = renderUi(<AppointmentDetail appointment={view()} actions={detailActions()} />);
+    expect(within(bar()!).getByRole('button', { name: 'Onayla' })).toBeInTheDocument();
+    expect(within(bar()!).getByRole('button', { name: 'Reddet' })).toBeInTheDocument();
+    mentor.unmount();
+    renderUi(
+      <AppointmentDetail
+        appointment={view({ role: 'MENTEE' }, { canConfirm: false, canDecline: false })}
+        actions={detailActions()}
+      />,
+    );
+    expect(bar()).toBeNull();
+  });
+
+  it('süresi dolmuş istekte sabit çubuk çizilmez', () => {
+    renderUi(
+      <AppointmentDetail
+        appointment={view(
+          {},
+          { canConfirm: false, canDecline: false, confirmBlockedReason: 'EXPIRED' },
+        )}
+        actions={detailActions()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Onayla' })).toBeDisabled();
+    expect(bar()).toBeNull();
+  });
+
+  it('mentor listesinde bekleyen istekler sayısıyla ayrı ve en üstte; devamı olabiliyorsa "+"', () => {
+    const items = [
+      view({ id: 'r1', ...inDays(3) }),
+      view({ id: 'r2', ...inDays(4) }),
+      view({ id: 'c1', status: 'CONFIRMED', ...inDays(1) }),
+    ];
+    const list = vi.fn();
+    const first = renderUi(
+      <MyAppointments
+        initial={{ items, nextCursor: 'c1' }}
+        initialRole="MENTOR"
+        showSettings
+        list={list}
+      />,
+    );
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((item) => item.textContent);
+    expect(headings).toEqual(['Yanıt bekleyen istekler (2)', 'Yaklaşan']);
+    first.unmount();
+    renderUi(
+      <MyAppointments
+        initial={{ items: items.slice(0, 2), nextCursor: 'r2' }}
+        initialRole="MENTOR"
+        showSettings
+        list={list}
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Yanıt bekleyen istekler (2+)' }),
+    ).toBeInTheDocument();
+  });
+
+  it('giden görünümünde istekler ayrılmaz', () => {
+    renderUi(
+      <MyAppointments
+        initial={{ items: [view({ role: 'MENTEE', ...inDays(3) })], nextCursor: null }}
+        initialRole="MENTEE"
+        showSettings={false}
+        list={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByRole('heading', { level: 2 }).map((item) => item.textContent)).toEqual([
+      'Yaklaşan',
+    ]);
+  });
+
+  it('hızlı saat formu doldurur, ikinci dokunuş yinelemez; kayıt tek düğmeyle gider', async () => {
+    const actions = settingsActions();
+    const { user } = renderUi(
+      <MentorSettings initial={settingsView({ rules: [] })} actions={actions} />,
+    );
+    const evening = screen.getByRole('button', { name: 'Hafta içi 18.00–20.00' });
+    await user.click(evening);
+    expect(screen.getByText('Saatler eklendi. Kaydetmeyi unutma.')).toBeInTheDocument();
+    await user.click(evening);
+    expect(screen.getByText('Bu saatler zaten açık.')).toBeInTheDocument();
+    expect(actions.saveAvailability).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Haftalık saatleri kaydet' }));
+    expect(actions.saveAvailability).toHaveBeenCalledWith({
+      rules: [1, 2, 3, 4, 5].map((weekday) => ({
+        weekday,
+        startMinute: 1080,
+        endMinute: 1200,
+        mode: null,
+      })),
+    });
+  });
+
+  it('hızlı saat çakışan güne eklenmez, öbür günlerin saatleri korunur', async () => {
+    const actions = settingsActions();
+    const { user } = renderUi(
+      <MentorSettings
+        initial={settingsView({
+          rules: [{ weekday: 1, startMinute: 660, endMinute: 780, mode: null }],
+        })}
+        actions={actions}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Hafta içi 12.00–13.30' }));
+    await user.click(screen.getByRole('button', { name: 'Haftalık saatleri kaydet' }));
+    const rules = actions.saveAvailability.mock.calls[0]![0].rules;
+    expect(rules).toContainEqual({ weekday: 1, startMinute: 660, endMinute: 780, mode: null });
+    expect(rules.filter((rule: { weekday: number }) => rule.weekday === 1)).toHaveLength(1);
+    expect(rules).toHaveLength(5);
+  });
+
+  it('ayar satırı yoksa kaydın mentoru listeye çıkaracağı önceden söylenir', async () => {
+    const actions = settingsActions();
+    const { user } = renderUi(
+      <MentorSettings initial={settingsView({ settings: null, rules: [] })} actions={actions} />,
+    );
+    const hint = /öğrenciler seni mentor listesinde görür/;
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cumartesi 10.00–13.00' }));
+    await user.click(screen.getByRole('button', { name: 'Haftalık saatleri kaydet' }));
+    await screen.findByText('Kaydedildi.');
+    expect(screen.queryByText(hint)).toBeNull();
+  });
 });

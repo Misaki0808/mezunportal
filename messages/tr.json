@@ -381,6 +381,15 @@
       "waiting": "{count, plural, =0 {{name} ile talebin yanıt bekliyor} other {{name} ile talebin ve # talep daha yanıt bekliyor}}",
       "none": "Şu an randevuya açık bir mentor yok.",
       "find": "Mentor bul"
+    },
+    "mentorInbox": {
+      "title": "Randevu istekleri",
+      "requests": "Yanıtını bekleyen {count} istek",
+      "answer": "Yanıtla",
+      "empty": "Şu an yanıt bekleyen istek yok.",
+      "unreachableTitle": "Uygun saatin yok",
+      "unreachable": "Öğrenciler sana randevu isteyemiyor. Uygun saatlerini aç.",
+      "openHours": "Uygun saatlerini aç"
     }
   },
   "errors": {
@@ -3067,6 +3076,15 @@
       "pauseSave": "Ara verme durumunu kaydet",
       "weekly": "Haftalık müsaitlik",
       "weeklyHint": "Her gün için açıp saat aralıkları ekle. Saatler İstanbul saatidir.",
+      "quick": {
+        "label": "Hızlı ekle",
+        "weekdayEvening": "Hafta içi 18.00–20.00",
+        "weekdayNoon": "Hafta içi 12.00–13.30",
+        "saturdayMorning": "Cumartesi 10.00–13.00",
+        "added": "Saatler eklendi. Kaydetmeyi unutma.",
+        "already": "Bu saatler zaten açık."
+      },
+      "firstSave": "Saatlerini kaydedince öğrenciler seni mentor listesinde görür ve randevu isteyebilir.",
       "dayOn": "{day} günü müsait",
       "addRange": "Saat aralığı ekle",
       "removeRange": "Aralığı sil",
@@ -3155,7 +3173,9 @@
       "settings": "Mentor ayarlarım",
       "expires": "Yanıt son tarihi: {date}",
       "upcoming": "Yaklaşan",
-      "past": "Geçmiş"
+      "past": "Geçmiş",
+      "requests": "Yanıt bekleyen istekler ({count})",
+      "requestsMore": "Yanıt bekleyen istekler ({count}+)"
     },
     "detail": {
       "eyebrow": "RANDEVU",

@@ -29,6 +29,25 @@ export async function setMentorProfileActive(
 }
 
 /**
+ * Saat açan mentorun ayar satırı yoksa önerilen değerlerle AÇIK bir satır kurar (kart 628): satırı olmayan mentor dizinde
+ * görünmez, yani saat eklemek tek başına işe yaramıyordu. Var olan satıra (kapalı olan dahil) dokunulmaz.
+ */
+export async function ensureMentorProfile(tx: Tx, userId: string): Promise<void> {
+  await tx.mentorProfile.createMany({
+    data: [
+      {
+        userId,
+        isActive: true,
+        monthlyCapacity: MENTOR_SETTINGS_DEFAULTS.monthlyCapacity,
+        sessionMinutes: MENTOR_SETTINGS_DEFAULTS.sessionMinutes,
+        meetingModes: [...MENTOR_SETTINGS_DEFAULTS.meetingModes],
+      },
+    ],
+    skipDuplicates: true,
+  });
+}
+
+/**
  * İlk giriş mentor adımının öğrenci mentordaki karşılığı: "Hayır" mentorluğu bırakır, "Evet" daha önce bırakılmışsa geri açar.
  * Yalnız doğrulanmış öğrenci üyeliği olan ve mezun/akademisyen olmayan kullanıcıda etkilidir; mezun/akademisyen kendi ayarlarından
  * yönetir. Sınıf uygunluğunu çağıran (`mentorStepAvailable`) denetler.

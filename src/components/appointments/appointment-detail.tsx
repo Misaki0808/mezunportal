@@ -20,6 +20,7 @@ import {
 } from '@/contracts/appointment';
 import type { ActionResult } from '@/contracts/result';
 import {
+  ActionBar,
   Button,
   ChevronLeftIcon,
   Field,
@@ -163,6 +164,45 @@ export function AppointmentDetail({
   }
 
   const confirmBlocked = !a.actions.canConfirm && a.actions.confirmBlockedReason !== null;
+  // Süresi dolmuş istekte yanıtlanacak bir şey yoktur; sabit çubukta yalnız pasif düğme durmaz.
+  const mentorAnswering = a.actions.canConfirm || a.actions.canDecline;
+  const answerButtons = (
+    <>
+      {confirmBlocked && (
+        <Button
+          size="lg"
+          className="w-full lg:w-auto"
+          disabled
+          disabledReason={
+            a.actions.confirmBlockedReason === 'CAPACITY_FULL' ? t('capacityFull') : t('expired')
+          }
+        >
+          {t('confirm')}
+        </Button>
+      )}
+      {a.actions.canConfirm && (
+        <Button
+          size="lg"
+          className="w-full lg:w-auto"
+          loading={pending === 'confirm'}
+          onClick={() =>
+            void run('confirm', () => actions.respond({ decision: 'CONFIRM', appointmentId: a.id }))
+          }
+        >
+          {t('confirm')}
+        </Button>
+      )}
+      {a.actions.canDecline && (
+        <Button
+          variant="secondary"
+          className="w-full lg:w-auto"
+          onClick={() => openDialog('decline')}
+        >
+          {t('decline')}
+        </Button>
+      )}
+    </>
+  );
 
   return (
     <article
@@ -333,40 +373,19 @@ export function AppointmentDetail({
             {feedback('open')}
           </Link>
         )}
-        {confirmBlocked && (
-          <Button
-            size="lg"
-            className="w-full sm:w-auto"
-            disabled
-            disabledReason={
-              a.actions.confirmBlockedReason === 'CAPACITY_FULL' ? t('capacityFull') : t('expired')
-            }
+        {/* Mentorun yanıtı telefonda alt çubukta durur (kart 628): kaydırmadan "Onayla". Bilgisayarda akıştaki yeridir. */}
+        {mentorAnswering ? (
+          <ActionBar
+            className={cn(
+              'gap-2 bg-bg py-3 lg:contents',
+              // Onay engelliyken sebep yazısı tam genişlik ister.
+              confirmBlocked ? 'flex flex-col' : 'grid grid-cols-2',
+            )}
           >
-            {t('confirm')}
-          </Button>
-        )}
-        {a.actions.canConfirm && (
-          <Button
-            size="lg"
-            className="w-full sm:w-auto"
-            loading={pending === 'confirm'}
-            onClick={() =>
-              void run('confirm', () =>
-                actions.respond({ decision: 'CONFIRM', appointmentId: a.id }),
-              )
-            }
-          >
-            {t('confirm')}
-          </Button>
-        )}
-        {a.actions.canDecline && (
-          <Button
-            variant="secondary"
-            className="w-full sm:w-auto"
-            onClick={() => openDialog('decline')}
-          >
-            {t('decline')}
-          </Button>
+            {answerButtons}
+          </ActionBar>
+        ) : (
+          answerButtons
         )}
         {a.actions.canDownloadIcs && (
           <a

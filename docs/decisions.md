@@ -1485,3 +1485,10 @@ gün önceden seçilidir; mentor iki biçimi de sunuyorsa **Çevrimiçi** önced
 alan açmaz; seçilen konu mentora giden notun ilk satırıdır (şema ve sunucu kuralları değişmez, not sınırı 500 kalır). Saat
 bilerek önceden seçilmez: hangi saate istek gideceğine kullanıcı karar verir. Boş durumda mesajlaşma kuralları izin veriyorsa
 ana eylem mesajdır; dar mentor kartında da "Randevu iste" görünür.
+
+## 2026-12-14 · Mentor tarafı hızlı yol ve saat açınca mentor satırı
+
+Kart 628 (kullanıcının 13 Ara isteği: mentorluk hızlı olsun). PM kararı: mezun/akademisyen ana sayfasının ilk öğesi gelen kutusudur ve
+bekleyen isteği onaylamak iki dokunuştur. Uygulamada eklenen kural (PM onayına açık): ayar satırı olmayan mentor dizinde görünmediği için
+yalnız saat eklemek işe yaramıyordu; kural içeren ilk haftalık kayıt, satır yoksa önerilen değerlerle AÇIK satırı kurar ve ayarlar ekranı bunu
+kaydetmeden önce söyler. Var olan satır (kapalı olan dahil) değişmez, boş kayıt satır kurmaz. Şema değişmedi.
