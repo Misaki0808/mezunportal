@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -10,13 +11,16 @@ import {
   searchMentorsSchema,
   type SearchMentorsInput,
 } from '@/contracts/mentor-directory';
+import { PrismaClient } from '@/generated/prisma/client';
 import { isCodedError } from '@/lib/errors';
 import { createTestPrisma } from '@/test/db';
 import { addMembership, createInstitution, createUser, type Institution } from '@/test/fixtures';
 import { letterMarker } from '@/test/markers';
 
+import { pairKeyOf } from '../rules/messaging';
 import { loadActor } from '../permissions/actor';
 import { settleEvents } from './event';
+import { getMessageTarget } from './messaging';
 import {
   getMentorEntryPoints,
   getSimilarMentors,
@@ -135,6 +139,11 @@ async function mentor(options: MentorOptions = {}) {
     });
   return userId;
 }
+/** Salı 10:00–12:00 kuralı: randevu girişinin açık olması için formda seçilebilir saat gerekir. */
+const openHours = (mentorId: string) =>
+  db.availabilityRule.create({
+    data: { mentorId, weekday: 2, startMinute: 600, endMinute: 720, mode: null },
+  });
 const position = (
   userId: string,
   data: {
@@ -807,7 +816,9 @@ describe('getMentorEntryPoints', () => {
   it('müsait mentor: üç giriş açık (CV incelemesi mentor açtıysa)', async () => {
     const viewer = await member();
     const target = await mentor({ cvReviewEnabled: true, cvReviewMonthlyLimit: 2 });
+    await openHours(target);
     expect(await run(viewer, target)).toEqual({
+      nextSlotAt: new Date('2030-06-18T07:00:00Z'),
       appointment: { available: true, reason: null },
       cvReview: { available: true, reason: null },
       contact: { available: true, reason: null },
@@ -824,7 +835,10 @@ describe('getMentorEntryPoints', () => {
       await mentor({ monthlyCapacity: 0 }),
     ];
     const company = `Müsaitlik ${tag()}`;
-    for (const target of targets) await position(target, { companyRaw: company });
+    for (const target of targets) {
+      await position(target, { companyRaw: company });
+      await openHours(target);
+    }
     const directory = await search(viewer, { company });
     for (const target of targets) {
       const card = directory.items.find((item) => item.userId === target);
@@ -1283,4 +1297,193 @@ it('öğrenci mentorun güncel sınıfı her aramada denetlenir; Eylül sınır�
   expect(
     ids(await search(viewer, {}, { now: () => new Date('2030-08-31T21:00:00.000Z') })),
   ).toContain(crossing);
+});
+
+describe('kartta en yakın saat (kart 631)', () => {
+  // NOW 2030-06-15 Cumartesi; kural salı 10:00–11:00 İstanbul (07:00Z), görüşme 30 dk.
+  const hours = (mentorId: string) =>
+    db.availabilityRule.create({
+      data: { mentorId, weekday: 2, startMinute: 600, endMinute: 660, mode: null },
+    });
+  const book = (
+    mentorId: string,
+    menteeId: string,
+    iso: string,
+    status: 'REQUESTED' | 'CONFIRMED' | 'COMPLETED',
+  ) =>
+    db.appointment.create({
+      data: {
+        mentorId,
+        menteeId,
+        status,
+        startsAt: new Date(iso),
+        endsAt: new Date(new Date(iso).getTime() + 30 * 60_000),
+        mode: 'ONLINE',
+        expiresAt: new Date(NOW.getTime() + DAY),
+        ...(status === 'REQUESTED' ? {} : { decidedAt: NOW }),
+      },
+    });
+  const formFirst = async (viewer: string, mentorId: string) => {
+    const form = await listSlots(
+      { db, now: () => NOW, calendar: null, notifier: createRecordingNotifier() },
+      viewer,
+      { mentorId },
+    );
+    return form.slots[0]?.startsAt ?? null;
+  };
+
+  it('her kartın saati randevu formundaki ilk saattir; seçilebilir saati olmayanda null', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const at = (options: MentorOptions = {}) => mentor({ departmentId: scope.deptA1, ...options });
+    const open = await at();
+    const taken = await at();
+    const monthFull = await at({ monthlyCapacity: 1 });
+    const paused = await at({ pausedUntil: new Date(NOW.getTime() + 40 * DAY) });
+    const noHours = await at();
+    for (const id of [open, taken, monthFull, paused]) await hours(id);
+    await book(taken, await member(scope.deptA1), '2030-06-18T07:00:00Z', 'REQUESTED');
+    // Haziran kapasitesi dolu: ilk seçilebilir saat temmuzun ilk salısı.
+    await book(monthFull, await member(scope.deptA1), '2030-06-04T07:00:00Z', 'COMPLETED');
+
+    const cards = new Map(
+      (await search(viewer)).items.map((card) => [card.userId, card.nextSlotAt]),
+    );
+    expect(cards.get(open)).toEqual(new Date('2030-06-18T07:00:00Z'));
+    expect(cards.get(taken)).toEqual(new Date('2030-06-18T07:30:00Z'));
+    expect(cards.get(monthFull)).toEqual(new Date('2030-07-02T07:00:00Z'));
+    expect(cards.get(paused)).toBeNull();
+    expect(cards.get(noHours)).toBeNull();
+    for (const id of [open, taken, monthFull, paused, noHours])
+      expect(cards.get(id)).toEqual(await formFirst(viewer, id));
+  });
+
+  it('profil: saati olan mentorda randevu açık ve en yakın saat gelir; saati olmayanda kapalı', async () => {
+    const viewer = await member();
+    const open = await mentor();
+    await hours(open);
+    const none = await mentor();
+    const entry = async (userId: string) =>
+      getMentorEntryPoints(deps(), await actorOf(viewer), { userId });
+    expect(await entry(open)).toMatchObject({
+      appointment: { available: true, reason: null },
+      nextSlotAt: new Date('2030-06-18T07:00:00Z'),
+    });
+    const closed = await entry(none);
+    expect(closed.appointment).toEqual({ available: false, reason: 'NO_OPEN_SLOT' });
+    expect(closed).not.toHaveProperty('nextSlotAt');
+    expect(closed.contact).toEqual({ available: true, reason: null });
+  });
+
+  it('kartın "Mesaj gönder" kararı profildeki mesaj hedefiyle aynıdır (engel iki yön, istek modu, bağ)', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const at = () => mentor({ departmentId: scope.deptA1 });
+    const open = await at();
+    const blockedViewer = await at();
+    const blockedByViewer = await at();
+    const closed = await at();
+    const closedWithSession = await at();
+    const closedWithChat = await at();
+    const declinedMine = await at();
+    await db.messageBlock.createMany({
+      data: [
+        { blockerId: blockedViewer, blockedId: viewer },
+        { blockerId: viewer, blockedId: blockedByViewer },
+      ],
+    });
+    await db.user.updateMany({
+      where: { id: { in: [closed, closedWithSession, closedWithChat] } },
+      data: { messageRequestsOpen: false },
+    });
+    await book(closedWithSession, viewer, '2030-06-04T07:00:00Z', 'COMPLETED');
+    const chat = (other: string, status: 'ACCEPTED' | 'DECLINED') =>
+      db.conversation.create({
+        data: { pairKey: pairKeyOf(viewer, other), initiatorId: viewer, status, decidedAt: NOW },
+      });
+    await chat(closedWithChat, 'ACCEPTED');
+    await chat(declinedMine, 'DECLINED');
+
+    const expected = new Map([
+      [open, true],
+      [blockedViewer, false],
+      [blockedByViewer, false],
+      [closed, false],
+      [closedWithSession, true],
+      [closedWithChat, true],
+      [declinedMine, false],
+    ]);
+    const cards = new Map(
+      (await search(viewer)).items.map((card) => [card.userId, card.acceptsMessages]),
+    );
+    expect(cards).toEqual(expected);
+    for (const [targetUserId, writable] of expected) {
+      const target = await getMessageTarget(db, viewer, { targetUserId }, NOW);
+      expect(target.mode !== 'UNAVAILABLE').toBe(writable);
+    }
+  });
+
+  it('bekleyen talebi olan izleyiciye kart ve profil talebi gösterir; süresi dolan ve başkasınınki gösterilmez', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const at = () => mentor({ departmentId: scope.deptA1 });
+    const mine = await at();
+    const expired = await at();
+    const others = await at();
+    for (const id of [mine, expired, others]) await hours(id);
+    const request = await book(mine, viewer, '2030-06-18T07:00:00Z', 'REQUESTED');
+    // Aynı öğrencinin iki açık talebi çakışamaz: ikincisi sonraki saatte.
+    const stale = await book(expired, viewer, '2030-06-18T07:30:00Z', 'REQUESTED');
+    await db.appointment.update({ where: { id: stale.id }, data: { expiresAt: NOW } });
+    await book(others, await member(scope.deptA1), '2030-06-18T07:00:00Z', 'REQUESTED');
+
+    const cards = new Map((await search(viewer)).items.map((card) => [card.userId, card]));
+    const entry = async (userId: string) =>
+      getMentorEntryPoints(deps(), await actorOf(viewer), { userId });
+    expect(cards.get(mine)!.openRequestId).toBe(request.id);
+    expect((await entry(mine)).openRequestId).toBe(request.id);
+    for (const id of [expired, others]) {
+      expect(cards.get(id)).not.toHaveProperty('openRequestId');
+      expect(await entry(id)).not.toHaveProperty('openRequestId');
+    }
+  });
+
+  it('dizinin sorgu sayısı mentor sayısıyla büyümez (1 ve 20 mentor)', async () => {
+    const measured = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL_TEST! }),
+      log: [{ emit: 'event', level: 'query' }],
+    });
+    let queries = 0;
+    measured.$on('query', (event) => {
+      if (!event.query.includes('"Event"')) queries += 1;
+    });
+    const measure = async (size: number) => {
+      const scope = await createInstitution(db);
+      const viewer = await member(scope.deptA1);
+      for (let index = 0; index < size; index += 1) {
+        const id = await mentor({ departmentId: scope.deptA1 });
+        await hours(id);
+        await book(id, await member(scope.deptA1), '2030-06-18T07:00:00Z', 'CONFIRMED');
+      }
+      const actor = await actorOf(viewer);
+      await settleEvents();
+      queries = 0;
+      const page = await searchMentors(
+        { db: measured, now: () => NOW },
+        actor,
+        searchMentorsSchema.parse({ pageSize: 50 }),
+      );
+      await settleEvents();
+      expect(page.items).toHaveLength(size);
+      expect(page.items.every((card) => Boolean(card.nextSlotAt))).toBe(true);
+      return queries;
+    };
+    try {
+      const one = await measure(1);
+      const twenty = await measure(20);
+      expect(twenty).toBe(one);
+    } finally {
+      await measured.$disconnect();
+    }
+  });
 });

@@ -1497,6 +1497,19 @@ alan açmaz; seçilen konu mentora giden notun ilk satırıdır (şema ve sunucu
 bilerek önceden seçilmez: hangi saate istek gideceğine kullanıcı karar verir. Boş durumda mesajlaşma kuralları izin veriyorsa
 ana eylem mesajdır; dar mentor kartında da "Randevu iste" görünür.
 
+## 2026-12-14 · "Randevu iste" yalnız seçilebilir saati olan mentorda
+
+Saat açmamış ya da bütün saatleri dolmuş mentorda kart "Randevu iste" gösteriyor, öğrenci boş forma düşüyordu. Dizin kartı ve
+profil artık randevu formunun kuralıyla (`services/appointment-slots.ts`) en yakın saati yazar; saat yoksa düğme çıkmaz, birincil
+eylem (yazılabiliyorsa) mesaj, yoksa profildir. Kural tek yerde kalsın ve sorgu sayısı mentor sayısıyla büyümesin diye hesap
+topludur (`slotsByMentor`); tek mentor bunun özel hâlidir. Saati olmayan mentorda "Müsait" rozeti çizilmez (çelişiyordu);
+"Yalnız müsait olanlar" süzgeci değişmedi: yine "ara vermemiş ve bu ayki kapasitesi dolmamış" demektir. Saat yazımı tarihlidir
+("16 Ara Sal 14:00"): 21 günlük ufukta yalnız gün adı belirsiz kalırdı.
+
+Birincil eylem, sunucunun gerçekten kabul edeceği eylemdir: "Mesaj gönder" profildeki mesaj hedefiyle aynı karardan çizilir
+(engel, istek modu, mevcut sohbet, randevu); yanıt bekleyen talep varken "Randevu iste" yerine o talebe gidilir (ikinci talep
+zaten reddedilir). Toplu kartlarda mentor başına yalnız ilk saat üretilir: şirket sayfası bütün mentorları birlikte ister.
+
 ## 2026-12-14 · Mentor tarafı hızlı yol ve saat açınca mentor satırı
 
 Kart 628 (kullanıcının 13 Ara isteği: mentorluk hızlı olsun). PM kararı: mezun/akademisyen ana sayfasının ilk öğesi gelen kutusudur ve

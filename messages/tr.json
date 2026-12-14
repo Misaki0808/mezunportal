@@ -780,10 +780,13 @@
       "capacity": "Bu ay {remaining}/{monthly} görüşme hakkı kaldı",
       "session": "{minutes} dk görüşme",
       "cvReview": "CV incelemesi yapıyor",
+      "nextSlot": "En yakın: {day} {time}",
+      "noSlot": "Şu an açık saati yok",
       "profile": "Profili gör",
       "contact": "İletişim iste",
       "message": "Mesaj gönder",
       "appointment": "Randevu iste",
+      "pending": "İsteğin yanıt bekliyor",
       "skillsLabel": "Beceriler",
       "topicsLabel": "İlgi alanları"
     },
@@ -817,6 +820,7 @@
         "SELF": "Bu senin kendi profilin.",
         "PAUSED": "Mentor şu an ara vermiş.",
         "CAPACITY_FULL": "Mentorun bu ayki kapasitesi dolu.",
+        "NO_OPEN_SLOT": "Şu an açık saati yok.",
         "CV_REVIEW_DISABLED": "Bu mentor CV incelemesi yapmıyor.",
         "CV_REVIEW_MONTHLY_LIMIT": "Mentorun bu ayki CV inceleme sınırı doldu."
       },

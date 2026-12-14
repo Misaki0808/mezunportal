@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 
 import type { MentorCard as MentorCardData } from '@/contracts/mentor-directory';
+import { shortDayLabel, timeLabel } from '@/components/appointments/time';
 import { Avatar, Badge, buttonClasses, cn } from '@/components/ui';
 import { withReturnPath } from '@/lib/return-path';
 import { MentorAvailabilityBadge } from './mentor-availability-badge';
@@ -10,7 +11,7 @@ import type messages from '../../../messages/tr.json';
 
 type TopicKey = keyof typeof messages.profileTags;
 
-/** Mentor kartı: başlık, şirket/unvan, konular, müsaitlik rozeti (renk + metin), kapasite. E-posta/telefon yoktur. */
+/** Mentor kartı: başlık, şirket/unvan, konular, müsaitlik rozeti (renk + metin), kapasite, en yakın saat. E-posta/telefon yoktur. */
 export function MentorCard({
   mentor,
   compact = false,
@@ -26,10 +27,23 @@ export function MentorCard({
   const ui = useTranslations('ui');
   const feedback = useTranslations('feedback');
   // Aynı adlı eylem bağlantıları kartın sahibiyle ayırt edilir: "Profili gör: Ad" (görünen metin değişmez).
-  const named = (key: 'card.profile' | 'card.appointment' | 'card.contact' | 'card.message') =>
-    ui('namedAction', { action: t(key), target: mentor.displayName });
+  const named = (
+    key: 'card.profile' | 'card.appointment' | 'card.pending' | 'card.contact' | 'card.message',
+  ) => ui('namedAction', { action: t(key), target: mentor.displayName });
   const { availability, capacity } = mentor;
   const topics = mentor.topics.filter((slug) => tags.has(slug as TopicKey));
+  // Randevu düğmesi yalnız formda seçilebilecek bir saat varsa gösterilir; ara veren/dolu mentorda satır da yoktur.
+  // Yanıt bekleyen talep varken ikinci talep reddedilir: düğmenin yerini talebe giden bağlantı alır.
+  const pending = mentor.openRequestId;
+  const canBook = !pending && availability.available && mentor.nextSlotAt !== null;
+  // Saati olmayan mentorda "Müsait" rozeti "Şu an açık saati yok" ile çelişirdi.
+  const noOpenSlot = availability.available && mentor.nextSlotAt === null;
+  const slotLine = mentor.nextSlotAt
+    ? t('card.nextSlot', {
+        day: shortDayLabel(mentor.nextSlotAt),
+        time: timeLabel(mentor.nextSlotAt),
+      })
+    : t('card.noSlot');
 
   return (
     <article className="flex h-full min-w-0 flex-col rounded-card border border-border bg-surface p-[18px] shadow-card [overflow-wrap:anywhere]">
@@ -70,7 +84,7 @@ export function MentorCard({
         </p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <MentorAvailabilityBadge availability={availability} />
+        {!noOpenSlot && <MentorAvailabilityBadge availability={availability} />}
         <Badge tone="category">
           {t(`types.${mentor.mentorType}`)}
           {mentor.graduationYear ? ` · ${mentor.graduationYear}` : ''}
@@ -126,16 +140,29 @@ export function MentorCard({
         </>
       )}
 
-      {/* Müsait mentorda randevu birincil, profil ve iletişim ikincildir; dolu mentorda randevu gösterilmez. */}
+      {/* Saati olan mentorda randevu birincil; saati yoksa mesaj (yazılabiliyorsa) ya da profil. Dolu/ara veren
+          mentorda randevu gösterilmez. */}
       {(() => {
         const profileHref = `/uye/${mentor.userId}`;
         const contactHref = withReturnPath(`/iletisim-iste/${mentor.userId}`, returnTo);
         const messageHref = `/mesajlar/yeni?kime=${encodeURIComponent(mentor.userId)}`;
         const canMessage = mentor.acceptsMessages === true;
+        const pendingLink = (className: string) =>
+          pending && (
+            <Link
+              className={className}
+              href={`/randevular/${pending}`}
+              aria-label={named('card.pending')}
+            >
+              {t('card.pending')}
+            </Link>
+          );
         if (compact)
           return (
             <div className="mt-4 flex flex-wrap gap-2">
-              {availability.available && (
+              {availability.available && <p className="w-full text-sm text-fg">{slotLine}</p>}
+              {pendingLink(buttonClasses({}))}
+              {canBook && (
                 <Link
                   className={buttonClasses({})}
                   href={`/randevu-al/${mentor.userId}`}
@@ -145,9 +172,7 @@ export function MentorCard({
                 </Link>
               )}
               <Link
-                className={buttonClasses({
-                  variant: availability.available ? 'secondary' : 'primary',
-                })}
+                className={buttonClasses({ variant: canBook || pending ? 'secondary' : 'primary' })}
                 href={profileHref}
                 aria-label={named('card.profile')}
               >
@@ -155,31 +180,51 @@ export function MentorCard({
               </Link>
             </div>
           );
-        if (availability.available)
+        if (availability.available) {
+          const messageFirst = !pending && !canBook && canMessage;
+          const profileFirst = !pending && !canBook && !canMessage;
+          const primary = cn(buttonClasses({}), 'col-span-2 w-full sm:col-span-1');
           return (
             <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
+              <p className="col-span-2 text-sm text-fg">{slotLine}</p>
+              {/* Uzun yazı yarım sütunda iki satıra kırılıyordu: her genişlikte tam satır. */}
+              {pendingLink(cn(buttonClasses({}), 'col-span-2 w-full'))}
+              {canBook && (
+                <Link
+                  className={primary}
+                  href={`/randevu-al/${mentor.userId}`}
+                  aria-label={named('card.appointment')}
+                >
+                  {t('card.appointment')}
+                </Link>
+              )}
+              {messageFirst && (
+                <Link className={primary} href={messageHref} aria-label={named('card.message')}>
+                  {t('card.message')}
+                </Link>
+              )}
               <Link
-                className={cn(buttonClasses({}), 'col-span-2 w-full sm:col-span-1')}
-                href={`/randevu-al/${mentor.userId}`}
-                aria-label={named('card.appointment')}
-              >
-                {t('card.appointment')}
-              </Link>
-              <Link
-                className={cn(buttonClasses({ variant: 'secondary' }), 'w-full')}
+                className={
+                  profileFirst ? primary : cn(buttonClasses({ variant: 'secondary' }), 'w-full')
+                }
                 href={profileHref}
                 aria-label={named('card.profile')}
               >
                 {t('card.profile')}
               </Link>
               <Link
-                className="press-control inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4 sm:col-span-2"
+                className={cn(
+                  'press-control inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4',
+                  // Bekleyen talepte "Profili gör" ile aynı satırda kalır; yoksa geniş ekranda alt satıra iner.
+                  !pending && 'sm:col-span-2',
+                  profileFirst && 'col-span-2',
+                )}
                 href={contactHref}
                 aria-label={named('card.contact')}
               >
                 {t('card.contact')}
               </Link>
-              {canMessage && (
+              {canMessage && !messageFirst && (
                 <Link
                   className="press-control col-span-2 inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4"
                   href={messageHref}
@@ -190,8 +235,10 @@ export function MentorCard({
               )}
             </div>
           );
+        }
         return (
           <div className="mt-auto flex flex-wrap gap-2 pt-4">
+            {pendingLink(buttonClasses({}))}
             <Link
               className={buttonClasses({ variant: 'secondary' })}
               href={contactHref}

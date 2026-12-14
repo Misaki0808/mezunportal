@@ -132,10 +132,13 @@ describe('çıktı şemaları', () => {
     sessionMinutes: 30,
     meetingModes: ['ONLINE'],
     cvReviewEnabled: false,
+    nextSlotAt: null,
   };
 
   it('kart e-posta/telefon gibi ek alan kabul etmez', () => {
     expect(mentorCardSchema.safeParse(card).success).toBe(true);
+    expect(mentorCardSchema.safeParse({ ...card, nextSlotAt: new Date() }).success).toBe(true);
+    expect(mentorCardSchema.safeParse({ ...card, nextSlotAt: undefined }).success).toBe(false);
     expect(mentorCardSchema.parse({ ...card, acceptsMessages: false }).acceptsMessages).toBe(false);
     expect(mentorCardSchema.safeParse({ ...card, acceptsMessages: 'evet' }).success).toBe(false);
     expect(mentorCardSchema.safeParse({ ...card, email: 'a@b.co' }).success).toBe(false);

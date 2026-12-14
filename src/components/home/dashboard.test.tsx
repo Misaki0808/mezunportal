@@ -90,6 +90,7 @@ const suggestion = (userId: string, displayName: string) => ({
   capacity: { monthly: 3, used: 1, remaining: 2 },
   sessionMinutes: 20,
   meetingModes: ['ONLINE' as const],
+  nextSlotAt: new Date('2030-06-18T11:00:00Z'),
   cvReviewEnabled: false,
 });
 const suggestions = (...items: ReturnType<typeof suggestion>[]) => ({

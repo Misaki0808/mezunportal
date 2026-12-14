@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 
 import type { MentorEntryPoints as EntryPoints } from '@/contracts/mentor-directory';
+import { shortDayLabel, timeLabel } from '@/components/appointments/time';
 import { buttonClasses } from '@/components/ui';
 import { withReturnPath } from '@/lib/return-path';
 import { ReviewRequestEntry } from '@/components/cv-review/request-entry';
@@ -18,12 +19,16 @@ export function MentorEntryPoints({
   userId,
   entry,
   cvAvailability = null,
+  messageFirst = false,
 }: {
   userId: string;
   entry: EntryPoints;
   cvAvailability?: CvReviewAvailability | null;
+  /** Açık saat yokken sayfadaki "Mesaj gönder" birincildir; iletişim isteği ikincile iner. */
+  messageFirst?: boolean;
 }) {
   const t = useTranslations('mentors.entry');
+  const card = useTranslations('mentors.card');
   // Mentor değilse bölüm hiç çizilmez (varlık/rol ayrımı sızmaz).
   if (entry.contact.reason === 'NOT_MENTOR' || entry.contact.reason === 'SELF') return null;
   const blocked = [
@@ -41,16 +46,36 @@ export function MentorEntryPoints({
       <h2 id="entry-title" className="text-lg font-semibold text-fg">
         {t('title')}
       </h2>
-      {/* Tek birincil eylem: randevu açıksa "Randevu iste", değilse (açık olan) iletişim isteği birincil olur. */}
-      {entry.appointment.available && (
-        <Link className={buttonClasses({ fullWidth: true })} href={`/randevu-al/${userId}`}>
-          {t('appointment')}
+      {/* Tek birincil eylem: bekleyen talep, yoksa "Randevu iste", o da yoksa (açık olan) iletişim isteği. */}
+      {entry.appointment.available && entry.nextSlotAt && (
+        <p className="text-sm text-fg">
+          {card('nextSlot', {
+            day: shortDayLabel(entry.nextSlotAt),
+            time: timeLabel(entry.nextSlotAt),
+          })}
+        </p>
+      )}
+      {entry.openRequestId ? (
+        <Link
+          className={buttonClasses({ fullWidth: true })}
+          href={`/randevular/${entry.openRequestId}`}
+        >
+          {card('pending')}
         </Link>
+      ) : (
+        entry.appointment.available && (
+          <Link className={buttonClasses({ fullWidth: true })} href={`/randevu-al/${userId}`}>
+            {t('appointment')}
+          </Link>
+        )
       )}
       {entry.contact.available ? (
         <Link
           className={buttonClasses({
-            variant: entry.appointment.available ? 'secondary' : 'primary',
+            variant:
+              entry.openRequestId || entry.appointment.available || messageFirst
+                ? 'secondary'
+                : 'primary',
             fullWidth: true,
           })}
           href={withReturnPath(`/iletisim-iste/${userId}`, `/uye/${userId}`)}

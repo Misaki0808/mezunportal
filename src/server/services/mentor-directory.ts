@@ -32,8 +32,9 @@ import { normalizeName } from '../rules/dictionary';
 import { monthRange } from '../rules/appointmentSlots';
 import { computeMentorAvailability } from '../rules/mentorAvailability';
 import { rankSimilar, type PathItem, type PathSignals } from '../rules/similarity';
-import { slotsOf } from './appointment-slots';
+import { slotsByMentor, slotsOf } from './appointment-slots';
 import { emitEvent, subjectFromActor, usedFilterKeys } from './event';
+import { messageableAmong } from './messaging';
 import { listedMentorUser } from './mentor-listing';
 import { approvedCountsThisMonth, type ApprovedCounts } from './mentor-load';
 import { viewerUniversityIds } from './search';
@@ -211,7 +212,7 @@ function representative<
   return best;
 }
 
-function toCard(row: CardRow, used: number, now: Date): MentorCard {
+function toCard(row: CardRow, used: number, now: Date, nextSlotAt: Date | null): MentorCard {
   const membership = [...row.user.memberships].sort(
     (a, b) => ROLE_PRIORITY[a.role] - ROLE_PRIORITY[b.role],
   )[0]!;
@@ -249,12 +250,33 @@ function toCard(row: CardRow, used: number, now: Date): MentorCard {
     },
     sessionMinutes: row.sessionMinutes,
     meetingModes: row.meetingModes,
+    nextSlotAt,
     cvReviewEnabled: row.cvReviewEnabled,
   });
 }
 
+/** İzleyicinin bu mentorlarda yanıt bekleyen (süresi dolmamış) talebi: mentor kimliği → talep kimliği. Tek sorgu. */
+async function openRequestsOf(
+  db: Pick<PrismaClient, 'appointment'>,
+  viewerId: string,
+  mentorIds: string[],
+  now: Date,
+): Promise<Map<string, string>> {
+  const rows = await db.appointment.findMany({
+    where: {
+      menteeId: viewerId,
+      mentorId: { in: mentorIds },
+      status: 'REQUESTED',
+      expiresAt: { gt: now },
+    },
+    select: { id: true, mentorId: true },
+  });
+  return new Map(rows.map((row) => [row.mentorId, row.id]));
+}
+
 async function loadCards(
   deps: MentorDirectoryDeps,
+  viewerId: string,
   universityIds: string[],
   mentorIds: string[],
   now: Date,
@@ -267,16 +289,13 @@ async function loadCards(
   });
   const used = knownUsed ?? (await countsOf(deps)(deps.db, mentorIds, now));
   const photos = await photoSources(deps.db, mentorIds, { universities: universityIds }, now);
-  // Mesaj isteğini kapatan mentorda "Mesaj gönder" düğmesi görünmez (sunucu da reddeder, kart 582); tek toplu sorgu.
-  const closedToMessages = new Set(
-    (
-      await deps.db.user.findMany({
-        where: { id: { in: mentorIds }, messageRequestsOpen: false },
-        select: { id: true },
-      })
-    ).map((row) => row.id),
-  );
+  // "Mesaj gönder" yalnız bakan kişinin gerçekten yazabildiği mentorda görünür (profildeki kararla aynı).
+  const messageable = await messageableAmong(deps.db, viewerId, mentorIds, now);
+  const openRequests = await openRequestsOf(deps.db, viewerId, mentorIds, now);
   const ratings = await mentorRatings(deps.db, mentorIds);
+  // Sayfadaki bütün mentorlar için tek toplu hesap: sorgu sayısı mentor sayısıyla büyümez. Mentor başına ilk saat
+  // bulununca takvim üretimi durur (şirket sayfası bütün mentorları birlikte ister).
+  const slots = await slotsByMentor(deps.db, rows, now, true, 1);
   const byId = new Map(rows.map((row) => [row.userId, row]));
   // Yarışta görünürlüğü kaybeden (üyeliği kapanan vb.) mentor kartı düşer.
   return mentorIds.flatMap((id) => {
@@ -284,8 +303,9 @@ async function loadCards(
     return row && row.user.memberships.length > 0
       ? [
           {
-            ...toCard(row, used.get(id) ?? 0, now),
-            acceptsMessages: !closedToMessages.has(id),
+            ...toCard(row, used.get(id) ?? 0, now, slots.get(id)!.slots[0]?.startsAt ?? null),
+            acceptsMessages: messageable.has(id),
+            ...(openRequests.has(id) ? { openRequestId: openRequests.get(id)! } : {}),
             ...(ratings.has(id) ? { ratingSummary: ratings.get(id)! } : {}),
             ...(photos.has(id) ? { photoSrc: photos.get(id)! } : {}),
           },
@@ -365,7 +385,7 @@ export async function searchMentors(
   }
   const start = (filter.page - 1) * filter.pageSize;
   const pageIds = ids.slice(start, start + filter.pageSize);
-  const items = await loadCards(deps, universityIds, pageIds, now, used);
+  const items = await loadCards(deps, actor.userId, universityIds, pageIds, now, used);
   emitEvent(
     deps.db,
     actor.userId,
@@ -531,6 +551,7 @@ export async function getSimilarMentors(
     (
       await loadCards(
         deps,
+        actor.userId,
         universityIds,
         ranked.map((match) => match.id),
         now,
@@ -580,7 +601,10 @@ export async function getSuggestedMentors(
     if (ids.length === SUGGESTED_MENTORS_MAX) break;
   }
   const cards = new Map(
-    (await loadCards(deps, universityIds, ids, now, used)).map((card) => [card.userId, card]),
+    (await loadCards(deps, actor.userId, universityIds, ids, now, used)).map((card) => [
+      card.userId,
+      card,
+    ]),
   );
   return suggestedMentorsSchema.parse({ items: ids.flatMap((id) => cards.get(id) ?? []) });
 }
@@ -642,6 +666,8 @@ export async function getMentorEntryPoints(
     select: {
       userId: true,
       monthlyCapacity: true,
+      sessionMinutes: true,
+      meetingModes: true,
       pausedUntil: true,
       cvReviewEnabled: true,
       cvReviewMonthlyLimit: true,
@@ -667,14 +693,25 @@ export async function getMentorEntryPoints(
     now,
   });
   const ratingSummary = (await mentorRatings(deps.db, [targetId])).get(targetId) ?? null;
+  // Randevu girişi yalnız formda seçilebilecek bir saat varsa açıktır: form boş açılmasın.
+  const nextSlotAt = availability.available
+    ? (await slotsOf(deps.db, mentor, now)).slots[0]?.startsAt
+    : undefined;
+  const openRequestId = (await openRequestsOf(deps.db, actor.userId, [targetId], now)).get(
+    targetId,
+  );
   return mentorEntryPointsSchema.parse({
+    ...(openRequestId ? { openRequestId } : {}),
     ...(ratingSummary ? { ratingSummary } : {}),
     availability: {
       available: availability.available,
       reason: availability.reason,
       pausedUntil: availability.pausedUntil,
     },
-    appointment: availability.available ? open : blocked(availability.reason!),
+    ...(nextSlotAt ? { nextSlotAt } : {}),
+    appointment: nextSlotAt
+      ? open
+      : blocked(availability.available ? 'NO_OPEN_SLOT' : availability.reason!),
     cvReview:
       !mentor.cvReviewEnabled || mentor.cvReviewMonthlyLimit <= 0
         ? blocked('CV_REVIEW_DISABLED')
@@ -687,10 +724,11 @@ export async function getMentorEntryPoints(
 
 /** Şirket sayfası aynı görünürlük süzgecinden geçmiş kimlikler için mevcut dizin kartını yeniden kullanır. */
 export async function loadCompanyMentorCards(
-  db: Pick<PrismaClient, 'mentorProfile' | 'appointment'>,
+  db: Pick<PrismaClient, 'mentorProfile' | 'appointment' | 'availabilityRule'>,
+  viewerId: string,
   universityIds: string[],
   mentorIds: string[],
   now: Date,
 ): Promise<MentorCard[]> {
-  return loadCards({ db: db as PrismaClient }, universityIds, mentorIds, now);
+  return loadCards({ db: db as PrismaClient }, viewerId, universityIds, mentorIds, now);
 }

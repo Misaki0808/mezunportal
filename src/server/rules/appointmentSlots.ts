@@ -52,10 +52,13 @@ export function generateSlots(input: {
   fullMonths?: ReadonlySet<string>;
   horizonDays?: number;
   leadHours?: number;
+  /** Yalnız en yakın `limit` slot istenir; takvim o sayıya ulaşılan günde kesilir (toplu dizin kartı belleği). */
+  limit?: number;
 }): Slot[] {
   const horizon = input.now.getTime() + (input.horizonDays ?? SLOT_HORIZON_DAYS) * DAY;
   const earliest = input.now.getTime() + (input.leadHours ?? SLOT_LEAD_HOURS) * HOUR;
   const busy = input.busy ?? [];
+  const limit = input.limit ?? Number.POSITIVE_INFINITY;
   const slots: Slot[] = [];
 
   // İstanbul yerel günü: bugünün yerel başlangıcından ufka kadar.
@@ -64,7 +67,8 @@ export function generateSlots(input: {
     Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate()) - OFFSET_MS;
   const dayCount = (input.horizonDays ?? SLOT_HORIZON_DAYS) + 2;
 
-  for (let index = 0; index < dayCount; index += 1) {
+  // Günler artan sırada: `limit`e ulaşılan günden sonrakiler daha geç olduğu için üretilmez.
+  for (let index = 0; index < dayCount && slots.length < limit; index += 1) {
     const dayStart = firstDayStart + index * DAY;
     const weekday = ((new Date(dayStart + OFFSET_MS).getUTCDay() + 6) % 7) + 1; // 1 = pazartesi
     for (const rule of input.rules) {
@@ -73,9 +77,11 @@ export function generateSlots(input: {
         ? input.meetingModes.filter((mode) => mode === rule.mode)
         : [...input.meetingModes];
       if (modes.length === 0) continue;
+      // Aynı günün kuralları sırasızdır: her kural kendi ilk `limit` slotunu verir, sıralama sonda yapılır.
+      let found = 0;
       for (
         let minute = rule.startMinute;
-        minute + input.sessionMinutes <= rule.endMinute;
+        minute + input.sessionMinutes <= rule.endMinute && found < limit;
         minute += input.sessionMinutes
       ) {
         const startsAt = new Date(dayStart + minute * MINUTE);
@@ -85,10 +91,12 @@ export function generateSlots(input: {
         if (input.fullMonths?.has(monthKey(startsAt))) continue;
         if (busy.some((interval) => overlaps({ startsAt, endsAt }, interval))) continue;
         slots.push({ startsAt, endsAt, modes });
+        found += 1;
       }
     }
   }
-  return slots.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  slots.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  return slots.length > limit ? slots.slice(0, limit) : slots;
 }
 
 /** Talep edilen an üretilmiş slotlardan biri mi? Biçim o slotta sunuluyor mu? */

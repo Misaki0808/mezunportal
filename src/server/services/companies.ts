@@ -246,6 +246,7 @@ export async function getCompany(
       });
       mentors = await loadCompanyMentorCards(
         tx,
+        actor.userId,
         universities,
         candidates.map((c) => c.userId),
         now,
