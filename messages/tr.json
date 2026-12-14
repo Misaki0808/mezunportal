@@ -726,6 +726,7 @@
     "resultsHeading": "Mentorlar",
     "search": "Mentor ara",
     "searchPlaceholder": "Ad, şirket",
+    "wideSearchPlaceholder": "Ad, şirket veya unvan",
     "searchDescription": "Ad, şirket veya unvan ara",
     "searchButton": "Ara",
     "filters": {

@@ -241,6 +241,7 @@ test('360 pikselde mentor aramasının yer tutucusu görünür alana sığar', a
   await page.goto('/mentorlar', { waitUntil: 'networkidle' });
   const search = page.getByRole('searchbox', { name: 'Mentor ara' });
   await expect(search).toHaveAccessibleDescription('Ad, şirket veya unvan ara');
+  await expect(search).toHaveAttribute('placeholder', 'Ad, şirket');
 
   const { textWidth, availableWidth } = await search.evaluate((node: HTMLInputElement) => {
     const placeholder = getComputedStyle(node, '::placeholder');
@@ -266,4 +267,18 @@ test('360 pikselde mentor aramasının yer tutucusu görünür alana sığar', a
   console.info(
     `360 px mentor araması: yer tutucu ${Math.round(textWidth)} px, yazı alanı ${Math.round(availableWidth)} px.`,
   );
+});
+
+test('mentor aramasına sm ve üstünde tam yer tutucu gelir', async ({ page }) => {
+  await loginAs(page, 'student');
+  await page.setViewportSize({ width: 639, height: 844 });
+  await page.goto('/mentorlar');
+  const search = page.getByRole('searchbox', { name: 'Mentor ara' });
+  await expect(search).toHaveAttribute('placeholder', 'Ad, şirket');
+  await search.fill('örnek');
+  await page.setViewportSize({ width: 640, height: 844 });
+  await expect(search).toHaveAttribute('placeholder', 'Ad, şirket veya unvan');
+  await expect(search).toHaveValue('örnek');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(search).toHaveAttribute('placeholder', 'Ad, şirket veya unvan');
 });

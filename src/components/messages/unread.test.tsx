@@ -54,3 +54,22 @@ it('yanlış yanıt ve ağ hatasında sayı korunur, güncel sunucu sayısı yen
   rerender(<Probe initial={9} enabled={false} />);
   expect(screen.getByRole('status')).toHaveTextContent('0');
 });
+
+it('sayfa gizlenirken bekleyen sayaç isteğini iptal eder, geri dönünce yenileyebilir', async () => {
+  const { resolve, promise } = Promise.withResolvers<Response>();
+  fetchMock.mockReturnValueOnce(promise);
+  const { unmount } = renderUi(<Probe />);
+  await act(async () => window.dispatchEvent(new Event('focus')));
+  const signal: AbortSignal = fetchMock.mock.calls[0]![1].signal;
+  expect(signal.aborted).toBe(false);
+  act(() => window.dispatchEvent(new Event('pagehide')));
+  expect(signal.aborted).toBe(true);
+  await act(async () => resolve(Response.json({ unread: 99 })));
+  expect(screen.getByRole('status')).toHaveTextContent('3');
+
+  await act(async () => window.dispatchEvent(new Event('focus')));
+  expect(screen.getByRole('status')).toHaveTextContent('7');
+  const next: AbortSignal = fetchMock.mock.calls[1]![1].signal;
+  unmount();
+  expect(next.aborted).toBe(true);
+});

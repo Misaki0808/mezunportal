@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useSyncExternalStore } from 'react';
 import type { ComponentProps, FormEvent, ReactNode } from 'react';
 
 import { AlertIcon, Button, Input, cn } from '@/components/ui';
@@ -18,6 +18,8 @@ type Props = {
   label: string;
   /** Ne yazılabileceğinin ipucu: yer tutucuda görünür ve ekran okuyucuya açıklama olarak verilir (ayrı satır kaplamaz). */
   hint?: string;
+  /** Daha geniş arama alanı olan sm ve üstünde görünen yer tutucu. */
+  wideHint?: string;
   /** Dar yer tutucu kısaltıldığında ekran okuyucuya verilen tam arama ipucu. */
   accessibleHint?: string;
   submitLabel: string;
@@ -49,6 +51,16 @@ type Props = {
   input: InputPassThrough;
 };
 
+const wideSearch = () => window.matchMedia?.('(min-width: 40rem)');
+const narrowSearch = () => false;
+const subscribeNarrowSearch = () => () => {};
+function subscribeWideSearch(onChange: () => void) {
+  const media = wideSearch();
+  media?.addEventListener('change', onChange);
+  return () => media?.removeEventListener('change', onChange);
+}
+const isWideSearch = () => wideSearch()?.matches ?? false;
+
 /**
  * Dizin ve arama ekranlarının ORTAK tek satırlık arama bloğu (`/ilanlar`, `/deneyimler`, `/sirketler`): `[ara] [Ara] [Filtreler]`.
  * Etiket görünmez (yer tutucu ipucu verir), ipucu ayrı satır kaplamaz: telefonda ilk ekranın üst yarısı sonuçlara kalır. Etiket
@@ -58,6 +70,7 @@ type Props = {
 export function SearchBar({
   label,
   hint,
+  wideHint,
   accessibleHint = hint,
   submitLabel,
   submitVariant,
@@ -73,6 +86,11 @@ export function SearchBar({
 }: Props) {
   const baseId = useId();
   const hydrated = useHydrated();
+  const wide = useSyncExternalStore(
+    wideHint ? subscribeWideSearch : subscribeNarrowSearch,
+    wideHint ? isWideSearch : narrowSearch,
+    narrowSearch,
+  );
   const inputId = `${baseId}-input`;
   const hintId = `${baseId}-hint`;
   const errorId = `${baseId}-error`;
@@ -97,7 +115,7 @@ export function SearchBar({
           {...input}
           id={inputId}
           type="search"
-          placeholder={hint}
+          placeholder={wide ? wideHint : hint}
           aria-describedby={describedBy}
           invalid={error ? true : undefined}
           className={cn(wideTrailing ? 'min-w-40' : 'min-w-30', 'flex-1')}

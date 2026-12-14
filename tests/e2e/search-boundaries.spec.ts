@@ -238,7 +238,54 @@ test('360 pikselde deneyim yongaları en çok iki satır ve ilk sonuç görünü
 
   await page.getByRole('button', { name: 'Filtreler', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Filtreler' });
-  await sheet.getByLabel('Deneyim türü').selectOption('STUDY_ABROAD');
+  const types = sheet.getByRole('group', { name: 'Deneyim türü' });
+  const staj = types.getByRole('checkbox', { name: 'Staj', exact: true });
+  const hackathon = types.getByRole('checkbox', { name: 'Hackathon', exact: true });
+  const competition = types.getByRole('checkbox', { name: 'Yarışma', exact: true });
+  for (const option of [staj, hackathon, competition]) {
+    await option.check();
+    expect(
+      await option.evaluate((element) => element.closest('label')!.offsetHeight),
+    ).toBeGreaterThanOrEqual(44);
+  }
+  const queryTypes = () => new URL(page.url()).searchParams.getAll('types').sort();
   await sheet.getByRole('button', { name: 'Uygula', exact: true }).click();
-  await expect(page).toHaveURL(/types=STUDY_ABROAD/);
+  await expect.poll(queryTypes).toEqual(['COMPETITION', 'HACKATHON', 'INTERNSHIP']);
+  await expect(quick.getByRole('button', { name: 'Staj', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByRole('button', { name: 'Filtreler (3)', exact: true }).click();
+  for (const option of [staj, hackathon, competition]) await expect(option).toBeChecked();
+  await sheet.getByRole('button', { name: 'Vazgeç', exact: true }).click();
+
+  await quick.getByRole('button', { name: 'Staj', exact: true }).click();
+  await expect.poll(queryTypes).toEqual(['COMPETITION', 'HACKATHON']);
+  await page.getByRole('button', { name: 'Filtreler (2)', exact: true }).click();
+  await expect(staj).not.toBeChecked();
+  await expect(hackathon).toBeChecked();
+  await expect(competition).toBeChecked();
+});
+
+test('klavyeyle mezun ve mentor aramasında odak canlı sonuç sayısına gelir', async ({ page }) => {
+  await loginAs(page, 'student');
+  for (const [route, label, count] of [
+    ['/mezunlar', 'Mezun ara', /\d+ mezun/],
+    ['/mentorlar', 'Mentor ara', /\d+ sonuç/],
+  ] as const) {
+    await page.goto(route);
+    await waitForHydratedForm(page, 'Ara');
+    const search = page.getByRole('searchbox', { name: label });
+    const result = page.locator('main p[aria-live="polite"]').filter({ hasText: count });
+    await expect(result).not.toBeFocused();
+    await search.fill('ornek');
+    await search.press('Enter');
+    await page.waitForURL((url) => url.searchParams.get('q') === 'ornek');
+    await expect(result).toBeFocused();
+    await expect(result).toHaveAttribute('aria-atomic', 'true');
+
+    await search.focus();
+    await search.press('Enter');
+    await expect(result).toBeFocused();
+  }
 });

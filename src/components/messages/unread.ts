@@ -22,16 +22,21 @@ export function useMessageUnreadCount(initial: number, refreshEnabled: boolean):
 
   useEffect(() => {
     if (!refreshEnabled) return;
-    let alive = true;
+    let request: AbortController | undefined;
+    const cancel = () => request?.abort();
     async function refresh() {
+      cancel();
+      request = new AbortController();
+      const { signal } = request;
       try {
         const response = await fetch('/api/mesajlar/okunmamis', {
           cache: 'no-store',
           credentials: 'same-origin',
+          signal,
         });
         if (!response.ok) return;
         const parsed = messageUnreadSchema.safeParse(await response.json());
-        if (alive && parsed.success) setFetched(parsed.data.unread);
+        if (!signal.aborted && parsed.success) setFetched(parsed.data.unread);
       } catch {
         // Rozet süs bilgidir; bir sonraki fırsatta yenilenir.
       }
@@ -43,11 +48,13 @@ export function useMessageUnreadCount(initial: number, refreshEnabled: boolean):
     };
     const timer = setInterval(onVisible, MESSAGE_UNREAD_POLL_INTERVAL_MS);
     window.addEventListener('focus', onVisible);
+    window.addEventListener('pagehide', cancel);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
-      alive = false;
+      cancel();
       clearInterval(timer);
       window.removeEventListener('focus', onVisible);
+      window.removeEventListener('pagehide', cancel);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [pathname, refreshEnabled]);

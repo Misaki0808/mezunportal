@@ -42,12 +42,7 @@ export default async function AlumniPage({
   }
   return (
     <PrivacyGuard>
-      <AlumniDirectory
-        key={JSON.stringify(parsed)}
-        filter={parsed}
-        results={results.data}
-        sectors={sectors.data.sectors}
-      />
+      <AlumniDirectory filter={parsed} results={results.data} sectors={sectors.data.sectors} />
     </PrivacyGuard>
   );
 }
