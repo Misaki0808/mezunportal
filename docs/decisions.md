@@ -1132,6 +1132,11 @@ kendi ortalanmış kapsayıcısını korur ve kabukta `[.app-content_&]` değiş
 dışı olduğundan değişmedi. Sayfanın tek çocuğu olan `EmptyState`/`ErrorState` artık kendi `px-4 py-10` dolgusunu taşır (kural bunu
 sıfırlıyordu). Şirket sekme şeridi telefonda `Tabs bleed` ile ekran kenarına uzanır. Yeni token/bağımlılık yoktur.
 
+**Dar sekme şeridi (kart 626).** 360/390 px'te şirket ve ortak sekme satırlarında kısmi etiketler gezinmeyi belirsizleştiriyordu.
+Dar kapta `Tabs`, üçe kadar eşit hedef sunar. Daha fazla sekmede üç tam hedefe hizalanan kaydırma, kenar solması ve önceki/sonraki
+düğmeleri kullanılır. Kaydırma panel seçimini değiştirmez. Şirketin Mentorlar sekmesi ilk görünüme alınır. URL'yi değiştiren ilan bölümleri
+ve Havuz sıralaması bağlantılardır.
+
 ## 2026-11-17 · Dizin aramasında sözlük eşleşmesi ve kapsam (kart 413)
 
 Şirket/unvan aramasında katlanmış görünen ad ile mevcut sözlük normalizasyonu birlikte kullanılır;
