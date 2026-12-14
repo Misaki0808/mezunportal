@@ -18,6 +18,8 @@ type Props = {
   label: string;
   /** Ne yazılabileceğinin ipucu: yer tutucuda görünür ve ekran okuyucuya açıklama olarak verilir (ayrı satır kaplamaz). */
   hint?: string;
+  /** Dar yer tutucu kısaltıldığında ekran okuyucuya verilen tam arama ipucu. */
+  accessibleHint?: string;
   submitLabel: string;
   submitVariant?: ComponentProps<typeof Button>['variant'];
   /** Alanın altında, alanla ilişkili (`aria-describedby`) ve canlı bölgede gösterilen hata. */
@@ -56,6 +58,7 @@ type Props = {
 export function SearchBar({
   label,
   hint,
+  accessibleHint = hint,
   submitLabel,
   submitVariant,
   error,
@@ -74,7 +77,8 @@ export function SearchBar({
   const hintId = `${baseId}-hint`;
   const errorId = `${baseId}-error`;
   const pendingId = `${baseId}-pending`;
-  const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined;
+  const describedBy =
+    [accessibleHint && hintId, error && errorId].filter(Boolean).join(' ') || undefined;
 
   return (
     <form
@@ -117,9 +121,9 @@ export function SearchBar({
           {pendingReason}
         </span>
       )}
-      {hint && (
+      {accessibleHint && (
         <span id={hintId} className="sr-only">
-          {hint}
+          {accessibleHint}
         </span>
       )}
       {error && (

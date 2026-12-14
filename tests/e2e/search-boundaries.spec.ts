@@ -211,3 +211,34 @@ test('320 pikselde arama girdisi okunur kalır, süzgeç düğmesi alt satıra i
   ).toBeLessThan(2);
   expect(await horizontalOverflow()).toBe(0);
 });
+
+test('360 pikselde deneyim yongaları en çok iki satır ve ilk sonuç görünür', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await loginAs(page, 'student');
+  await page.goto('/deneyimler', { waitUntil: 'networkidle' });
+  const quick = page.getByRole('group', { name: 'Filtreler', exact: true });
+  const rows = await quick
+    .getByRole('button')
+    .evaluateAll(
+      (buttons) =>
+        new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top))).size,
+    );
+  expect(rows).toBeGreaterThan(0);
+  expect(rows).toBeLessThanOrEqual(2);
+  await expect(quick.getByRole('button', { name: 'Yurt dışında eğitim' })).toHaveCount(0);
+
+  const first = page.locator('h2[id^="result-title-"]').first();
+  await expect(first).toBeInViewport({ ratio: 1 });
+  const title = (await first.boundingBox())!;
+  const nav = (await page.locator('[data-bottom-nav]').boundingBox())!;
+  expect(title.y + title.height).toBeLessThanOrEqual(nav.y);
+  console.info(
+    `360 px deneyimler: ${rows} satır, ilk başlığın altı ${Math.round(title.y + title.height)} px, alt gezinme ${Math.round(nav.y)} px.`,
+  );
+
+  await page.getByRole('button', { name: 'Filtreler', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Filtreler' });
+  await sheet.getByLabel('Deneyim türü').selectOption('STUDY_ABROAD');
+  await sheet.getByRole('button', { name: 'Uygula', exact: true }).click();
+  await expect(page).toHaveURL(/types=STUDY_ABROAD/);
+});

@@ -319,6 +319,7 @@ export function MentorDirectory({
           className="min-w-0 flex-[1_1_100%] !rounded-none !border-0 !bg-transparent !p-0 !shadow-none lg:flex-[1_1_15rem]"
           label={t('search')}
           hint={t('searchPlaceholder')}
+          accessibleHint={t('searchDescription')}
           submitLabel={t('searchButton')}
           submitVariant="secondary"
           trailing={

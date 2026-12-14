@@ -724,7 +724,8 @@
     "description": "Müsait mentorları bul, randevu ya da iletişim iste.",
     "resultsHeading": "Mentorlar",
     "search": "Mentor ara",
-    "searchPlaceholder": "Ad, şirket, unvan",
+    "searchPlaceholder": "Ad, şirket",
+    "searchDescription": "Ad, şirket veya unvan ara",
     "searchButton": "Ara",
     "filters": {
       "mentorTypes": "Mentor türü",
@@ -3138,7 +3139,7 @@
       "browseExperiences": "Deneyimlere bak",
       "findMentor": "Mentor bul",
       "open": "Aç",
-      "openFor": "{name} ile {date} görüşmesini aç",
+      "openFor": "{name} ile {date} randevusunu aç",
       "more": "Daha fazla göster",
       "settings": "Mentor ayarlarım",
       "expires": "Yanıt son tarihi: {date}",

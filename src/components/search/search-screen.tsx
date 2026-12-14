@@ -38,6 +38,12 @@ type Props = {
   results: SearchPage;
   sectors: { id: string; name: string }[];
 };
+const mobileQuickTypes = new Set<(typeof EXPERIENCE_TYPES)[number]>([
+  'INTERNSHIP',
+  'ERASMUS',
+  'DAILY_LIFE',
+]);
+
 export function SearchScreen({ filter, results, sectors }: Props) {
   const t = useTranslations('search');
   const companies = useTranslations('companies');
@@ -297,6 +303,7 @@ export function SearchScreen({ filter, results, sectors }: Props) {
             <QuickChip
               key={value}
               selected={selected}
+              className={mobileQuickTypes.has(value) ? undefined : 'max-lg:hidden'}
               disabled={pending}
               onClick={() => {
                 const rest = (filter.types ?? []).filter((type) => type !== value);
