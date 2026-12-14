@@ -6,7 +6,7 @@ import type { Prisma } from '@/generated/prisma/client';
 
 import { hasCapacity } from '../rules/appointmentLifecycle';
 import { generateSlots, monthKey, monthRange } from '../rules/appointmentSlots';
-import { CAPACITY_STATUSES } from './mentor-load';
+import { approvedCountsThisMonth, CAPACITY_STATUSES } from './mentor-load';
 
 /**
  * Mentorun seçilebilir saat hesabı. Randevu motoru (`appointment`) ve ana sayfa önerisi (`mentor-directory`) AYNI kuralı
@@ -30,50 +30,82 @@ export async function confirmedInMonth(tx: Tx, mentorId: string, date: Date): Pr
   });
 }
 
-/** Önümüzdeki ufuktaki takvim aylarından kapasitesi dolmuş olanlar. */
-async function fullMonthsOf(tx: Tx, mentorId: string, monthlyCapacity: number, now: Date) {
-  const full = new Set<string>();
-  const seen = new Set<string>();
+/** Ufuktaki takvim ayları: anahtar ve o aydan bir an. */
+function horizonMonths(now: Date): Map<string, Date> {
+  const months = new Map<string, Date>();
   for (let day = 0; day <= SLOT_HORIZON_DAYS + 1; day += 7) {
     const date = new Date(now.getTime() + day * DAY);
-    const key = monthKey(date);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    if (!hasCapacity(await confirmedInMonth(tx, mentorId, date), monthlyCapacity)) full.add(key);
+    if (!months.has(monthKey(date))) months.set(monthKey(date), date);
+  }
+  return months;
+}
+
+/** Mentor başına kapasitesi dolmuş ufuk ayları; sorgu sayısı ay sayısıdır, mentor sayısı değil. */
+async function fullMonthsOf(tx: Tx, mentors: readonly SlotMentor[], now: Date) {
+  const ids = mentors.map((mentor) => mentor.userId);
+  const full = new Map(ids.map((id) => [id, new Set<string>()]));
+  for (const [key, date] of horizonMonths(now)) {
+    const used = await approvedCountsThisMonth(tx, ids, date);
+    for (const mentor of mentors)
+      if (!hasCapacity(used.get(mentor.userId) ?? 0, mentor.monthlyCapacity))
+        full.get(mentor.userId)!.add(key);
   }
   return full;
 }
 
-/** Randevu formunun gördüğü seçilebilir saatler: kurallar, açık randevular, kapasite ve ufuk. */
-export async function slotsOf(tx: Tx, mentor: SlotMentor, now: Date, excludeBusy = true) {
-  const rules = await tx.availabilityRule.findMany({ where: { mentorId: mentor.userId } });
-  const busy = await (excludeBusy
-    ? tx.appointment.findMany({
+/**
+ * Randevu formunun gördüğü seçilebilir saatler: kurallar, açık randevular, kapasite ve ufuk. Toplu çalışır (dizin
+ * kartları): sorgu sayısı mentor sayısıyla büyümez.
+ */
+export async function slotsByMentor(
+  tx: Tx,
+  mentors: readonly SlotMentor[],
+  now: Date,
+  excludeBusy = true,
+) {
+  const ids = mentors.map((mentor) => mentor.userId);
+  const rules = await tx.availabilityRule.findMany({ where: { mentorId: { in: ids } } });
+  const busy = excludeBusy
+    ? await tx.appointment.findMany({
         where: {
-          mentorId: mentor.userId,
+          mentorId: { in: ids },
           status: { in: ['REQUESTED', 'CONFIRMED'] },
           endsAt: { gt: now },
         },
-        select: { startsAt: true, endsAt: true },
+        select: { mentorId: true, startsAt: true, endsAt: true },
       })
-    : Promise.resolve([]));
-  const fullMonths = await fullMonthsOf(tx, mentor.userId, mentor.monthlyCapacity, now);
-  return {
-    rules,
-    fullMonths,
-    slots: generateSlots({
-      rules: rules.map((rule) => ({
-        weekday: rule.weekday,
-        startMinute: rule.startMinute,
-        endMinute: rule.endMinute,
-        mode: rule.mode,
-      })),
-      sessionMinutes: mentor.sessionMinutes,
-      meetingModes: mentor.meetingModes as MeetingModeName[],
-      now,
-      busy,
-      pausedUntil: mentor.pausedUntil,
-      fullMonths,
+    : [];
+  const fullMonths = await fullMonthsOf(tx, mentors, now);
+  return new Map(
+    mentors.map((mentor) => {
+      const own = rules.filter((rule) => rule.mentorId === mentor.userId);
+      const full = fullMonths.get(mentor.userId)!;
+      return [
+        mentor.userId,
+        {
+          rules: own,
+          fullMonths: full,
+          slots: generateSlots({
+            rules: own.map((rule) => ({
+              weekday: rule.weekday,
+              startMinute: rule.startMinute,
+              endMinute: rule.endMinute,
+              mode: rule.mode,
+            })),
+            sessionMinutes: mentor.sessionMinutes,
+            meetingModes: mentor.meetingModes as MeetingModeName[],
+            now,
+            busy: busy.filter((interval) => interval.mentorId === mentor.userId),
+            pausedUntil: mentor.pausedUntil,
+            fullMonths: full,
+          }),
+        },
+      ] as const;
     }),
-  };
+  );
+}
+
+/** Tek mentor için `slotsByMentor`. */
+export async function slotsOf(tx: Tx, mentor: SlotMentor, now: Date, excludeBusy = true) {
+  return (await slotsByMentor(tx, [mentor], now, excludeBusy)).get(mentor.userId)!;
 }

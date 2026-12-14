@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 
 import type { MentorCard as MentorCardData } from '@/contracts/mentor-directory';
+import { shortDayLabel, timeLabel } from '@/components/appointments/time';
 import { Avatar, Badge, buttonClasses, cn } from '@/components/ui';
 import { withReturnPath } from '@/lib/return-path';
 import { MentorAvailabilityBadge } from './mentor-availability-badge';
@@ -10,7 +11,7 @@ import type messages from '../../../messages/tr.json';
 
 type TopicKey = keyof typeof messages.profileTags;
 
-/** Mentor kartı: başlık, şirket/unvan, konular, müsaitlik rozeti (renk + metin), kapasite. E-posta/telefon yoktur. */
+/** Mentor kartı: başlık, şirket/unvan, konular, müsaitlik rozeti (renk + metin), kapasite, en yakın saat. E-posta/telefon yoktur. */
 export function MentorCard({
   mentor,
   compact = false,
@@ -30,6 +31,14 @@ export function MentorCard({
     ui('namedAction', { action: t(key), target: mentor.displayName });
   const { availability, capacity } = mentor;
   const topics = mentor.topics.filter((slug) => tags.has(slug as TopicKey));
+  // Randevu düğmesi yalnız formda seçilebilecek bir saat varsa gösterilir; ara veren/dolu mentorda satır da yoktur.
+  const canBook = availability.available && mentor.nextSlotAt !== null;
+  const slotLine = mentor.nextSlotAt
+    ? t('card.nextSlot', {
+        day: shortDayLabel(mentor.nextSlotAt),
+        time: timeLabel(mentor.nextSlotAt),
+      })
+    : t('card.noSlot');
 
   return (
     <article className="flex h-full min-w-0 flex-col rounded-card border border-border bg-surface p-[18px] shadow-card [overflow-wrap:anywhere]">
@@ -126,7 +135,8 @@ export function MentorCard({
         </>
       )}
 
-      {/* Müsait mentorda randevu birincil, profil ve iletişim ikincildir; dolu mentorda randevu gösterilmez. */}
+      {/* Saati olan mentorda randevu birincil; saati yoksa mesaj (yazılabiliyorsa) ya da profil. Dolu/ara veren
+          mentorda randevu gösterilmez. */}
       {(() => {
         const profileHref = `/uye/${mentor.userId}`;
         const contactHref = withReturnPath(`/iletisim-iste/${mentor.userId}`, returnTo);
@@ -135,7 +145,8 @@ export function MentorCard({
         if (compact)
           return (
             <div className="mt-4 flex flex-wrap gap-2">
-              {availability.available && (
+              {availability.available && <p className="w-full text-sm text-fg">{slotLine}</p>}
+              {canBook && (
                 <Link
                   className={buttonClasses({})}
                   href={`/randevu-al/${mentor.userId}`}
@@ -145,9 +156,7 @@ export function MentorCard({
                 </Link>
               )}
               <Link
-                className={buttonClasses({
-                  variant: availability.available ? 'secondary' : 'primary',
-                })}
+                className={buttonClasses({ variant: canBook ? 'secondary' : 'primary' })}
                 href={profileHref}
                 aria-label={named('card.profile')}
               >
@@ -155,31 +164,47 @@ export function MentorCard({
               </Link>
             </div>
           );
-        if (availability.available)
+        if (availability.available) {
+          const messageFirst = !canBook && canMessage;
+          const profileFirst = !canBook && !canMessage;
+          const primary = cn(buttonClasses({}), 'col-span-2 w-full sm:col-span-1');
           return (
             <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
+              <p className="col-span-2 text-sm text-fg">{slotLine}</p>
+              {canBook && (
+                <Link
+                  className={primary}
+                  href={`/randevu-al/${mentor.userId}`}
+                  aria-label={named('card.appointment')}
+                >
+                  {t('card.appointment')}
+                </Link>
+              )}
+              {messageFirst && (
+                <Link className={primary} href={messageHref} aria-label={named('card.message')}>
+                  {t('card.message')}
+                </Link>
+              )}
               <Link
-                className={cn(buttonClasses({}), 'col-span-2 w-full sm:col-span-1')}
-                href={`/randevu-al/${mentor.userId}`}
-                aria-label={named('card.appointment')}
-              >
-                {t('card.appointment')}
-              </Link>
-              <Link
-                className={cn(buttonClasses({ variant: 'secondary' }), 'w-full')}
+                className={
+                  profileFirst ? primary : cn(buttonClasses({ variant: 'secondary' }), 'w-full')
+                }
                 href={profileHref}
                 aria-label={named('card.profile')}
               >
                 {t('card.profile')}
               </Link>
               <Link
-                className="press-control inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4 sm:col-span-2"
+                className={cn(
+                  'press-control inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4 sm:col-span-2',
+                  profileFirst && 'col-span-2',
+                )}
                 href={contactHref}
                 aria-label={named('card.contact')}
               >
                 {t('card.contact')}
               </Link>
-              {canMessage && (
+              {canMessage && !messageFirst && (
                 <Link
                   className="press-control col-span-2 inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4"
                   href={messageHref}
@@ -190,6 +215,7 @@ export function MentorCard({
               )}
             </div>
           );
+        }
         return (
           <div className="mt-auto flex flex-wrap gap-2 pt-4">
             <Link

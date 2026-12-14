@@ -1485,3 +1485,11 @@ gün önceden seçilidir; mentor iki biçimi de sunuyorsa **Çevrimiçi** önced
 alan açmaz; seçilen konu mentora giden notun ilk satırıdır (şema ve sunucu kuralları değişmez, not sınırı 500 kalır). Saat
 bilerek önceden seçilmez: hangi saate istek gideceğine kullanıcı karar verir. Boş durumda mesajlaşma kuralları izin veriyorsa
 ana eylem mesajdır; dar mentor kartında da "Randevu iste" görünür.
+
+## 2026-12-14 · "Randevu iste" yalnız seçilebilir saati olan mentorda
+
+Saat açmamış ya da bütün saatleri dolmuş mentorda kart "Randevu iste" gösteriyor, öğrenci boş forma düşüyordu. Dizin kartı ve
+profil artık randevu formunun kuralıyla (`services/appointment-slots.ts`) en yakın saati yazar; saat yoksa düğme çıkmaz, birincil
+eylem (yazılabiliyorsa) mesaj, yoksa profildir. Kural tek yerde kalsın ve sorgu sayısı mentor sayısıyla büyümesin diye hesap
+topludur (`slotsByMentor`); tek mentor bunun özel hâlidir. "Müsait" rozeti ve süzgeci değişmedi: yine "ara vermemiş ve bu ayki
+kapasitesi dolmamış" demektir. Saat yazımı tarihlidir ("16 Ara Sal 14:00"): 21 günlük ufukta yalnız gün adı belirsiz kalırdı.

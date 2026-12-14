@@ -46,6 +46,7 @@ const mentor = (over: Partial<MentorCardData> = {}): MentorCardData => ({
   capacity: { monthly: 6, used: 2, remaining: 4 },
   sessionMinutes: 20,
   meetingModes: ['ONLINE', 'IN_PERSON'],
+  nextSlotAt: new Date('2030-06-18T11:00:00Z'),
   cvReviewEnabled: true,
   ...over,
 });
@@ -161,6 +162,51 @@ describe('mentor kartı', () => {
     );
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByRole('link', { name: /^Profili gör/ })).toHaveClass('bg-primary');
+  });
+
+  const filled = () =>
+    screen.getAllByRole('link').filter((link) => link.classList.contains('bg-primary'));
+
+  it('saati olan mentorda en yakın saat İstanbul saatiyle yazar (kart 631)', () => {
+    renderUi(<MentorCard mentor={mentor()} />);
+    expect(screen.getByText('En yakın: 18 Haz Sal 14:00')).toBeVisible();
+  });
+
+  it.each([
+    [true, 'Mesaj gönder'],
+    [false, 'Profili gör'],
+  ])(
+    'saati olmayan mentorda "Randevu iste" yoktur; tek birincil eylem kalır (yazılabilir: %s → %s)',
+    (acceptsMessages, primary) => {
+      renderUi(<MentorCard mentor={mentor({ nextSlotAt: null, acceptsMessages })} />);
+      expect(screen.getByText('Şu an açık saati yok')).toBeVisible();
+      expect(screen.queryByRole('link', { name: /^Randevu iste/ })).toBeNull();
+      expect(filled()).toHaveLength(1);
+      expect(filled()[0]).toHaveTextContent(primary);
+      expect(screen.getByRole('link', { name: /^Profili gör/ })).toBeVisible();
+      expect(screen.getByRole('link', { name: /^İletişim iste/ })).toBeVisible();
+      expect(screen.queryAllByRole('link', { name: /^Mesaj gönder/ })).toHaveLength(
+        acceptsMessages ? 1 : 0,
+      );
+    },
+  );
+
+  it('kompakt kartta saati olmayan mentorda yalnız profil kalır ve birincildir', () => {
+    renderUi(<MentorCard mentor={mentor({ nextSlotAt: null })} compact />);
+    expect(screen.getByText('Şu an açık saati yok')).toBeVisible();
+    expect(screen.queryByRole('link', { name: /^Randevu iste/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /^Profili gör/ })).toHaveClass('bg-primary');
+  });
+
+  it('ara veren mentorda saat satırı yazılmaz (rozet zaten söyler)', () => {
+    renderUi(
+      <MentorCard
+        mentor={mentor({
+          availability: { available: false, reason: 'PAUSED', pausedUntil: null },
+        })}
+      />,
+    );
+    expect(screen.queryByText(/En yakın|açık saati/)).toBeNull();
   });
 
   it('kompakt kartta müsait mentora tek dokunuşla randevu istenir', () => {

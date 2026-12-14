@@ -145,3 +145,72 @@ test('mentor kartından görüşme isteği üç dokunuşta gider (390)', async (
     });
   }
 });
+
+test('saati olmayan mentorda "Randevu iste" yoktur; saat açılınca kartta en yakın saat yazar (390)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const mentor = await db.user.findUniqueOrThrow({
+    where: { email: 'alumni-mentor@test.mezunportal.local' },
+  });
+  const profile = await db.mentorProfile.findUniqueOrThrow({ where: { userId: mentor.id } });
+  const rules = await db.availabilityRule.findMany({ where: { mentorId: mentor.id } });
+  const card = page
+    .locator('article')
+    .filter({ has: page.getByRole('heading', { name: mentor.name, exact: true }) })
+    .first();
+  try {
+    await db.mentorProfile.update({
+      where: { userId: mentor.id },
+      data: { isActive: true, pausedUntil: null, monthlyCapacity: 40, sessionMinutes: 30 },
+    });
+    await db.availabilityRule.deleteMany({ where: { mentorId: mentor.id } });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await loginAs(page, 'student');
+    await page.goto('/mentorlar', { waitUntil: 'networkidle' });
+    await expect(card.getByText('Şu an açık saati yok')).toBeVisible();
+    await expect(card.getByRole('link', { name: /^Randevu iste: / })).toHaveCount(0);
+    await card.getByRole('link', { name: /^Profili gör: / }).click();
+    await expect(page).toHaveURL(new RegExp(`/uye/${mentor.id}`));
+    await expect(page.getByText('Şu an açık saati yok.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Randevu iste', exact: true })).toHaveCount(0);
+
+    await db.availabilityRule.createMany({
+      data: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+        mentorId: mentor.id,
+        weekday,
+        startMinute: 600,
+        endMinute: 720,
+      })),
+    });
+    const line = /^En yakın: \d{1,2} \S+ \S+ \d{2}:\d{2}$/;
+    await page.goto('/mentorlar', { waitUntil: 'networkidle' });
+    await expect(card.getByText(line)).toBeVisible();
+    await expect(card.getByRole('link', { name: /^Randevu iste: / })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await card.getByRole('link', { name: /^Profili gör: / }).click();
+    await expect(page.getByText(line)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Randevu iste', exact: true })).toBeVisible();
+  } finally {
+    await db.availabilityRule.deleteMany({ where: { mentorId: mentor.id } });
+    if (rules.length)
+      await db.availabilityRule.createMany({
+        data: rules.map(({ mentorId, weekday, startMinute, endMinute, mode }) => ({
+          mentorId,
+          weekday,
+          startMinute,
+          endMinute,
+          mode,
+        })),
+      });
+    await db.mentorProfile.update({
+      where: { userId: mentor.id },
+      data: {
+        isActive: profile.isActive,
+        pausedUntil: profile.pausedUntil,
+        monthlyCapacity: profile.monthlyCapacity,
+        sessionMinutes: profile.sessionMinutes,
+      },
+    });
+  }
+});

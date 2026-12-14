@@ -185,6 +185,8 @@ export const mentorCardSchema = z
       .strict(),
     sessionMinutes: z.number().int(),
     meetingModes: z.array(z.enum(MEETING_MODES)),
+    /** Randevu formunda şu an seçilebilecek en yakın saat (`services/appointment-slots`); yoksa `null`. */
+    nextSlotAt: z.date().nullable(),
     cvReviewEnabled: z.boolean(),
     /** Mentor mesaj isteği alıyor mu (kart 582); yoksa "Mesaj gönder" düğmesi çizilmez. Bilinmiyorsa (alan yok) düğme çıkmaz. */
     acceptsMessages: z.boolean().optional(),
@@ -265,6 +267,7 @@ export const ENTRY_POINT_BLOCK_REASONS = [
   'SELF',
   'PAUSED',
   'CAPACITY_FULL',
+  'NO_OPEN_SLOT',
   'CV_REVIEW_DISABLED',
   'CV_REVIEW_MONTHLY_LIMIT',
 ] as const;
@@ -289,6 +292,8 @@ export const mentorEntryPointsSchema = z
     contact: entryPointSchema,
     /** Görünür mentorun dizin kartında da gösterilen kamusal müsaitliği. */
     availability: mentorAvailabilitySchema.optional(),
+    /** Randevu girişi açıksa en yakın seçilebilir saat. */
+    nextSlotAt: z.date().optional(),
     ratingSummary: z
       .object({ average: z.number(), count: z.number().int().min(3) })
       .nullable()

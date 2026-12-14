@@ -28,6 +28,8 @@ export default async function MemberProfilePage({
     getMessageTarget({ targetUserId: userId }).catch(() => null),
   ]);
   const canMessage = Boolean(messageTarget?.ok && messageTarget.data.mode !== 'UNAVAILABLE');
+  const messageFirst =
+    canMessage && Boolean(entry?.ok && entry.data.appointment.reason === 'NO_OPEN_SLOT');
   const [count, t, feedback] = await Promise.all([
     getDb().referralClaim.count({
       where: {
@@ -71,11 +73,16 @@ export default async function MemberProfilePage({
                 userId={userId}
                 entry={entry.data}
                 cvAvailability={availability?.ok ? availability.data : null}
+                messageFirst={messageFirst}
               />
             )}
             {canMessage && (
               <div>
-                <MessageLink userId={userId} name={result.data.displayName} />
+                <MessageLink
+                  userId={userId}
+                  name={result.data.displayName}
+                  variant={messageFirst ? 'primary' : 'secondary'}
+                />
               </div>
             )}
           </div>
