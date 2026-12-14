@@ -36,7 +36,7 @@ type Props = {
    * girer: `[ara] [Ara] [Filtreler]`, ayrı satır kaplamaz). Verilmezse düğme kendi satırında kalır (mentor dizini).
    */
   search?: (filtersButton: ReactNode) => ReactNode;
-  /** Hızlı süzgeç yongaları (tür vb.): arama satırının altında tek satır; telefonda kendi içinde kayar. */
+  /** Hızlı süzgeç yongaları (tür vb.): arama satırının altında, dar ekranda alt satıra geçer. */
   quick?: ReactNode;
 };
 
@@ -119,7 +119,7 @@ export function FilterShell({
         <div
           role="group"
           aria-label={t('filters')}
-          className="mt-3 flex min-w-0 items-center gap-2 overflow-x-auto pb-2"
+          className="mt-3 flex min-w-0 flex-wrap items-center gap-2"
         >
           {quick}
         </div>

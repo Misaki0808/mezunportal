@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/render';
 import { CompanyQuestionCards, QuestionBank } from './question-bank';
@@ -144,13 +144,22 @@ it('şirket sekmesi açıldığında şirketin anonim tüyolarını getirir', as
   expect(search).toHaveBeenCalledWith({ companyId: 'a' });
 });
 
-it('şirket sekmesinde geçici hata sonrası aynı şirketin tüyolarını yeniden ister', async () => {
+it('şirket sekmesi klavyeyle yeniden denenince odağı sekme panelinde tutar', async () => {
   search
     .mockRejectedValueOnce(new Error('network failure'))
     .mockResolvedValueOnce({ ok: true, data: bank() });
-  const { user } = renderUi(<CompanyQuestionCards companyId="a" />);
-  await user.click(await screen.findByRole('button', { name: 'Tekrar dene' }));
+  const { user } = renderUi(
+    <div role="tabpanel" aria-label="Mülakat tüyoları" tabIndex={0}>
+      <CompanyQuestionCards companyId="a" />
+    </div>,
+  );
+  const retry = await screen.findByRole('button', { name: 'Tekrar dene' });
+  retry.focus();
+  await user.keyboard('{Enter}');
   expect(await screen.findByText('Henüz gösterilebilecek tüyo yok.')).toBeVisible();
   expect(search).toHaveBeenLastCalledWith({ companyId: 'a' });
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.getByRole('tabpanel', { name: 'Mülakat tüyoları' })).toHaveFocus(),
+  );
 });
