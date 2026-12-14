@@ -31,8 +31,8 @@ import { evaluateAccess } from '../rules/authorization';
 import { normalizeName } from '../rules/dictionary';
 import { monthRange } from '../rules/appointmentSlots';
 import { computeMentorAvailability } from '../rules/mentorAvailability';
-import { rankSimilar, type PathItem, type PathSignals } from '../rules/similarity';
-import { slotsByMentor, slotsOf, viewerBusyOf } from './appointment-slots';
+import { rankSimilar, scoreSimilarity, type PathItem, type PathSignals } from '../rules/similarity';
+import { slotsByMentor, slotsOf, viewerBusyOf, type SlotMentor } from './appointment-slots';
 import { contactableAmong, pendingContactTargets } from './contactRequest';
 import { emitEvent, subjectFromActor, usedFilterKeys } from './event';
 import { messageableAmong } from './messaging';
@@ -275,21 +275,40 @@ async function openRequestsOf(
   return new Map(rows.map((row) => [row.mentorId, row.id]));
 }
 
+/**
+ * Mentor başına bakanın göreceği ilk açık saat (yoksa `null`); kendi randevuları dolu sayılır. Toplu: sorgu sayısı
+ * mentor sayısıyla büyümez, ilk saat bulununca o mentorun takvim üretimi durur.
+ */
+async function nextSlotsOf(
+  db: PrismaClient,
+  viewerId: string,
+  mentors: readonly SlotMentor[],
+  now: Date,
+  modes?: SearchMentorsFilter['meetingModes'],
+): Promise<Map<string, Date | null>> {
+  if (mentors.length === 0) return new Map();
+  const viewerBusy = await viewerBusyOf(db, viewerId, now);
+  const slots = await slotsByMentor(db, mentors, now, { viewerBusy, modes, limit: 1 });
+  return new Map(
+    mentors.map(({ userId }) => [userId, slots.get(userId)!.slots[0]?.startsAt ?? null]),
+  );
+}
+
 async function loadCards(
   deps: MentorDirectoryDeps,
   viewerId: string,
   universityIds: string[],
   mentorIds: string[],
   now: Date,
-  knownUsed?: Map<string, number>,
-  knownBusy?: Awaited<ReturnType<typeof viewerBusyOf>>,
+  // Çağıranın bu istekte zaten hesapladıkları yeniden sorgulanmaz.
+  known: { used?: Map<string, number>; nextSlots?: Map<string, Date | null> } = {},
 ): Promise<MentorCard[]> {
   if (mentorIds.length === 0) return [];
   const rows = await deps.db.mentorProfile.findMany({
     where: { userId: { in: mentorIds } },
     select: cardSelect(universityIds),
   });
-  const used = knownUsed ?? (await countsOf(deps)(deps.db, mentorIds, now));
+  const used = known.used ?? (await countsOf(deps)(deps.db, mentorIds, now));
   const photos = await photoSources(deps.db, mentorIds, { universities: universityIds }, now);
   // "Mesaj gönder" yalnız bakan kişinin gerçekten yazabildiği mentorda görünür (profildeki kararla aynı).
   const messageable = await messageableAmong(deps.db, viewerId, mentorIds, now);
@@ -297,10 +316,8 @@ async function loadCards(
   const contactable = await contactableAmong(deps.db, mentorIds);
   const contactPending = await pendingContactTargets(deps.db, viewerId, mentorIds);
   const ratings = await mentorRatings(deps.db, mentorIds);
-  // Sayfadaki bütün mentorlar için tek toplu hesap: sorgu sayısı mentor sayısıyla büyümez. Mentor başına ilk saat
-  // bulununca takvim üretimi durur (şirket sayfası bütün mentorları birlikte ister).
-  const viewerBusy = knownBusy ?? (await viewerBusyOf(deps.db, viewerId, now));
-  const slots = await slotsByMentor(deps.db, rows, now, { viewerBusy, limit: 1 });
+  // Sayfadaki bütün mentorlar için tek toplu hesap (şirket sayfası bütün mentorları birlikte ister).
+  const nextSlots = known.nextSlots ?? (await nextSlotsOf(deps.db, viewerId, rows, now));
   const byId = new Map(rows.map((row) => [row.userId, row]));
   // Yarışta görünürlüğü kaybeden (üyeliği kapanan vb.) mentor kartı düşer.
   return mentorIds.flatMap((id) => {
@@ -308,7 +325,7 @@ async function loadCards(
     return row && row.user.memberships.length > 0
       ? [
           {
-            ...toCard(row, used.get(id) ?? 0, now, slots.get(id)!.slots[0]?.startsAt ?? null),
+            ...toCard(row, used.get(id) ?? 0, now, nextSlots.get(id) ?? null),
             acceptsMessages: messageable.has(id),
             acceptsContactRequests: contactable.has(id),
             contactRequestPending: contactPending.has(id),
@@ -380,7 +397,7 @@ export async function searchMentors(
 
   let ids = candidates.map((candidate) => candidate.userId);
   let used: Map<string, number> | undefined;
-  let viewerBusy: Awaited<ReturnType<typeof viewerBusyOf>> | undefined;
+  let nextSlots: Map<string, Date | null> | undefined;
   if (filter.onlyAvailable) {
     // Kapasite doluluğu veritabanı süzgecinde yoktur: tüm adaylar için sayılır, dolu olan düşer.
     used = await countsOf(deps)(deps.db, ids, now);
@@ -394,16 +411,18 @@ export async function searchMentors(
           now,
         }).available,
     );
-    // Toplam ve sayfalama, kartla aynı ilk açık saat hesabından sonra belirlenir (bakanın kendi randevuları dolu sayılır).
-    viewerBusy = await viewerBusyOf(deps.db, actor.userId, now);
-    const slots = available.length
-      ? await slotsByMentor(deps.db, available, now, { viewerBusy, limit: 1 })
-      : null;
-    ids = available.flatMap(({ userId }) => (slots?.get(userId)?.slots.length ? [userId] : []));
+    // Toplam ve sayfalama, kartta görünecek ilk açık saatten sonra belirlenir. Biçim de süzülüyorsa saat o biçimde
+    // açık olmalı: profildeki biçim yetmez, müsaitlik kuralı tek biçimle sınırlı olabilir.
+    const first = await nextSlotsOf(deps.db, actor.userId, available, now, filter.meetingModes);
+    nextSlots = first;
+    ids = available.flatMap(({ userId }) => (first.get(userId) ? [userId] : []));
   }
   const start = (filter.page - 1) * filter.pageSize;
   const pageIds = ids.slice(start, start + filter.pageSize);
-  const items = await loadCards(deps, actor.userId, universityIds, pageIds, now, used, viewerBusy);
+  const items = await loadCards(deps, actor.userId, universityIds, pageIds, now, {
+    used,
+    nextSlots,
+  });
   emitEvent(
     deps.db,
     actor.userId,
@@ -553,18 +572,33 @@ async function availableCandidates(
 }
 
 /**
- * En çok `SIMILAR_MENTORS_MAX` MÜSAİT mentor, gerekçe etiketleriyle (`rules/similarity`). Aday havuzu görünür
- * mentorlardır (dizinle aynı görünürlük); arayanın etiket/sektör/bölüm işaretleriyle örtüşenler seçilir.
+ * En çok `SIMILAR_MENTORS_MAX` mentor, gerekçe etiketleriyle (`rules/similarity`). Aday havuzu görünür ve müsait
+ * mentorlardır (dizinle aynı görünürlük); arayanın etiket/sektör/bölüm işaretleriyle örtüşenlerden yalnız arayanın
+ * randevu formunda seçilebilir saati görünecek olanlar kalır.
  */
 export async function getSimilarMentors(
   deps: MentorDirectoryDeps,
   actor: Actor,
 ): Promise<SimilarMentors> {
-  const { now, universityIds, viewerSignals, used, signals } = await availableCandidates(
+  const { now, universityIds, viewerSignals, used, signals, pool } = await availableCandidates(
     deps,
     actor,
+    { user: { availabilityRules: { some: {} } } },
   );
-  const ranked = rankSimilar(viewerSignals, signals, SIMILAR_MENTORS_MAX);
+  // Saat hesabı yalnız örtüşen adaylara yapılır; puan aday başına bağımsızdır, sıra ve kesme sonra gelir.
+  const matching = signals.filter((row) => scoreSimilarity(viewerSignals, row.signals));
+  const byId = new Map(pool.map((row) => [row.userId, row]));
+  const nextSlots = await nextSlotsOf(
+    deps.db,
+    actor.userId,
+    matching.map((row) => byId.get(row.id)!),
+    now,
+  );
+  const ranked = rankSimilar(
+    viewerSignals,
+    matching.filter((row) => nextSlots.get(row.id)),
+    SIMILAR_MENTORS_MAX,
+  );
   const cards = new Map(
     (
       await loadCards(
@@ -573,7 +607,7 @@ export async function getSimilarMentors(
         universityIds,
         ranked.map((match) => match.id),
         now,
-        used,
+        { used, nextSlots },
       )
     ).map((card) => [card.userId, card]),
   );
@@ -615,15 +649,19 @@ export async function getSuggestedMentors(
   const byId = new Map(pool.map((row) => [row.userId, row]));
   const viewerBusy = await viewerBusyOf(deps.db, actor.userId, now);
   const ids: string[] = [];
+  const nextSlots = new Map<string, Date>();
   for (const id of [...similar, ...others].slice(0, SUGGESTION_CHECK_MAX)) {
-    if ((await slotsOf(deps.db, byId.get(id)!, now, { viewerBusy })).slots.length) ids.push(id);
+    const first = (await slotsOf(deps.db, byId.get(id)!, now, { viewerBusy })).slots[0];
+    if (first) {
+      ids.push(id);
+      nextSlots.set(id, first.startsAt);
+    }
     if (ids.length === SUGGESTED_MENTORS_MAX) break;
   }
   const cards = new Map(
-    (await loadCards(deps, actor.userId, universityIds, ids, now, used, viewerBusy)).map((card) => [
-      card.userId,
-      card,
-    ]),
+    (await loadCards(deps, actor.userId, universityIds, ids, now, { used, nextSlots })).map(
+      (card) => [card.userId, card],
+    ),
   );
   return suggestedMentorsSchema.parse({ items: ids.flatMap((id) => cards.get(id) ?? []) });
 }

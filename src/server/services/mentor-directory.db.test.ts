@@ -742,6 +742,50 @@ describe('müsaitlik', () => {
     expect(theirs.items[0]?.nextSlotAt).toEqual(new Date('2030-06-18T07:00:00Z'));
   });
 
+  it('biçim ve yalnız-müsait birlikteyken saat seçilen biçimde açık olmalı; karttaki ilk saat de o biçimdendir', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const at = async (
+      rules: { weekday: number; startMinute: number; mode: 'ONLINE' | 'IN_PERSON' | null }[],
+    ) => {
+      const id = await mentor({
+        departmentId: scope.deptA1,
+        meetingModes: ['ONLINE', 'IN_PERSON'],
+      });
+      for (const rule of rules)
+        await db.availabilityRule.create({
+          data: { mentorId: id, ...rule, endMinute: rule.startMinute + 30 },
+        });
+      return id;
+    };
+    // Salı 10:00 ve çarşamba 14:00 (İstanbul).
+    const onlineOnly = await at([{ weekday: 2, startMinute: 600, mode: 'ONLINE' }]);
+    const anyMode = await at([{ weekday: 2, startMinute: 600, mode: null }]);
+    const split = await at([
+      { weekday: 2, startMinute: 600, mode: 'ONLINE' },
+      { weekday: 3, startMinute: 840, mode: 'IN_PERSON' },
+    ]);
+    const tuesday = new Date('2030-06-18T07:00:00Z');
+    const wednesday = new Date('2030-06-19T11:00:00Z');
+    const slotsOfPage = async (filter: SearchMentorsInput) => {
+      const page = await search(viewer, filter);
+      expect(page.total).toBe(page.items.length);
+      return Object.fromEntries(page.items.map((card) => [card.userId, card.nextSlotAt]));
+    };
+
+    expect(await slotsOfPage({ meetingModes: ['IN_PERSON'], onlyAvailable: true })).toEqual({
+      [anyMode]: tuesday,
+      [split]: wednesday,
+    });
+    const everyone = { [onlineOnly]: tuesday, [anyMode]: tuesday, [split]: tuesday };
+    expect(await slotsOfPage({ meetingModes: ['ONLINE'], onlyAvailable: true })).toEqual(everyone);
+    expect(
+      await slotsOfPage({ meetingModes: ['ONLINE', 'IN_PERSON'], onlyAvailable: true }),
+    ).toEqual(everyone);
+    // Biçim süzgeci tek başına profildeki biçimlere bakar (eski davranış).
+    expect(await slotsOfPage({ meetingModes: ['IN_PERSON'] })).toEqual(everyone);
+  });
+
   it('“müsait değilim” modundaki mentor yalnız-müsait listesinde çıkmaz; süresi dolan çıkar; genel listede kalır', async () => {
     const viewer = await member();
     const free = await mentor();
@@ -1073,11 +1117,15 @@ describe('getSimilarMentors', () => {
       { kind: 'SKILL', slug: skillSlug, label: 'SQL' },
       { kind: 'GOAL', slug: 'internship' },
     ]);
+    await openHours(strong);
     const medium = await mentor({ departmentId: scope.deptA1 });
+    await openHours(medium);
     await attachTags(medium, [{ kind: 'INTEREST', slug: 'software' }]);
     const weak = await mentor({ departmentId: scope.deptA1 });
+    await openHours(weak);
     await attachTags(weak, [{ kind: 'GOAL', slug: 'internship' }]); // yalnız hedef + bölüm: öneri değil
     const unrelated = await mentor({ departmentId: scope.deptA1 });
+    await openHours(unrelated);
     await attachTags(unrelated, [{ kind: 'INTEREST', slug: 'marketing' }]);
 
     const result = await similar(viewer);
@@ -1097,6 +1145,7 @@ describe('getSimilarMentors', () => {
 
     for (let index = 0; index < 8; index += 1) {
       const extra = await mentor({ departmentId: scope.deptA1 });
+      await openHours(extra);
       await attachTags(extra, [{ kind: 'INTEREST', slug: 'data' }]);
     }
     expect((await similar(viewer)).items).toHaveLength(SIMILAR_MENTORS_MAX);
@@ -1106,6 +1155,7 @@ describe('getSimilarMentors', () => {
     const { scope, viewer } = await scene();
     const make = async (options: MentorOptions = {}) => {
       const id = await mentor({ departmentId: scope.deptA1, ...options });
+      await openHours(id);
       await attachTags(id, [{ kind: 'INTEREST', slug: 'data' }]);
       return id;
     };
@@ -1116,6 +1166,7 @@ describe('getSimilarMentors', () => {
     await db.user.update({ where: { id: suspended }, data: { banned: true } });
     const inactive = await make({ isActive: false });
     const foreign = await mentor({ departmentId: other.deptA1 });
+    await openHours(foreign);
     await attachTags(foreign, [{ kind: 'INTEREST', slug: 'data' }]);
     const result = await similar(viewer, { approvedCounts: async () => new Map([[full, 1]]) });
     expect(result.items.map((entry) => entry.mentor.userId)).toEqual([ok]);
@@ -1127,9 +1178,62 @@ describe('getSimilarMentors', () => {
     expect((await similar(selfMentor)).items.map((e) => e.mentor.userId)).not.toContain(selfMentor);
   });
 
+  it('yalnız bakana açık saati görünen mentor önerilir; kapasitesi boş olsa da saati olmayan gelmez', async () => {
+    const { scope, viewer } = await scene();
+    const make = async () => {
+      const id = await mentor({ departmentId: scope.deptA1 });
+      await attachTags(id, [{ kind: 'INTEREST', slug: 'data' }]);
+      return id;
+    };
+    // Haftada tek saat: salı 10:00. Ufukta üç salı vardır (18.06, 25.06, 02.07).
+    const oneHour = (mentorId: string) =>
+      db.availabilityRule.create({
+        data: { mentorId, weekday: 2, startMinute: 600, endMinute: 630, mode: null },
+      });
+    const book = (mentorId: string, menteeId: string, iso: string) =>
+      db.appointment.create({
+        data: {
+          mentorId,
+          menteeId,
+          status: 'CONFIRMED',
+          startsAt: new Date(iso),
+          endsAt: new Date(new Date(iso).getTime() + 30 * 60_000),
+          mode: 'ONLINE',
+          decidedAt: NOW,
+          expiresAt: new Date(NOW.getTime() + DAY),
+        },
+      });
+    const open = await make();
+    await openHours(open);
+    const noRules = await make();
+    const booked = await make();
+    await oneHour(booked);
+    for (const iso of ['2030-06-18', '2030-06-25', '2030-07-02'])
+      await book(booked, await member(scope.deptA1), `${iso}T07:00:00Z`);
+    // Kalan tek saati bakanın başka mentorla randevusuna denk gelen.
+    const mineClashes = await make();
+    await oneHour(mineClashes);
+    for (const iso of ['2030-06-25', '2030-07-02'])
+      await book(mineClashes, await member(scope.deptA1), `${iso}T07:00:00Z`);
+    await book(await mentor({ departmentId: scope.deptA1 }), viewer, '2030-06-18T07:00:00Z');
+
+    const result = await similar(viewer);
+    expect(result.items.map((entry) => entry.mentor.userId)).toEqual([open]);
+    expect(result.items[0]!.mentor.nextSlotAt).toBeInstanceOf(Date);
+    for (const hidden of [noRules, booked, mineClashes])
+      expect(JSON.stringify(result)).not.toContain(hidden);
+    // Aynı mentor, saati başkasının randevusuyla çakışmayan bakana önerilir.
+    const otherViewer = await member(scope.deptA1);
+    await attachTags(otherViewer, [{ kind: 'INTEREST', slug: 'data' }]);
+    expect((await similar(otherViewer)).items.map((entry) => entry.mentor.userId)).toContain(
+      mineClashes,
+    );
+  });
+
   it('gerekçede yalnız ortak öğeler görünür; adayın başka etiketi/becerisi sızmaz', async () => {
     const { scope, viewer, skillSlug } = await scene();
     const candidate = await mentor({ departmentId: scope.deptA1 });
+    await openHours(candidate);
     await attachTags(candidate, [
       { kind: 'INTEREST', slug: 'data' },
       { kind: 'INTEREST', slug: 'cybersecurity' },
@@ -1710,6 +1814,57 @@ describe('kartta en yakın saat (kart 631)', () => {
         [someoneElses, false],
       ]),
     );
+  });
+
+  it('yalnız-müsait dizin ve "Sana benzer" ilk saati istek başına bir kez, toplu hesaplar', async () => {
+    const measured = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL_TEST! }),
+      log: [{ emit: 'event', level: 'query' }],
+    });
+    let total = 0;
+    let ruleReads = 0;
+    measured.$on('query', (event) => {
+      if (event.query.includes('"Event"')) return;
+      total += 1;
+      if (event.query.startsWith('SELECT "public"."AvailabilityRule".')) ruleReads += 1;
+    });
+    const measure = async (size: number) => {
+      const scope = await createInstitution(db);
+      const viewer = await member(scope.deptA1);
+      await attachTags(viewer, [{ kind: 'INTEREST', slug: 'data' }]);
+      for (let index = 0; index < size; index += 1) {
+        const id = await mentor({ departmentId: scope.deptA1 });
+        await hours(id);
+        await attachTags(id, [{ kind: 'INTEREST', slug: 'data' }]);
+      }
+      const actor = await actorOf(viewer);
+      const deps = { db: measured, now: () => NOW };
+      const run = async (request: () => Promise<number>) => {
+        await settleEvents();
+        total = 0;
+        ruleReads = 0;
+        expect(await request()).toBe(Math.min(size, SIMILAR_MENTORS_MAX));
+        await settleEvents();
+        expect(ruleReads).toBe(1);
+        return total;
+      };
+      return {
+        directory: await run(async () => {
+          const page = await searchMentors(
+            deps,
+            actor,
+            searchMentorsSchema.parse({ onlyAvailable: true, pageSize: SIMILAR_MENTORS_MAX }),
+          );
+          return page.items.length;
+        }),
+        similar: await run(async () => (await getSimilarMentors(deps, actor)).items.length),
+      };
+    };
+    try {
+      expect(await measure(20)).toEqual(await measure(5));
+    } finally {
+      await measured.$disconnect();
+    }
   });
 
   it('dizinin sorgu sayısı mentor sayısıyla büyümez (1 ve 20 mentor)', async () => {
