@@ -194,6 +194,36 @@ describe('mentor kartı', () => {
     },
   );
 
+  it.each([
+    ['ileti bağlantısı var', true],
+    ['ileti bağlantısı yok', false],
+  ])(
+    'bekleyen talepte talep düğmesi tam satırdır, altında yarım kalan hücre olmaz (%s)',
+    (_, acceptsMessages) => {
+      renderUi(
+        <MentorCard
+          mentor={mentor({
+            openRequestId: 'r1',
+            acceptsMessages,
+            acceptsContactRequests: false,
+          })}
+        />,
+      );
+      const pending = screen.getByRole('link', { name: /^İsteğin yanıt bekliyor/ });
+      expect(pending).toHaveClass('col-span-2');
+      expect(pending).not.toHaveClass('sm:col-span-1');
+      const profile = screen.getByRole('link', { name: /^Profili gör/ });
+      const message = screen.queryByRole('link', { name: /^Mesaj gönder/ });
+      if (message) {
+        expect(message).not.toHaveClass('sm:col-span-2');
+        expect(profile).not.toHaveClass('col-span-2');
+      } else {
+        expect(profile).toHaveClass('col-span-2');
+        expect(profile).not.toHaveClass('sm:col-span-1');
+      }
+    },
+  );
+
   describe.each([
     ['saati açık', {}],
     ['saati yok', { nextSlotAt: null }],

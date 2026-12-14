@@ -195,7 +195,8 @@ export function MentorCard({
           return (
             <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
               <p className="col-span-2 text-sm text-fg">{slotLine}</p>
-              {pendingLink(primary)}
+              {/* Uzun yazı yarım sütunda iki satıra kırılıyordu: her genişlikte tam satır. */}
+              {pendingLink(cn(buttonClasses({}), 'col-span-2 w-full'))}
               {canBook && (
                 <Link
                   className={primary}
@@ -217,7 +218,8 @@ export function MentorCard({
                     : cn(
                         buttonClasses({ variant: 'secondary' }),
                         'w-full',
-                        !reachLink && 'col-span-2 sm:col-span-1',
+                        // Yanında ileti bağlantısı yoksa satırı doldurur; geniş ekranda birincil düğmenin yanında durur.
+                        !reachLink && (pending ? 'col-span-2' : 'col-span-2 sm:col-span-1'),
                       )
                 }
                 href={profileHref}
@@ -228,7 +230,9 @@ export function MentorCard({
               {reachLink && (
                 <Link
                   className={cn(
-                    'press-control inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4 sm:col-span-2',
+                    'press-control inline-flex min-h-11 items-center justify-center rounded-control px-3 text-sm font-semibold text-primary underline underline-offset-4',
+                    // Bekleyen talepte "Profili gör" ile aynı satırda kalır; yoksa geniş ekranda alt satıra iner.
+                    !pending && 'sm:col-span-2',
                     profileFirst && 'col-span-2',
                   )}
                   href={reachLink.href}
