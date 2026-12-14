@@ -1570,3 +1570,15 @@ rolü de dolu sayar, istek ve onay da sunucuda reddeder.
   `APPOINTMENT_MENTEE_BUSY` alır (reddedilebilir).
 - **İstek sahibine neden söylenmez:** mentorun kendi aldığı randevu yüzünden reddedilen istek `APPOINTMENT_SLOT_TAKEN`
   alır; başkasının takvimi açılmaz.
+
+## 2026-12-15 · "Müsait" süzgeci biçime, "Sana benzer" açık saate bakar
+
+"Yüz yüze" ile "Yalnız müsait olanlar" birlikte seçiliyken, yüz yüzeyi profilinde açmış ama açık saatleri yalnız
+çevrimiçi olan mentor da listeleniyordu; "Sana benzer" de aylık kapasitesi boş ama seçilebilir saati olmayan mentoru
+öneriyordu. İkisi de tıklayanı istediğini alamayacağı forma götürüyordu.
+
+- Biçim ve "yalnız müsait" birlikteyken saat o biçimde açık olmalıdır (biçimi boş kural profildeki bütün biçimlere
+  açıktır); karttaki ilk saat de o biçimdendir. Biçim süzgeci tek başına profildeki biçimlere bakmayı sürdürür: liste
+  o durumda müsaitlik iddiası taşımaz, kart her biçimdeki en yakın saati gösterir.
+- "Sana benzer" yalnız bakanın formunda seçilebilir saat görecek mentoru önerir; sayı beşin altına inebilir.
+- İlk saat istek başına bir kez, toplu hesaplanır ve kartlar onu yeniden kullanır.
