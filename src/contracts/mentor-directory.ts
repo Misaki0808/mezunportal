@@ -188,8 +188,11 @@ export const mentorCardSchema = z
     /** Randevu formunda şu an seçilebilecek en yakın saat (`services/appointment-slots`); yoksa `null`. */
     nextSlotAt: z.date().nullable(),
     cvReviewEnabled: z.boolean(),
-    /** Mentor mesaj isteği alıyor mu (kart 582); yoksa "Mesaj gönder" düğmesi çizilmez. Bilinmiyorsa (alan yok) düğme çıkmaz. */
+    /** Bakan kişi bu mentora şu an yazabiliyor mu (`messaging.getMessageTarget` kararı: engel, istek modu, mevcut
+     *  sohbet, randevu); değilse "Mesaj gönder" düğmesi çizilmez. Bilinmiyorsa (alan yok) düğme çıkmaz. */
     acceptsMessages: z.boolean().optional(),
+    /** Bakan kişinin bu mentorda yanıt bekleyen (süresi dolmamış) randevu talebi; varsa "Randevu iste" yerine ona gidilir. */
+    openRequestId: z.string().optional(),
     ratingSummary: z
       .object({ average: z.number(), count: z.number().int().min(3) })
       .nullable()
@@ -294,6 +297,8 @@ export const mentorEntryPointsSchema = z
     availability: mentorAvailabilitySchema.optional(),
     /** Randevu girişi açıksa en yakın seçilebilir saat. */
     nextSlotAt: z.date().optional(),
+    /** Bakan kişinin bu mentorda yanıt bekleyen randevu talebi (karttaki alanla aynı kural). */
+    openRequestId: z.string().optional(),
     ratingSummary: z
       .object({ average: z.number(), count: z.number().int().min(3) })
       .nullable()

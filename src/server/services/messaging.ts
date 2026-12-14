@@ -145,10 +145,15 @@ const REACHABLE_SELECT = {
 /** Etkin hesap ve doğrulanmış etkin üyelik: yazılabilir alıcı. Aksi halde `null` (neden ayrımı yapılmaz). */
 async function loadReachable(tx: Tx, userId: string, now: Date) {
   const user = await tx.user.findUnique({ where: { id: userId }, select: REACHABLE_SELECT });
-  if (!user || accountStatusOf(user, now) !== 'ACTIVE' || user.memberships.length === 0)
-    return null;
-  return user;
+  return user && isReachable(user, now) ? user : null;
 }
+
+type ReachableRow = Prisma.UserGetPayload<{ select: typeof REACHABLE_SELECT }>;
+const isReachable = (user: ReachableRow, now: Date) =>
+  accountStatusOf(user, now) === 'ACTIVE' && user.memberships.length > 0;
+
+/** İstek gerektirmeyen randevu bağı. */
+const TIED_STATUSES = ['CONFIRMED', 'COMPLETED'] as const;
 
 async function blockedEitherWay(tx: Tx, a: string, b: string): Promise<boolean> {
   const row = await tx.messageBlock.findFirst({
@@ -167,7 +172,7 @@ async function blockedEitherWay(tx: Tx, a: string, b: string): Promise<boolean> 
 async function hasAppointment(tx: Tx, a: string, b: string): Promise<boolean> {
   const row = await tx.appointment.findFirst({
     where: {
-      status: { in: ['CONFIRMED', 'COMPLETED'] },
+      status: { in: [...TIED_STATUSES] },
       OR: [
         { mentorId: a, menteeId: b },
         { mentorId: b, menteeId: a },
@@ -720,6 +725,72 @@ export async function markConversationRead(
   return { lastReadPosition: rows[0].lastReadPosition };
 }
 
+const startFactsOf = (
+  userId: string,
+  existing: { status: ConversationFacts['status']; initiatorId: string; decidedAt: Date | null },
+): ConversationFacts => ({
+  status: existing.status,
+  initiatedByMe: existing.initiatorId === userId,
+  decidedAt: existing.decidedAt,
+});
+
+/**
+ * `getMessageTarget` kararının toplu hali (dizin kartları): izleyicinin bu kişilerden şu an yazabildikleri. Sorgu sayısı
+ * kişi sayısıyla büyümez.
+ */
+export async function messageableAmong(
+  db: Db | Tx,
+  userId: string,
+  targetIds: readonly string[],
+  now: Date,
+): Promise<Set<string>> {
+  const ids = targetIds.filter((id) => id !== userId);
+  if (ids.length === 0) return new Set();
+  const targets = await db.user.findMany({ where: { id: { in: ids } }, select: REACHABLE_SELECT });
+  const blocks = await db.messageBlock.findMany({
+    where: {
+      OR: [
+        { blockerId: userId, blockedId: { in: ids } },
+        { blockerId: { in: ids }, blockedId: userId },
+      ],
+    },
+    select: { blockerId: true, blockedId: true },
+  });
+  const blocked = new Set(blocks.flatMap((row) => [row.blockerId, row.blockedId]));
+  const conversations = await db.conversation.findMany({
+    where: { pairKey: { in: ids.map((id) => pairKeyOf(userId, id)) } },
+    select: { pairKey: true, status: true, initiatorId: true, decidedAt: true },
+  });
+  const conversationOf = new Map(conversations.map((row) => [row.pairKey, row]));
+  const appointments = await db.appointment.findMany({
+    where: {
+      status: { in: [...TIED_STATUSES] },
+      OR: [
+        { menteeId: userId, mentorId: { in: ids } },
+        { mentorId: userId, menteeId: { in: ids } },
+      ],
+    },
+    select: { mentorId: true, menteeId: true },
+  });
+  const tied = new Set(appointments.flatMap((row) => [row.mentorId, row.menteeId]));
+  return new Set(
+    targets
+      .filter((target) => {
+        if (!isReachable(target, now) || blocked.has(target.id)) return false;
+        const existing = conversationOf.get(pairKeyOf(userId, target.id));
+        return (
+          decideStart({
+            existing: existing ? startFactsOf(userId, existing) : null,
+            appointment: tied.has(target.id),
+            recipientAcceptsRequests: target.messageRequestsOpen,
+            now,
+          }) !== 'UNAVAILABLE'
+        );
+      })
+      .map((target) => target.id),
+  );
+}
+
 /**
  * "Mesaj gönder" düğmesinin ön bilgisi. Erişilemeyen, engelli ya da istek almayan kişi aynı `UNAVAILABLE` yanıtını verir (ad dönmez).
  * Görünür bir sohbet varsa o sohbete yönlendirilir; reddedilmiş istekte bekleme süresi dolduysa yeniden istek mümkündür.
@@ -741,13 +812,7 @@ export async function getMessageTarget(
     select: { id: true, status: true, initiatorId: true, decidedAt: true },
   });
   const decision = decideStart({
-    existing: existing
-      ? {
-          status: existing.status,
-          initiatedByMe: existing.initiatorId === userId,
-          decidedAt: existing.decidedAt,
-        }
-      : null,
+    existing: existing ? startFactsOf(userId, existing) : null,
     appointment: await hasAppointment(db, userId, target.id),
     recipientAcceptsRequests: target.messageRequestsOpen,
     now,

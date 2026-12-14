@@ -770,6 +770,7 @@
       "contact": "İletişim iste",
       "message": "Mesaj gönder",
       "appointment": "Randevu iste",
+      "pending": "İsteğin yanıt bekliyor",
       "skillsLabel": "Beceriler",
       "topicsLabel": "İlgi alanları"
     },

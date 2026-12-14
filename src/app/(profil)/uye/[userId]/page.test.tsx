@@ -111,6 +111,7 @@ it.each([
       appointment: { available: availability.available, reason: availability.reason },
       cvReview: { available: false, reason: 'CV_REVIEW_DISABLED' },
       availability,
+      ...(availability.available ? { nextSlotAt: new Date('2030-06-18T11:00:00Z') } : {}),
     },
   });
   renderUi(await Page({ params: Promise.resolve({ userId: 'mentor' }) }));
@@ -158,3 +159,47 @@ it('randevu açıkken en yakın saat düğmenin üstünde yazar', async () => {
   const button = screen.getByRole('link', { name: 'Randevu iste' });
   expect(line.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
+
+it('açık saati olmayan mentorun profilinde "Müsait" rozeti çizilmez', async () => {
+  mocks.entry.mockResolvedValue({
+    ok: true,
+    data: {
+      contact: { available: true, reason: null },
+      appointment: { available: false, reason: 'NO_OPEN_SLOT' },
+      cvReview: { available: false, reason: 'CV_REVIEW_DISABLED' },
+      availability: { available: true, reason: null, pausedUntil: null },
+    },
+  });
+  renderUi(await Page({ params: Promise.resolve({ userId: 'mentor' }) }));
+  expect(screen.queryByText('Müsait')).not.toBeInTheDocument();
+  expect(screen.getByText('Şu an açık saati yok.')).toBeVisible();
+});
+
+it.each([
+  ['boş saati kalan', { available: true, reason: null }],
+  ['boş saati kalmayan', { available: false, reason: 'NO_OPEN_SLOT' }],
+])(
+  'bekleyen talepte profil talebe götürür; mesaj ve iletişim ikincildir (%s)',
+  async (_, appointment) => {
+    mocks.messageTarget.mockResolvedValue({ ok: true, data: { mode: 'REQUEST' } });
+    mocks.profile.mockResolvedValue({ ok: true, data: { displayName: 'Mert' } });
+    mocks.entry.mockResolvedValue({
+      ok: true,
+      data: {
+        contact: { available: true, reason: null },
+        appointment,
+        cvReview: { available: false, reason: 'CV_REVIEW_DISABLED' },
+        openRequestId: 'r1',
+      },
+    });
+    renderUi(await Page({ params: Promise.resolve({ userId: 'mentor' }) }));
+    const pending = screen.getByRole('link', { name: 'İsteğin yanıt bekliyor' });
+    expect(pending).toHaveAttribute('href', '/randevular/r1');
+    expect(pending.className).toContain('bg-primary');
+    expect(screen.queryByRole('link', { name: 'Randevu iste' })).toBeNull();
+    expect(screen.getByRole('link', { name: /Mert/ }).className).not.toContain('bg-primary');
+    expect(screen.getByRole('link', { name: 'İletişim iste' }).className).not.toContain(
+      'bg-primary',
+    );
+  },
+);

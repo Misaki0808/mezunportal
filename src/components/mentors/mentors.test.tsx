@@ -198,6 +198,55 @@ describe('mentor kartı', () => {
     expect(screen.getByRole('link', { name: /^Profili gör/ })).toHaveClass('bg-primary');
   });
 
+  it.each([false, true])(
+    'saati olmayan mentorda "Müsait" rozeti çizilmez (kompakt: %s)',
+    (compact) => {
+      const view = renderUi(<MentorCard mentor={mentor()} compact={compact} />);
+      expect(screen.getByText('Müsait')).toBeVisible();
+      view.unmount();
+      renderUi(<MentorCard mentor={mentor({ nextSlotAt: null })} compact={compact} />);
+      expect(screen.queryByText('Müsait')).toBeNull();
+      expect(screen.getByText('Şu an açık saati yok')).toBeVisible();
+    },
+  );
+
+  it.each([
+    ['boş saati kalan', new Date('2030-06-18T11:00:00Z')],
+    ['boş saati kalmayan', null],
+  ])(
+    'bekleyen talepte "Randevu iste" yerine talebe giden birincil bağlantı gelir (%s)',
+    (_, nextSlotAt) => {
+      renderUi(
+        <MentorCard mentor={mentor({ openRequestId: 'r1', nextSlotAt, acceptsMessages: true })} />,
+      );
+      const pending = screen.getByRole('link', { name: /^İsteğin yanıt bekliyor/ });
+      expect(pending).toHaveAttribute('href', '/randevular/r1');
+      expect(filled()).toEqual([pending]);
+      expect(screen.queryByRole('link', { name: /^Randevu iste/ })).toBeNull();
+      expect(screen.getByRole('link', { name: /^Mesaj gönder/ })).not.toHaveClass('bg-primary');
+    },
+  );
+
+  it('kompakt ve dolu mentor kartında da bekleyen talebe gidilir', () => {
+    const view = renderUi(<MentorCard mentor={mentor({ openRequestId: 'r1' })} compact />);
+    expect(filled()).toEqual([screen.getByRole('link', { name: /^İsteğin yanıt bekliyor/ })]);
+    expect(screen.queryByRole('link', { name: /^Randevu iste/ })).toBeNull();
+    view.unmount();
+    renderUi(
+      <MentorCard
+        mentor={mentor({
+          openRequestId: 'r1',
+          nextSlotAt: null,
+          availability: { available: false, reason: 'CAPACITY_FULL', pausedUntil: null },
+        })}
+      />,
+    );
+    expect(screen.getByRole('link', { name: /^İsteğin yanıt bekliyor/ })).toHaveAttribute(
+      'href',
+      '/randevular/r1',
+    );
+  });
+
   it('ara veren mentorda saat satırı yazılmaz (rozet zaten söyler)', () => {
     renderUi(
       <MentorCard

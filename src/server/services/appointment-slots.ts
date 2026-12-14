@@ -53,15 +53,26 @@ async function fullMonthsOf(tx: Tx, mentors: readonly SlotMentor[], now: Date) {
   return full;
 }
 
+function byMentor<T extends { mentorId: string }>(rows: readonly T[]) {
+  const grouped = new Map<string, T[]>();
+  for (const row of rows) {
+    const list = grouped.get(row.mentorId);
+    if (list) list.push(row);
+    else grouped.set(row.mentorId, [row]);
+  }
+  return grouped;
+}
+
 /**
  * Randevu formunun gördüğü seçilebilir saatler: kurallar, açık randevular, kapasite ve ufuk. Toplu çalışır (dizin
- * kartları): sorgu sayısı mentor sayısıyla büyümez.
+ * kartları): sorgu sayısı mentor sayısıyla büyümez. `limit` verilirse mentor başına yalnız o kadar en yakın saat üretilir.
  */
 export async function slotsByMentor(
   tx: Tx,
   mentors: readonly SlotMentor[],
   now: Date,
   excludeBusy = true,
+  limit?: number,
 ) {
   const ids = mentors.map((mentor) => mentor.userId);
   const rules = await tx.availabilityRule.findMany({ where: { mentorId: { in: ids } } });
@@ -76,9 +87,11 @@ export async function slotsByMentor(
       })
     : [];
   const fullMonths = await fullMonthsOf(tx, mentors, now);
+  const rulesOf = byMentor(rules);
+  const busyOf = byMentor(busy);
   return new Map(
     mentors.map((mentor) => {
-      const own = rules.filter((rule) => rule.mentorId === mentor.userId);
+      const own = rulesOf.get(mentor.userId) ?? [];
       const full = fullMonths.get(mentor.userId)!;
       return [
         mentor.userId,
@@ -95,9 +108,10 @@ export async function slotsByMentor(
             sessionMinutes: mentor.sessionMinutes,
             meetingModes: mentor.meetingModes as MeetingModeName[],
             now,
-            busy: busy.filter((interval) => interval.mentorId === mentor.userId),
+            busy: busyOf.get(mentor.userId) ?? [],
             pausedUntil: mentor.pausedUntil,
             fullMonths: full,
+            limit,
           }),
         },
       ] as const;

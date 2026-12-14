@@ -17,8 +17,10 @@ import { createTestPrisma } from '@/test/db';
 import { addMembership, createInstitution, createUser, type Institution } from '@/test/fixtures';
 import { letterMarker } from '@/test/markers';
 
+import { pairKeyOf } from '../rules/messaging';
 import { loadActor } from '../permissions/actor';
 import { settleEvents } from './event';
+import { getMessageTarget } from './messaging';
 import {
   getMentorEntryPoints,
   getSimilarMentors,
@@ -1371,6 +1373,79 @@ describe('kartta en yakın saat (kart 631)', () => {
     expect(closed.appointment).toEqual({ available: false, reason: 'NO_OPEN_SLOT' });
     expect(closed).not.toHaveProperty('nextSlotAt');
     expect(closed.contact).toEqual({ available: true, reason: null });
+  });
+
+  it('kartın "Mesaj gönder" kararı profildeki mesaj hedefiyle aynıdır (engel iki yön, istek modu, bağ)', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const at = () => mentor({ departmentId: scope.deptA1 });
+    const open = await at();
+    const blockedViewer = await at();
+    const blockedByViewer = await at();
+    const closed = await at();
+    const closedWithSession = await at();
+    const closedWithChat = await at();
+    const declinedMine = await at();
+    await db.messageBlock.createMany({
+      data: [
+        { blockerId: blockedViewer, blockedId: viewer },
+        { blockerId: viewer, blockedId: blockedByViewer },
+      ],
+    });
+    await db.user.updateMany({
+      where: { id: { in: [closed, closedWithSession, closedWithChat] } },
+      data: { messageRequestsOpen: false },
+    });
+    await book(closedWithSession, viewer, '2030-06-04T07:00:00Z', 'COMPLETED');
+    const chat = (other: string, status: 'ACCEPTED' | 'DECLINED') =>
+      db.conversation.create({
+        data: { pairKey: pairKeyOf(viewer, other), initiatorId: viewer, status, decidedAt: NOW },
+      });
+    await chat(closedWithChat, 'ACCEPTED');
+    await chat(declinedMine, 'DECLINED');
+
+    const expected = new Map([
+      [open, true],
+      [blockedViewer, false],
+      [blockedByViewer, false],
+      [closed, false],
+      [closedWithSession, true],
+      [closedWithChat, true],
+      [declinedMine, false],
+    ]);
+    const cards = new Map(
+      (await search(viewer)).items.map((card) => [card.userId, card.acceptsMessages]),
+    );
+    expect(cards).toEqual(expected);
+    for (const [targetUserId, writable] of expected) {
+      const target = await getMessageTarget(db, viewer, { targetUserId }, NOW);
+      expect(target.mode !== 'UNAVAILABLE').toBe(writable);
+    }
+  });
+
+  it('bekleyen talebi olan izleyiciye kart ve profil talebi gösterir; süresi dolan ve başkasınınki gösterilmez', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const at = () => mentor({ departmentId: scope.deptA1 });
+    const mine = await at();
+    const expired = await at();
+    const others = await at();
+    for (const id of [mine, expired, others]) await hours(id);
+    const request = await book(mine, viewer, '2030-06-18T07:00:00Z', 'REQUESTED');
+    // Aynı öğrencinin iki açık talebi çakışamaz: ikincisi sonraki saatte.
+    const stale = await book(expired, viewer, '2030-06-18T07:30:00Z', 'REQUESTED');
+    await db.appointment.update({ where: { id: stale.id }, data: { expiresAt: NOW } });
+    await book(others, await member(scope.deptA1), '2030-06-18T07:00:00Z', 'REQUESTED');
+
+    const cards = new Map((await search(viewer)).items.map((card) => [card.userId, card]));
+    const entry = async (userId: string) =>
+      getMentorEntryPoints(deps(), await actorOf(viewer), { userId });
+    expect(cards.get(mine)!.openRequestId).toBe(request.id);
+    expect((await entry(mine)).openRequestId).toBe(request.id);
+    for (const id of [expired, others]) {
+      expect(cards.get(id)).not.toHaveProperty('openRequestId');
+      expect(await entry(id)).not.toHaveProperty('openRequestId');
+    }
   });
 
   it('dizinin sorgu sayısı mentor sayısıyla büyümez (1 ve 20 mentor)', async () => {

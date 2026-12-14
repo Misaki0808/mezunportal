@@ -172,6 +172,28 @@ describe('generateSlots', () => {
     expect(findSlot(list, first.startsAt, 'IN_PERSON')).toBeNull();
     expect(findSlot(list, new Date(first.startsAt.getTime() + 60_000), 'ONLINE')).toBeNull();
   });
+
+  it('limit: en yakın slotlar tam listenin başıyla aynıdır (sırasız kurallar, dolu aralık, dolu ay, ara verme)', () => {
+    // Aynı günün geç penceresi önce yazılmış: erken çıkış kural sırasına güvenemez.
+    const rules = [rule(3, 900, 960), rule(3, 600, 720), rule(1, 600, 660)];
+    const busy = [
+      { startsAt: new Date('2030-06-19T07:00:00Z'), endsAt: new Date('2030-06-19T08:00:00Z') },
+    ];
+    const variants: Partial<Parameters<typeof generateSlots>[0]>[] = [
+      {},
+      { busy },
+      { pausedUntil: new Date('2030-06-24T07:30:00Z') },
+      { fullMonths: new Set(['2030-06']) },
+      { fullMonths: new Set(['2030-06', '2030-07']) },
+    ];
+    for (const over of variants) {
+      const all = slots({ rules, ...over });
+      for (const limit of [1, 3]) {
+        expect(slots({ rules, ...over, limit })).toEqual(all.slice(0, limit));
+      }
+    }
+    expect(slots({ rules, limit: 1 })[0]!.startsAt.toISOString()).toBe('2030-06-19T07:00:00.000Z');
+  });
 });
 
 describe('durum makinesi', () => {

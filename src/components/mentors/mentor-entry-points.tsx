@@ -46,7 +46,7 @@ export function MentorEntryPoints({
       <h2 id="entry-title" className="text-lg font-semibold text-fg">
         {t('title')}
       </h2>
-      {/* Tek birincil eylem: randevu açıksa "Randevu iste", değilse (açık olan) iletişim isteği birincil olur. */}
+      {/* Tek birincil eylem: bekleyen talep, yoksa "Randevu iste", o da yoksa (açık olan) iletişim isteği. */}
       {entry.appointment.available && entry.nextSlotAt && (
         <p className="text-sm text-fg">
           {card('nextSlot', {
@@ -55,15 +55,27 @@ export function MentorEntryPoints({
           })}
         </p>
       )}
-      {entry.appointment.available && (
-        <Link className={buttonClasses({ fullWidth: true })} href={`/randevu-al/${userId}`}>
-          {t('appointment')}
+      {entry.openRequestId ? (
+        <Link
+          className={buttonClasses({ fullWidth: true })}
+          href={`/randevular/${entry.openRequestId}`}
+        >
+          {card('pending')}
         </Link>
+      ) : (
+        entry.appointment.available && (
+          <Link className={buttonClasses({ fullWidth: true })} href={`/randevu-al/${userId}`}>
+            {t('appointment')}
+          </Link>
+        )
       )}
       {entry.contact.available ? (
         <Link
           className={buttonClasses({
-            variant: entry.appointment.available || messageFirst ? 'secondary' : 'primary',
+            variant:
+              entry.openRequestId || entry.appointment.available || messageFirst
+                ? 'secondary'
+                : 'primary',
             fullWidth: true,
           })}
           href={withReturnPath(`/iletisim-iste/${userId}`, `/uye/${userId}`)}

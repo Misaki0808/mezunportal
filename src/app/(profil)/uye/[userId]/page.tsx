@@ -29,7 +29,15 @@ export default async function MemberProfilePage({
   ]);
   const canMessage = Boolean(messageTarget?.ok && messageTarget.data.mode !== 'UNAVAILABLE');
   const messageFirst =
-    canMessage && Boolean(entry?.ok && entry.data.appointment.reason === 'NO_OPEN_SLOT');
+    canMessage &&
+    Boolean(
+      entry?.ok && !entry.data.openRequestId && entry.data.appointment.reason === 'NO_OPEN_SLOT',
+    );
+  // Karttaki kural: saati olmayan mentorda "Müsait" rozeti çizilmez.
+  const shownAvailability =
+    entry?.ok && !(entry.data.availability?.available && !entry.data.nextSlotAt)
+      ? entry.data.availability
+      : undefined;
   const [count, t, feedback] = await Promise.all([
     getDb().referralClaim.count({
       where: {
@@ -45,11 +53,9 @@ export default async function MemberProfilePage({
     <ProfileView
       profile={result.data}
       badges={
-        (entry?.ok && (entry.data.availability || entry.data.ratingSummary)) || count > 0 ? (
+        shownAvailability || (entry?.ok && entry.data.ratingSummary) || count > 0 ? (
           <span className="flex flex-wrap items-center gap-2">
-            {entry?.ok && entry.data.availability && (
-              <MentorAvailabilityBadge availability={entry.data.availability} />
-            )}
+            {shownAvailability && <MentorAvailabilityBadge availability={shownAvailability} />}
             {entry?.ok && entry.data.ratingSummary && (
               <Badge>
                 {feedback('ratingSummary', {

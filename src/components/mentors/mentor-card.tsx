@@ -27,12 +27,17 @@ export function MentorCard({
   const ui = useTranslations('ui');
   const feedback = useTranslations('feedback');
   // Aynı adlı eylem bağlantıları kartın sahibiyle ayırt edilir: "Profili gör: Ad" (görünen metin değişmez).
-  const named = (key: 'card.profile' | 'card.appointment' | 'card.contact' | 'card.message') =>
-    ui('namedAction', { action: t(key), target: mentor.displayName });
+  const named = (
+    key: 'card.profile' | 'card.appointment' | 'card.pending' | 'card.contact' | 'card.message',
+  ) => ui('namedAction', { action: t(key), target: mentor.displayName });
   const { availability, capacity } = mentor;
   const topics = mentor.topics.filter((slug) => tags.has(slug as TopicKey));
   // Randevu düğmesi yalnız formda seçilebilecek bir saat varsa gösterilir; ara veren/dolu mentorda satır da yoktur.
-  const canBook = availability.available && mentor.nextSlotAt !== null;
+  // Yanıt bekleyen talep varken ikinci talep reddedilir: düğmenin yerini talebe giden bağlantı alır.
+  const pending = mentor.openRequestId;
+  const canBook = !pending && availability.available && mentor.nextSlotAt !== null;
+  // Saati olmayan mentorda "Müsait" rozeti "Şu an açık saati yok" ile çelişirdi.
+  const noOpenSlot = availability.available && mentor.nextSlotAt === null;
   const slotLine = mentor.nextSlotAt
     ? t('card.nextSlot', {
         day: shortDayLabel(mentor.nextSlotAt),
@@ -79,7 +84,7 @@ export function MentorCard({
         </p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <MentorAvailabilityBadge availability={availability} />
+        {!noOpenSlot && <MentorAvailabilityBadge availability={availability} />}
         <Badge tone="category">
           {t(`types.${mentor.mentorType}`)}
           {mentor.graduationYear ? ` · ${mentor.graduationYear}` : ''}
@@ -142,10 +147,21 @@ export function MentorCard({
         const contactHref = withReturnPath(`/iletisim-iste/${mentor.userId}`, returnTo);
         const messageHref = `/mesajlar/yeni?kime=${encodeURIComponent(mentor.userId)}`;
         const canMessage = mentor.acceptsMessages === true;
+        const pendingLink = (className: string) =>
+          pending && (
+            <Link
+              className={className}
+              href={`/randevular/${pending}`}
+              aria-label={named('card.pending')}
+            >
+              {t('card.pending')}
+            </Link>
+          );
         if (compact)
           return (
             <div className="mt-4 flex flex-wrap gap-2">
               {availability.available && <p className="w-full text-sm text-fg">{slotLine}</p>}
+              {pendingLink(buttonClasses({}))}
               {canBook && (
                 <Link
                   className={buttonClasses({})}
@@ -156,7 +172,7 @@ export function MentorCard({
                 </Link>
               )}
               <Link
-                className={buttonClasses({ variant: canBook ? 'secondary' : 'primary' })}
+                className={buttonClasses({ variant: canBook || pending ? 'secondary' : 'primary' })}
                 href={profileHref}
                 aria-label={named('card.profile')}
               >
@@ -165,12 +181,13 @@ export function MentorCard({
             </div>
           );
         if (availability.available) {
-          const messageFirst = !canBook && canMessage;
-          const profileFirst = !canBook && !canMessage;
+          const messageFirst = !pending && !canBook && canMessage;
+          const profileFirst = !pending && !canBook && !canMessage;
           const primary = cn(buttonClasses({}), 'col-span-2 w-full sm:col-span-1');
           return (
             <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
               <p className="col-span-2 text-sm text-fg">{slotLine}</p>
+              {pendingLink(primary)}
               {canBook && (
                 <Link
                   className={primary}
@@ -218,6 +235,7 @@ export function MentorCard({
         }
         return (
           <div className="mt-auto flex flex-wrap gap-2 pt-4">
+            {pendingLink(buttonClasses({}))}
             <Link
               className={buttonClasses({ variant: 'secondary' })}
               href={contactHref}
