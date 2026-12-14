@@ -703,6 +703,45 @@ describe('müsaitlik', () => {
       capacity: { remaining: 2 },
     });
   });
+  it('tek açık saati bakanın bekleyen isteğiyle çakışan mentor yalnız-müsait listesinde yoktur', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const other = await member(scope.deptA1);
+    const asked = await mentor({ departmentId: scope.deptA1 });
+    const single = await mentor({ departmentId: scope.deptA1 });
+    await db.availabilityRule.create({
+      data: { mentorId: single, weekday: 2, startMinute: 600, endMinute: 630, mode: null },
+    });
+    const book = (
+      mentorId: string,
+      menteeId: string,
+      iso: string,
+      status: 'REQUESTED' | 'CONFIRMED',
+    ) =>
+      db.appointment.create({
+        data: {
+          mentorId,
+          menteeId,
+          status,
+          startsAt: new Date(iso),
+          endsAt: new Date(new Date(iso).getTime() + 30 * 60_000),
+          mode: 'ONLINE',
+          expiresAt: new Date(NOW.getTime() + DAY),
+          ...(status === 'CONFIRMED' ? { decidedAt: NOW } : {}),
+        },
+      });
+    // Ufuktaki üç salının ikisi dolu; kalan tek saat bakanın başka mentordaki isteğiyle çakışıyor.
+    for (const iso of ['2030-06-25T07:00:00Z', '2030-07-02T07:00:00Z'])
+      await book(single, await member(scope.deptA1), iso, 'CONFIRMED');
+    await book(asked, viewer, '2030-06-18T07:00:00Z', 'REQUESTED');
+
+    const mine = await search(viewer, { onlyAvailable: true });
+    expect(mine).toMatchObject({ items: [], total: 0, hasMore: false });
+    const theirs = await search(other, { onlyAvailable: true });
+    expect(ids(theirs)).toEqual([single]);
+    expect(theirs.items[0]?.nextSlotAt).toEqual(new Date('2030-06-18T07:00:00Z'));
+  });
+
   it('“müsait değilim” modundaki mentor yalnız-müsait listesinde çıkmaz; süresi dolan çıkar; genel listede kalır', async () => {
     const viewer = await member();
     const free = await mentor();

@@ -1538,8 +1538,8 @@ Rıza günlüğü yalnız eklenen kayıtları korur. [PostgreSQL işlem görün�
 
 Öğrencinin bir mentora bekleyen talebi varken başka mentorda aynı saat açık görünüyor, gönderince "başkası tarafından
 alındı" deniyordu. Veritabanı aynı öğrenciye çakışan iki randevuyu zaten reddeder; artık saat hesabı bakan kişinin açık
-randevularını (onaylı ya da süresi dolmamış talep) da dolu sayar. Kural tek yardımcıdadır (`viewerBusyOf`), form, kart,
-profil ve ana sayfa önerisi aynı yerden okur. Yarışta yine yakalanırsa kod ayrıdır (`APPOINTMENT_MENTEE_OVERLAP`); mentorun
+randevularını (onaylı ya da süresi dolmamış talep) da dolu sayar. Kural tek yardımcıdadır (`viewerBusyOf`); form, kart,
+profil, ana sayfa önerisi ve "Yalnız müsait olanlar" süzgeci aynı yerden okur. Yarışta yine yakalanırsa kod ayrıdır (`APPOINTMENT_MENTEE_OVERLAP`); mentorun
 saati doluysa `APPOINTMENT_SLOT_TAKEN` kalır. Yalnız kişinin randevu **aldığı** kayıtlar sayılır; öğrenci mentorun verdiği
 görüşmeler sayılmaz (veritabanı da reddetmez).
 

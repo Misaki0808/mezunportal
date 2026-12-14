@@ -378,6 +378,7 @@ export async function searchMentors(
 
   let ids = candidates.map((candidate) => candidate.userId);
   let used: Map<string, number> | undefined;
+  let viewerBusy: Awaited<ReturnType<typeof viewerBusyOf>> | undefined;
   if (filter.onlyAvailable) {
     // Kapasite doluluğu veritabanı süzgecinde yoktur: tüm adaylar için sayılır, dolu olan düşer.
     used = await countsOf(deps)(deps.db, ids, now);
@@ -391,13 +392,16 @@ export async function searchMentors(
           now,
         }).available,
     );
-    // Toplam ve sayfalama, kartla aynı ilk açık saat hesabından sonra belirlenir.
-    const slots = available.length ? await slotsByMentor(deps.db, available, now, true, 1) : null;
+    // Toplam ve sayfalama, kartla aynı ilk açık saat hesabından sonra belirlenir (bakanın kendi randevuları dolu sayılır).
+    viewerBusy = await viewerBusyOf(deps.db, actor.userId, now);
+    const slots = available.length
+      ? await slotsByMentor(deps.db, available, now, { viewerBusy, limit: 1 })
+      : null;
     ids = available.flatMap(({ userId }) => (slots?.get(userId)?.slots.length ? [userId] : []));
   }
   const start = (filter.page - 1) * filter.pageSize;
   const pageIds = ids.slice(start, start + filter.pageSize);
-  const items = await loadCards(deps, actor.userId, universityIds, pageIds, now, used);
+  const items = await loadCards(deps, actor.userId, universityIds, pageIds, now, used, viewerBusy);
   emitEvent(
     deps.db,
     actor.userId,
