@@ -13,8 +13,8 @@ import { EXPERIENCE_TYPES } from './experience';
  * - Dizinde YALNIZ görünür mentor vardır: etkin `MentorProfile`; hesabı silinmemiş ve askıda olmayan; kendi
  *   bölümünde doğrulanmış etkin üyeliği olan; arayanla aynı üniversitede (K-07). Arayanın kendisi listelenmez.
  *   Süzgeçler görünürlüğü genişletmez, yalnız daraltır.
- * - `onlyAvailable`: "müsait değilim" modundaki (`pausedUntil` gelecekte) ve bu ayki kapasitesi dolan mentor çıkmaz.
- *   Kapasite doluluğu onaylı randevulardan gelir (P1-10 gelene kadar sayaç 0'dır: `used = 0`).
+ * - `onlyAvailable`: ara vermemiş, bu ay kapasitesi olan ve randevu formunda en az bir seçilebilir saati
+ *   bulunan mentorlar kalır.
  * - `experienceTypes` yalnız mentorun ADLI (anonim olmayan) yayınlanmış deneyimlerine bakar; anonim deneyim hiçbir
  *   biçimde mentoru ele vermez.
  * - Kartta e-posta/telefon yoktur; iletişim yalnız talep akışıyla (`MentorEntryPoints`).

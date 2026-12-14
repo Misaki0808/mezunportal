@@ -752,7 +752,7 @@
       "meetingModes": "Görüşme biçimi",
       "onlyAvailable": "Yalnız müsait olanlar",
       "onlyAvailableQuick": "Müsait olanlar",
-      "onlyAvailableHint": "Ara vermiş ya da bu ay kapasitesi dolan mentorlar gizlenir.",
+      "onlyAvailableHint": "Yalnız açık randevu saati olan mentorlar görünür.",
       "all": "Tümü",
       "noSectors": "Henüz seçilebilir sektör yok.",
       "invalid": "En az 2 karakter yaz.",

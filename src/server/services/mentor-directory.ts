@@ -365,7 +365,13 @@ export async function searchMentors(
         },
       ],
     },
-    select: { userId: true, monthlyCapacity: true, pausedUntil: true },
+    select: {
+      userId: true,
+      monthlyCapacity: true,
+      pausedUntil: true,
+      sessionMinutes: true,
+      meetingModes: true,
+    },
     orderBy: [{ createdAt: 'desc' }, { userId: 'asc' }],
     take: SCAN_MAX,
   });
@@ -376,17 +382,18 @@ export async function searchMentors(
     // Kapasite doluluğu veritabanı süzgecinde yoktur: tüm adaylar için sayılır, dolu olan düşer.
     used = await countsOf(deps)(deps.db, ids, now);
     const usedCounts = used;
-    ids = candidates
-      .filter(
-        (candidate) =>
-          computeMentorAvailability({
-            pausedUntil: candidate.pausedUntil,
-            monthlyCapacity: candidate.monthlyCapacity,
-            used: usedCounts.get(candidate.userId) ?? 0,
-            now,
-          }).available,
-      )
-      .map((candidate) => candidate.userId);
+    const available = candidates.filter(
+      (candidate) =>
+        computeMentorAvailability({
+          pausedUntil: candidate.pausedUntil,
+          monthlyCapacity: candidate.monthlyCapacity,
+          used: usedCounts.get(candidate.userId) ?? 0,
+          now,
+        }).available,
+    );
+    // Toplam ve sayfalama, kartla aynı ilk açık saat hesabından sonra belirlenir.
+    const slots = available.length ? await slotsByMentor(deps.db, available, now, true, 1) : null;
+    ids = available.flatMap(({ userId }) => (slots?.get(userId)?.slots.length ? [userId] : []));
   }
   const start = (filter.page - 1) * filter.pageSize;
   const pageIds = ids.slice(start, start + filter.pageSize);
