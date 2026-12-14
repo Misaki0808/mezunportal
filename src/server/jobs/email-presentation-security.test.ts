@@ -52,22 +52,31 @@ it.each(attacks)('kullanıcı alanı HTML/bağlantı sınırını aşamaz: %s', 
   expect(result.text).toBe(`${text}\n\nBildirim tercihlerin: ${app}/hesap/bildirimler`);
 });
 
-it('gerçek randevu onayı ve hatırlatma düğmesi randevulara gider, değerlendirme geçmişine değil', () => {
+it('onay listeyi, hatırlatma ilgili randevuyu açar; dış görüşme adresi düğme olmaz', () => {
   for (const event of ['confirmed', 'reminder'] as const) {
     const notice = buildAppointmentEmail({
       event,
-      appointmentId: 'appointment',
+      appointmentId: 'appointment/part',
       recipient: { userId: 'recipient', email: 'test@example.invalid' },
-      counterpartName: '\"><img src=x onerror=alert(1)>',
+      counterpartName:
+        event === 'reminder'
+          ? '\"><img src=x onerror=alert(1)> https://portal.invalid/randevular/baska'
+          : '\"><img src=x onerror=alert(1)>',
       startsAt: new Date('2030-01-01T09:00:00Z'),
       mode: 'ONLINE',
       meetUrl: 'https://meet.example.invalid/room',
     });
     const result = decorateEmail({ ...notice, to: 'test@example.invalid' }, app);
     const document = new DOMParser().parseFromString(result.html!, 'text/html');
-    expect(document.querySelector('a.email-button')?.getAttribute('href')).toBe(
-      `${app}/randevular`,
-    );
+    const button = document.querySelector('a.email-button');
+    expect(button?.textContent).toBe(notificationCopy('ctaAppointment'));
+    if (event === 'reminder') {
+      const url = `${app}/randevular/appointment%2Fpart`;
+      expect(button?.getAttribute('href')).toBe(url);
+      expect(result.text).toContain(url);
+    } else {
+      expect(button?.getAttribute('href')).toBe(`${app}/randevular`);
+    }
     expect(document.querySelectorAll('img')).toHaveLength(0);
     expect(
       [...document.querySelectorAll('a')].some((a) => a.href.includes('meet.example.invalid')),

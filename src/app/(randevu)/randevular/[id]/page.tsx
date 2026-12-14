@@ -21,6 +21,8 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
     <AppointmentDetail
       appointment={result.data}
       feedbackAvailable={Boolean(feedback?.ok && !feedback.data.submitted)}
+      calendarEventCreated={result.data.calendarEventCreated}
+      canRequestAgain={result.data.canRequestAgain}
       actions={{ respond: respondAppointment, cancel: cancelAppointment, setMeetLink }}
     />
   );

@@ -1396,6 +1396,39 @@ describe('okuma', () => {
     );
   });
 
+  it('ayrıntıdan yeni istek yalnız öğrenciye, kapanan durumda ve açık mentorda', async () => {
+    const h = harness();
+    const mentor = await mentorWith();
+    const mentee = await person();
+    const row = await ask(h, mentee, mentor);
+    const read = (userId = mentee) => getAppointment(h.deps, userId, { appointmentId: row.id });
+    expect((await read()).canRequestAgain).toBe(false);
+
+    for (const status of ['DECLINED', 'EXPIRED', 'COMPLETED', 'CANCELLED'] as const) {
+      await db.appointment.update({
+        where: { id: row.id },
+        data: {
+          status,
+          decidedAt: status === 'EXPIRED' ? null : NOW,
+          cancelledById: status === 'CANCELLED' ? mentee : null,
+        },
+      });
+      expect((await read()).canRequestAgain, status).toBe(true);
+      expect((await read(mentor)).canRequestAgain, status).toBe(false);
+    }
+
+    const pending = await ask(h, mentee, mentor, WED_11);
+    expect((await read()).canRequestAgain).toBe(false);
+    await db.appointment.delete({ where: { id: pending.id } });
+    await setPause(h.deps, mentor, { pausedUntil: new Date(NOW.getTime() + DAY) });
+    expect((await read()).canRequestAgain).toBe(false);
+    await setPause(h.deps, mentor, { pausedUntil: null });
+    await saveAvailability(h.deps, mentor, { rules: [] });
+    expect((await read()).canRequestAgain).toBe(false);
+    await setMentorActive(h.deps, mentor, { isActive: false });
+    expect((await read()).canRequestAgain).toBe(false);
+  });
+
   it('.ics: onaylı randevuda iki katılımcıya, içerikte e-posta yok; bekleyen/yabancı 404', async () => {
     const h = harness({ calendar: null });
     const mentor = await mentorWith();

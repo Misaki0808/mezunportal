@@ -195,7 +195,7 @@ export async function listMyAppointments(
 
 export async function getAppointment(
   input: AppointmentIdInput,
-): Promise<ActionResult<AppointmentView>> {
+): Promise<ActionResult<appointments.AppointmentDetailView>> {
   try {
     const actor = await requireVerifiedMember();
     const parsed = parseInput(appointmentIdSchema, input);

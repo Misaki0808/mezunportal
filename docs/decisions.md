@@ -1554,3 +1554,11 @@ görüşmeler sayılmaz (veritabanı da reddetmez).
 Mentor kartında "İletişim iste" ile "Mesaj gönder" yan yana durmaz: yazılabiliyorsa "Mesaj gönder", yazılamıyorsa ve
 mentorun talebe açık alanı varsa "İletişim iste". Bakanın yanıt bekleyen profil talebi varsa kart yeni talep açtırmaz,
 "İletişim isteğin bekliyor" ile ona götürür. Profil sayfası ikisini de tutar.
+
+## 2026-12-15 · Randevu sonrası kısa yollar (kart 650)
+
+Hatırlatma randevunun ayrıntısını, geri bildirim çağrısı aynı görüşmenin formunu açar. Bağlantılar
+uygulama içidir ve iki hedef de katılımcıyı oturumdan doğrular. Kapanan randevudan öğrenci aynı mentora
+yeni istek açabilir. Bu giriş, mentor görünür ve açık olduğunda, bekleyen bir istek bulunmadığında ve
+öğrenci formda seçilebilir bir saat görebildiğinde sunulur. Google aktarım açıklaması, davet etkinliği
+oluşturulmuş çevrimiçi randevu ayrıntısında görünür.

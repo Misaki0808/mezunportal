@@ -136,7 +136,7 @@ test('öğrenci görüşme formunu 390 pikselde doldurur ve ikinci kez gönderem
   }
 });
 
-test('inceleyici: başka katılımcının form adresi veri vermeden gerçek 404 döner', async ({
+test('başkasının e-posta bağlantıları ayrıntı ve form verisi vermeden 404 döner', async ({
   page,
 }) => {
   const row = await db.appointment.findFirstOrThrow({
@@ -147,12 +147,15 @@ test('inceleyici: başka katılımcının form adresi veri vermeden gerçek 404 
     },
   });
   await loginAs(page, 'academic');
-  const response = await page.goto('/hesap/gorusme/' + row.id);
-  expect(response?.status()).toBe(404);
-  await expect(page.getByRole('button', { name: 'Yanıtı gönder' })).toHaveCount(0);
-  const html = await response!.text();
-  expect(html).not.toContain('Mert Yıldız');
-  expect(html).not.toContain('Deniz Aksoy');
+  for (const path of [`/randevular/${row.id}`, `/hesap/gorusme/${row.id}`]) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(404);
+    await expect(page.getByRole('button', { name: 'Yanıtı gönder' })).toHaveCount(0);
+    const html = await response!.text();
+    expect(html).not.toContain('Mert Yıldız');
+    expect(html).not.toContain('Deniz Aksoy');
+    if (row.menteeNote) expect(html).not.toContain(row.menteeNote);
+  }
 });
 
 test('inceleyici: gösterge kendi öğrencisine ve talep mentoruna açık, başka öğrenci/profil HTML-RSC çıktısına kapalı', async ({

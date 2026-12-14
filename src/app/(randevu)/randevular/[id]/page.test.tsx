@@ -32,6 +32,14 @@ it('inceleyici: yabancı randevuda 404 ve form verisi sorgulanmaz', async () => 
   );
   expect(mocks.feedback).not.toHaveBeenCalled();
 });
+it('ayrıntının yeni istek ve takvim bilgisi sunucu sonucundan gelir', async () => {
+  mocks.appointment.mockResolvedValue({
+    ok: true,
+    data: { id: 'allowed', canRequestAgain: true, calendarEventCreated: true },
+  });
+  const result = await Page({ params: Promise.resolve({ id: 'allowed' }) });
+  expect(result.props).toMatchObject({ canRequestAgain: true, calendarEventCreated: true });
+});
 it.each([
   { ok: false, errorCode: 'FEEDBACK_NOT_READY' },
   { ok: true, data: { submitted: true } },

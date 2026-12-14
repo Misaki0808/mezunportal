@@ -3,6 +3,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 
 import messages from '../../../messages/tr.json';
+import type { EmailToPresent } from '../jobs/email-presentation';
 
 /**
  * Randevu bildirimleri (e-posta). Bu dosya İÇERİĞİ (`messages/tr.json` `emails.appointment.*`) ve IDEMPOTANS ANAHTARINI
@@ -37,14 +38,7 @@ export type AppointmentNotice = {
   withReminder?: boolean;
 };
 
-export type EnqueueEmail = (input: {
-  to: string;
-  subject: string;
-  text: string;
-  template: string;
-  idempotencyKey: string;
-  recipientUserId?: string;
-}) => Promise<unknown>;
+export type EnqueueEmail = (input: EmailToPresent) => Promise<unknown>;
 
 export interface AppointmentNotifier {
   notify(notice: AppointmentNotice): Promise<void>;
@@ -70,12 +64,9 @@ function detailsOf(notice: AppointmentNotice): string {
   return '';
 }
 
-export function buildAppointmentEmail(notice: AppointmentNotice): {
-  subject: string;
-  text: string;
-  template: string;
-  idempotencyKey: string;
-} {
+export function buildAppointmentEmail(
+  notice: AppointmentNotice,
+): Pick<EmailToPresent, 'subject' | 'text' | 'template' | 'idempotencyKey' | 'actionPath'> {
   const common = {
     name: notice.counterpartName,
     when: formatWhen(notice.startsAt),
@@ -126,6 +117,9 @@ export function buildAppointmentEmail(notice: AppointmentNotice): {
     text,
     template: `appointment.${notice.event}`,
     idempotencyKey: `appointment.${notice.event}:${digest}`,
+    ...(notice.event === 'reminder'
+      ? { actionPath: `/randevular/${encodeURIComponent(notice.appointmentId)}` as const }
+      : {}),
   };
 }
 
@@ -135,10 +129,7 @@ export function createAppointmentNotifier(enqueue: EnqueueEmail): AppointmentNot
       const email = buildAppointmentEmail(notice);
       await enqueue({
         to: notice.recipient.email,
-        subject: email.subject,
-        text: email.text,
-        template: email.template,
-        idempotencyKey: email.idempotencyKey,
+        ...email,
         recipientUserId: notice.recipient.userId,
       });
     },

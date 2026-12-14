@@ -4,9 +4,9 @@ import { getDb } from '../db';
 import { decideNotification } from '../services/notification-preferences';
 import { FakeEmailTransport } from '../external/email/fake';
 import { createSmtpTransport } from '../external/email/smtp';
-import { createEmailService, type QueuedEmail } from './email-core';
+import { createEmailService } from './email-core';
 import { createEmailOutbox } from './email-outbox';
-import { decorateEmail } from './email-presentation';
+import { decorateEmail, type EmailToPresent } from './email-presentation';
 import { createEmailQueue, startEmailConsumer, startEmailFailureConsumer } from './email-queue';
 
 export async function createEmailRuntime(consume = false) {
@@ -32,7 +32,8 @@ export async function createEmailRuntime(consume = false) {
   }
   return {
     ...service,
-    enqueueEmail: (input: QueuedEmail) => service.enqueueEmail(decorateEmail(input, env.APP_URL)),
+    enqueueEmail: (input: EmailToPresent) =>
+      service.enqueueEmail(decorateEmail(input, env.APP_URL)),
     boss,
     async stop() {
       await boss.stop({ graceful: true, timeout: 15000 });
@@ -42,7 +43,7 @@ export async function createEmailRuntime(consume = false) {
 }
 let producer: ReturnType<typeof createEmailRuntime> | undefined;
 /** Yalnız sunucuda: çağıran şablon/metni hazırlar; bu fonksiyon SMTP gönderimi yapmaz. */
-export async function enqueueEmail(input: QueuedEmail): Promise<{ emailLogId: string | null }> {
+export async function enqueueEmail(input: EmailToPresent): Promise<{ emailLogId: string | null }> {
   producer ??= createEmailRuntime().catch(() => {
     producer = undefined;
     throw new Error('EMAIL_QUEUE_UNAVAILABLE');

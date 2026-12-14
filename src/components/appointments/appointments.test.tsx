@@ -1004,6 +1004,7 @@ describe('randevu detayı', () => {
     const link = screen.getByRole('link', { name: 'Görüşmeye katıl' });
     expect(link).toHaveAttribute('href', 'https://meet.example.com/xyz');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link.previousElementSibling).toHaveTextContent(/12 Kas.*10:00 – 10:30/);
     rerender(
       <AppointmentDetail
         appointment={view(
@@ -1014,6 +1015,48 @@ describe('randevu detayı', () => {
       />,
     );
     expect(screen.getByText('Mentor görüşme bağlantısını ekleyecek.')).toBeInTheDocument();
+  });
+
+  it.each([
+    { mode: 'ONLINE', calendarEventCreated: true, visible: true },
+    { mode: 'ONLINE', calendarEventCreated: false, visible: false },
+    { mode: 'IN_PERSON', calendarEventCreated: true, visible: false },
+  ] as const)(
+    'Google aktarım açıklaması yalnız etkinlikli çevrimiçi randevuda ($mode, $calendarEventCreated)',
+    ({ mode, calendarEventCreated, visible }) => {
+      renderUi(
+        <AppointmentDetail
+          appointment={view(
+            {
+              status: 'CONFIRMED',
+              mode,
+              meetUrl: mode === 'ONLINE' ? 'https://meet.example.com/xyz' : null,
+            },
+            { canConfirm: false, canDecline: false },
+          )}
+          actions={detailActions()}
+          calendarEventCreated={calendarEventCreated}
+        />,
+      );
+      expect(Boolean(screen.queryByText(/yalnız Google'a aktarılır/))).toBe(visible);
+    },
+  );
+
+  it('yeni istek eylemi aynı mentorun formunu açar', () => {
+    renderUi(
+      <AppointmentDetail
+        appointment={view(
+          { status: 'CANCELLED', role: 'MENTEE' },
+          { canConfirm: false, canDecline: false },
+        )}
+        actions={detailActions()}
+        canRequestAgain
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'Yeni randevu iste' })).toHaveAttribute(
+      'href',
+      '/randevu-al/u2',
+    );
   });
 
   it('iptal onay penceresinden sonra gider; sunucu hatası katalog metniyle gösterilir', async () => {
