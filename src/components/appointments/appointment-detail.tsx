@@ -36,7 +36,7 @@ import { userTextLength } from '@/lib/user-text';
 
 import { AppointmentTimeline } from './appointment-timeline';
 import { AppointmentStatusBadge } from './status-badge';
-import { fullLabel, rangeLabel } from './time';
+import { fullLabel, rangeLabel, shortDayLabel } from './time';
 
 type Result = Promise<ActionResult<unknown>>;
 export type AppointmentActions = {
@@ -54,10 +54,14 @@ export function AppointmentDetail({
   appointment,
   actions,
   feedbackAvailable = false,
+  calendarEventCreated = false,
+  canRequestAgain = false,
 }: {
   appointment: AppointmentView;
   actions: AppointmentActions;
   feedbackAvailable?: boolean;
+  calendarEventCreated?: boolean;
+  canRequestAgain?: boolean;
 }) {
   const t = useTranslations('appointments.detail');
   const formText = useTranslations('formText');
@@ -270,22 +274,33 @@ export function AppointmentDetail({
           )}
           aria-labelledby="meet-title"
         >
-          <h2 id="meet-title" className="text-lg font-semibold">
+          <h2
+            id="meet-title"
+            className={cn('text-lg font-semibold', a.meetUrl && 'sr-only lg:not-sr-only')}
+          >
             {t('meet')}
           </h2>
           {a.meetUrl ? (
-            <a
-              className={buttonClasses({
-                size: 'lg',
-                fullWidth: true,
-                variant: feedbackAvailable ? 'secondary' : 'primary',
-              })}
-              href={a.meetUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t('meetOpen')}
-            </a>
+            <>
+              <time
+                className="text-base font-semibold lg:hidden"
+                dateTime={a.startsAt.toISOString()}
+              >
+                {shortDayLabel(a.startsAt)} · {rangeLabel(a.startsAt, a.endsAt)}
+              </time>
+              <a
+                className={buttonClasses({
+                  size: 'lg',
+                  fullWidth: true,
+                  variant: feedbackAvailable ? 'secondary' : 'primary',
+                })}
+                href={a.meetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t('meetOpen')}
+              </a>
+            </>
           ) : a.actions.canSetLink ? (
             <>
               <p className="text-base text-fg-muted">{t('linkNeeded')}</p>
@@ -373,6 +388,17 @@ export function AppointmentDetail({
             {feedback('open')}
           </Link>
         )}
+        {canRequestAgain && (
+          <Link
+            className={
+              buttonClasses({ variant: feedbackAvailable ? 'secondary' : 'primary' }) +
+              ' w-full sm:w-auto'
+            }
+            href={`/randevu-al/${encodeURIComponent(a.counterpart.userId)}`}
+          >
+            {t('requestAgain')}
+          </Link>
+        )}
         {/* Mentorun yanıtı telefonda alt çubukta durur (kart 628): kaydırmadan "Onayla". Bilgisayarda akıştaki yeridir. */}
         {mentorAnswering ? (
           <ActionBar
@@ -404,7 +430,7 @@ export function AppointmentDetail({
         {a.role === 'MENTOR' && a.status === 'CONFIRMED' && a.actions.canCancel && (
           <p className="w-full text-base text-fg-muted">{t('mentorCancelHint')}</p>
         )}
-        {a.status === 'CONFIRMED' && (
+        {a.status === 'CONFIRMED' && a.mode === 'ONLINE' && calendarEventCreated && (
           <p className="w-full text-base text-fg-muted">{t('emailShared')}</p>
         )}
       </div>

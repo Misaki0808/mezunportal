@@ -38,7 +38,13 @@ import {
   type AppointmentIdInput,
 } from '@/contracts/appointment';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
-import { codedConflict, codedForbidden, codedNotFound, codedValidation } from '@/lib/errors';
+import {
+  codedConflict,
+  codedForbidden,
+  codedNotFound,
+  codedValidation,
+  isCodedError,
+} from '@/lib/errors';
 
 import type { CalendarPort } from '../external/calendar/types';
 import { loadActor, type Actor } from '../permissions/actor';
@@ -1032,20 +1038,58 @@ export async function getAppointment(
   deps: AppointmentDeps,
   userId: string,
   input: AppointmentIdInput,
-): Promise<AppointmentView> {
+): Promise<AppointmentDetailView> {
   const parsed = appointmentIdSchema.parse(input);
   const now = nowOf(deps);
   return deps.db.$transaction(async (tx) => {
-    await requireMember(tx, userId, now);
+    const actor = await requireMember(tx, userId, now);
     const row = await loadParticipantRow(tx, userId, parsed.appointmentId);
     const full = (await fullMonthsForRows(tx, [row], userId)).get(userId) ?? new Set<string>();
     const photos = await photoSources(tx, [nameOf(row, userId).id], { viewerId: userId }, now);
-    const view = toView(row, userId, now, full, photos);
+    const view: AppointmentDetailView = {
+      ...toView(row, userId, now, full, photos),
+      calendarEventCreated: Boolean(row.calendarEventId),
+      canRequestAgain:
+        row.menteeId === userId &&
+        (row.status === 'CANCELLED' ||
+          row.status === 'COMPLETED' ||
+          row.status === 'EXPIRED' ||
+          row.status === 'DECLINED') &&
+        (await canRequestAgain(tx, actor, row.mentorId, now)),
+    };
     if (row.mentorId === userId && row.status === 'REQUESTED') {
       return { ...view, studentSummary: await requestedStudentSummary(tx, userId, row.menteeId) };
     }
     return view;
   }, TX);
+}
+
+export type AppointmentDetailView = AppointmentView & {
+  calendarEventCreated: boolean;
+  canRequestAgain: boolean;
+};
+
+async function canRequestAgain(tx: Tx, actor: Actor, mentorId: string, now: Date) {
+  const mentor = await loadVisibleMentor(tx, actor, mentorId, now).catch((error: unknown) => {
+    if (isCodedError(error) && error.code === 'RESOURCE_NOT_FOUND') return null;
+    throw error;
+  });
+  if (!mentor || (mentor.pausedUntil && mentor.pausedUntil > now)) return false;
+
+  const [used, pending] = await Promise.all([
+    confirmedInMonth(tx, mentorId, now),
+    tx.appointment.findFirst({
+      where: { mentorId, menteeId: actor.userId, status: 'REQUESTED', expiresAt: { gt: now } },
+      select: { id: true },
+    }),
+  ]);
+  if (pending || !hasCapacity(used, mentor.monthlyCapacity)) return false;
+
+  const { slots } = await slotsOf(tx, mentor, now, {
+    viewerBusy: await viewerBusyOf(tx, actor.userId, now),
+    limit: 1,
+  });
+  return slots.length > 0;
 }
 
 /** `.ics` içeriği: yalnız iki katılımcı, yalnız onaylı randevu. Katılımcı e-postası içermez. */

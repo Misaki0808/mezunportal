@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 
 import {
   SUBPROCESS_TEST_TIMEOUT_MS,
@@ -54,3 +54,24 @@ it.each(['requested', 'confirmed', 'cancelled', 'reminder'] as const)(
     expect(email.text).not.toMatch(/\{(?:name|when|mode|deadline|details|reminder|reason)\}/);
   },
 );
+
+it('hatırlatma bildiricisi ayrıntı adresini e-posta kuyruğuna taşır', async () => {
+  const { createAppointmentNotifier } = await import('./appointment-notifier');
+  const enqueue = vi.fn().mockResolvedValue(undefined);
+
+  await createAppointmentNotifier(enqueue).notify({
+    event: 'reminder',
+    appointmentId: 'randevu-1',
+    recipient: { userId: 'recipient', email: 'example@example.invalid' },
+    counterpartName: 'Deneme',
+    startsAt: new Date('2030-06-17T06:00:00Z'),
+    mode: 'ONLINE',
+  });
+
+  expect(enqueue).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      template: 'appointment.reminder',
+      actionPath: '/randevular/randevu-1',
+    }),
+  );
+});

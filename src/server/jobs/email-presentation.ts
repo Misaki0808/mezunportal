@@ -12,6 +12,8 @@ const escapeHtml = (value: string) =>
 
 const escapeText = (value: string) => escapeHtml(value).replaceAll('\n', '<br>');
 
+export type EmailToPresent = QueuedEmail & { actionPath?: `/${string}` };
+
 /** Şablon bir iç bağlantı içermiyorsa eylem yalnız genel, yetkisi sunucuda denetlenen bir sayfaya gider. */
 function actionFor(template: string): { label: string; path: string } {
   if (template === 'auth.sign-in-link') return { label: t('ctaSignIn'), path: '/giris' };
@@ -120,10 +122,17 @@ function templateNeedsOriginalLink(template: string): boolean {
 }
 
 /** Bütün postaların düz metin/HTML biçimi ve tercih bağlantısı aynı sınırda oluşur. */
-export function decorateEmail(message: QueuedEmail, appUrl: string): QueuedEmail {
+export function decorateEmail(
+  { actionPath, ...message }: EmailToPresent,
+  appUrl: string,
+): QueuedEmail {
   const base = new URL(appUrl);
   const preferenceUrl = new URL('/hesap/bildirimler', base).href;
-  const text = `${message.text}\n\n${t('footer', { url: preferenceUrl })}`;
+  const target = actionPath && new URL(actionPath, base);
+  const explicitUrl = target && target.origin === base.origin ? target.href : undefined;
+  const text = [message.text, explicitUrl, t('footer', { url: preferenceUrl })]
+    .filter(Boolean)
+    .join('\n\n');
   const action = actionFor(message.template);
   const button = (url: string, label = action.label, secondary = false) =>
     `<a class="email-button${secondary ? ' email-button-secondary' : ''}" href="${escapeHtml(url)}" style="display:inline-block;${secondary ? 'background:#ffffff;color:#3730a3;border:2px solid #5b5bf6;' : 'background:#5b5bf6;color:#ffffff;'}text-decoration:none;font-weight:bold;font-size:16px;border-radius:10px;padding:${secondary ? '10px 18px' : '12px 20px'};margin:12px 0;max-width:100%;box-sizing:border-box">${escapeHtml(label)}</a>`;
@@ -133,7 +142,7 @@ export function decorateEmail(message: QueuedEmail, appUrl: string): QueuedEmail
   let html = '';
   let last = 0;
   let hasButton = false;
-  // Yalnız özgün gövdedeki ilk iç bağlantı eylemdir; altbilgideki tercih bağlantısı değildir.
+  // Üretici hedef verdiyse, kullanıcı metnindeki bağlantılar birincil eylemin yerini alamaz.
   for (const match of message.text.matchAll(/https?:\/\/[^\s<>]+/g)) {
     const url = match[0];
     const before = message.text.slice(last, match.index);
@@ -147,7 +156,7 @@ export function decorateEmail(message: QueuedEmail, appUrl: string): QueuedEmail
     } catch {
       /* Bağlantı düz metin kalır. */
     }
-    if (internal && !hasButton) {
+    if (internal && !explicitUrl && !hasButton) {
       html += ownLine + button(url);
       hasButton = true;
       buttons += 1;
@@ -162,7 +171,7 @@ export function decorateEmail(message: QueuedEmail, appUrl: string): QueuedEmail
   html += escapeText(message.text.slice(last));
   if (!hasButton) {
     const needsOriginalLink = templateNeedsOriginalLink(message.template);
-    html += `<br><br>${button(new URL(action.path, base).href, needsOriginalLink ? t('ctaDefault') : action.label)}`;
+    html += `<br><br>${button(explicitUrl ?? new URL(action.path, base).href, needsOriginalLink ? t('ctaDefault') : action.label)}`;
   }
   return {
     ...message,

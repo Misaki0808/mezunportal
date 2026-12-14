@@ -9,6 +9,7 @@ const send = vi.hoisted(() =>
 );
 vi.mock('./email', () => ({ enqueueEmail: send }));
 import { scheduleFeedbackPrompts } from './feedback-task';
+import { decorateEmail } from './email-presentation';
 const db = createTestPrisma();
 let appointmentId: string | undefined;
 afterAll(() => db.$disconnect());
@@ -67,8 +68,20 @@ describe('form bildirim işi', () => {
     expect(calls).toHaveLength(4);
     expect(new Set(calls.map((value) => value.idempotencyKey)).size).toBe(2);
     for (const call of calls) {
-      expect(call.text).toContain('https://feedback.example.invalid/hesap/gorusmeler');
-      expect(call.text).not.toContain(row.id);
+      const app = 'https://feedback.example.invalid';
+      const url = `${app}/hesap/gorusme/${row.id}`;
+      expect(call.text).toContain(url);
+      const rendered = decorateEmail(
+        {
+          ...call,
+          to: 'test@example.invalid',
+          subject: 'Görüşmen',
+          template: 'appointment.feedback',
+        },
+        app,
+      );
+      expect(rendered.html).toContain(`href="${url}"`);
+      expect(rendered.html).toMatch(/class="email-button"[^>]+>Görüşmeni değerlendir</);
     }
     await db.notificationPreference.create({
       data: { userId: student, type: 'APPOINTMENT', enabled: false },

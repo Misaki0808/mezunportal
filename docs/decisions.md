@@ -1582,3 +1582,11 @@ rolü de dolu sayar, istek ve onay da sunucuda reddeder.
   o durumda müsaitlik iddiası taşımaz, kart her biçimdeki en yakın saati gösterir.
 - "Sana benzer" yalnız bakanın formunda seçilebilir saat görecek mentoru önerir; sayı beşin altına inebilir.
 - İlk saat istek başına bir kez, toplu hesaplanır ve kartlar onu yeniden kullanır.
+
+## 2026-12-15 · Randevu sonrası kısa yollar (kart 650)
+
+Hatırlatma randevunun ayrıntısını, geri bildirim çağrısı aynı görüşmenin formunu açar. Bağlantılar
+uygulama içidir ve iki hedef de katılımcıyı oturumdan doğrular. Kapanan randevudan öğrenci aynı mentora
+yeni istek açabilir. Bu giriş, mentor görünür ve açık olduğunda, bekleyen bir istek bulunmadığında ve
+öğrenci formda seçilebilir bir saat görebildiğinde sunulur. Google aktarım açıklaması, davet etkinliği
+oluşturulmuş çevrimiçi randevu ayrıntısında görünür.
