@@ -34,17 +34,22 @@ function useUnreadCount(initial: number, refreshEnabled: boolean, active: boolea
 
   useEffect(() => {
     if (!refreshEnabled || !active) return;
-    let alive = true;
+    let request: AbortController | undefined;
+    const cancel = () => request?.abort();
     async function refresh() {
+      cancel();
+      request = new AbortController();
+      const { signal } = request;
       try {
         const response = await fetch('/api/bildirimler/okunmamis', {
           cache: 'no-store',
           credentials: 'same-origin',
+          signal,
         });
         if (!response.ok) return;
         const body: unknown = await response.json();
         const count = (body as { unread?: unknown }).unread;
-        if (alive && typeof count === 'number') setFetched(count);
+        if (!signal.aborted && typeof count === 'number') setFetched(count);
       } catch {
         // Rozet süs bilgidir: ağ hatası sayfayı bozmaz, bir sonraki fırsatta yenilenir.
       }
@@ -55,11 +60,13 @@ function useUnreadCount(initial: number, refreshEnabled: boolean, active: boolea
       if (document.visibilityState === 'visible') void refresh();
     };
     window.addEventListener('focus', onVisible);
+    window.addEventListener('pagehide', cancel);
     window.addEventListener(INBOX_CHANGED_EVENT, onVisible);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
-      alive = false;
+      cancel();
       window.removeEventListener('focus', onVisible);
+      window.removeEventListener('pagehide', cancel);
       window.removeEventListener(INBOX_CHANGED_EVENT, onVisible);
       document.removeEventListener('visibilitychange', onVisible);
     };

@@ -52,7 +52,7 @@ test('mobil filtreli aramanın paylaşılan bağlantısı aynı sonucu açar', a
     await expect(page.getByRole('heading', { name: 'KutupTeknoloji' })).toBeVisible();
     await page.getByRole('button', { name: /Filtreler/ }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Deneyim türü').selectOption('INTERNSHIP');
+    await dialog.getByRole('checkbox', { name: 'Staj', exact: true }).check();
     await dialog.getByRole('button', { name: 'Uygula', exact: true }).click();
     await expect(page).toHaveURL(/types=INTERNSHIP/);
     await expect(page.getByRole('heading', { name: 'KutupTeknoloji' })).toBeVisible();

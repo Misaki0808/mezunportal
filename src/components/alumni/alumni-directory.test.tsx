@@ -30,6 +30,34 @@ it('genel aramayı ve sektör seçimini URL’ye taşır', async () => {
   expect(router.push).toHaveBeenCalledWith('/mezunlar?q=Deniz&sectorId=aviation');
 });
 
+it('sorgu değişip sonuç bölümü yeniden kurulunca Enter odağı yeni sayıya taşır', async () => {
+  const { user, rerender } = renderUi(
+    <AlumniDirectory
+      filter={{ page: 1 }}
+      sectors={[]}
+      results={{ page: 1, total: 20, hasMore: false, items: [] }}
+    />,
+  );
+  const search = screen.getByRole('searchbox', { name: 'Mezun ara' });
+  const oldCount = screen.getByText('20 mezun');
+  expect(oldCount).not.toHaveFocus();
+  router.push.mockImplementationOnce(() => {
+    rerender(
+      <AlumniDirectory
+        filter={{ page: 1, q: 'Deniz' }}
+        sectors={[]}
+        results={{ page: 1, total: 0, hasMore: false, items: [] }}
+      />,
+    );
+  });
+  await user.type(search, 'Deniz{Enter}');
+  expect(router.push).toHaveBeenCalledWith('/mezunlar?q=Deniz');
+  expect(oldCount).not.toBeInTheDocument();
+  const result = screen.getByText('0 mezun');
+  expect(result).toHaveFocus();
+  expect(result).toHaveAttribute('aria-live', 'polite');
+});
+
 it('uygulanmış sektörü gösterir ve tek yongayla kaldırır', async () => {
   const { user } = renderUi(
     <AlumniDirectory

@@ -34,6 +34,10 @@ import {
   Skeleton,
 } from '@/components/ui';
 import { SearchBar } from '@/components/directory/search-bar';
+import {
+  useSearchResultFocus,
+  type SearchResultFocusProps,
+} from '@/components/directory/use-search-result-focus';
 
 import { MentorCard } from './mentor-card';
 import { SimilarMentors as SimilarSection } from './similar-mentors';
@@ -53,13 +57,29 @@ type Props = {
 const BASE_PATH = '/mentorlar';
 
 /** Mentor bul: filtreler URL'de; mobilde alt sayfa, geniş ekranda kenar paneli (ortak `FilterShell`). */
-export function MentorDirectory({
+export function MentorDirectory(props: Props) {
+  const { ref, searchPending, submitSearch } = useSearchResultFocus();
+  return (
+    <MentorDirectoryContent
+      key={mentorFilterToParams(props.filter).toString()}
+      {...props}
+      ref={ref}
+      searchPending={searchPending}
+      submitSearch={submitSearch}
+    />
+  );
+}
+
+function MentorDirectoryContent({
   filter,
   results,
   sectors,
   similar,
   canOpenMentoring = false,
-}: Props) {
+  ref,
+  searchPending,
+  submitSearch,
+}: Props & SearchResultFocusProps) {
   const t = useTranslations('mentors');
   const directory = useTranslations('directory');
   const experienceTypes = useTranslations('experiences.types');
@@ -67,7 +87,8 @@ export function MentorDirectory({
   const router = useRouter();
   const [draft, setDraft] = useState<Filter>(filter);
   const [invalid, setInvalid] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [filterPending, startTransition] = useTransition();
+  const pending = filterPending || searchPending;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(filter.q ?? '');
 
@@ -77,7 +98,7 @@ export function MentorDirectory({
   };
 
   /** Geçerliyse URL'e yazar (`true`); geçersizse alan hatasını gösterir ve `false` döner. */
-  function go(next: Filter): boolean {
+  function go(next: Filter, focusResult = false): boolean {
     if (pending) return false;
     const parsed = searchMentorsSchema.safeParse(next);
     if (!parsed.success) {
@@ -85,7 +106,9 @@ export function MentorDirectory({
       return false;
     }
     setInvalid(false);
-    startTransition(() => router.push(href(parsed.data)));
+    const navigate = () => router.push(href(parsed.data));
+    if (focusResult) submitSearch(navigate);
+    else startTransition(navigate);
     return true;
   }
 
@@ -319,6 +342,7 @@ export function MentorDirectory({
           className="min-w-0 flex-[1_1_100%] !rounded-none !border-0 !bg-transparent !p-0 !shadow-none lg:flex-[1_1_15rem]"
           label={t('search')}
           hint={t('searchPlaceholder')}
+          wideHint={t('wideSearchPlaceholder')}
           accessibleHint={t('searchDescription')}
           submitLabel={t('searchButton')}
           submitVariant="secondary"
@@ -335,7 +359,7 @@ export function MentorDirectory({
           pendingReason={pending ? directory('loading') : undefined}
           onSubmit={(event) => {
             event.preventDefault();
-            go({ ...filter, q: query.trim() || undefined, page: 1 });
+            go({ ...filter, q: query.trim() || undefined, page: 1 }, true);
           }}
           input={{
             value: query,
@@ -455,9 +479,21 @@ export function MentorDirectory({
         {similar && <SimilarSection data={similar} />}
         <ActiveFilters items={active} clear={{ onClear: clear }} className="mb-3" />
         {!hasFilter && results.total === 0 ? (
-          <span aria-live="polite" />
+          <p
+            ref={ref}
+            role="status"
+            aria-label={directory('resultCount', { count: 0 })}
+            className="sr-only"
+            tabIndex={-1}
+          />
         ) : (
-          <p className="font-semibold" aria-live="polite">
+          <p
+            ref={ref}
+            className="font-semibold"
+            aria-live="polite"
+            aria-atomic="true"
+            tabIndex={-1}
+          >
             {directory('resultCount', { count: results.total })}
           </p>
         )}
