@@ -78,8 +78,11 @@ describe('Tabs', () => {
 
     fireEvent.scroll(list);
     expect(list.parentElement?.querySelector('[data-tabs-fade=end]')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Önceki' })).toHaveAttribute('aria-disabled', 'true');
-    const next = screen.getByRole('button', { name: 'Sonraki' });
+    expect(screen.getByRole('button', { name: 'Önceki sekmeler' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    const next = screen.getByRole('button', { name: 'Sonraki sekmeler' });
     expect(next).toHaveAttribute('aria-controls', list.id);
     await user.click(next);
     expect(scrollTo).toHaveBeenCalledWith({ left: 200 });
@@ -137,5 +140,20 @@ describe('Tabs', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('aynı sayıdaki sekmeler üst çizimde yenilenince gözatma konumu korunur', () => {
+    const { rerender } = renderUi(<Tabs label="Profil" items={items} />);
+    const list = screen.getByRole('tablist');
+    const selected = screen.getByRole('tab', { name: 'Hakkında' });
+    const scrollTo = vi.fn();
+    Object.defineProperty(list, 'scrollTo', { value: scrollTo });
+    list.scrollLeft = 180;
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 120, 200, 44));
+    vi.spyOn(selected, 'getBoundingClientRect').mockReturnValue(new DOMRect(-160, 120, 100, 44));
+
+    rerender(<Tabs label="Profil" items={items.map((item) => ({ ...item }))} />);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(list.scrollLeft).toBe(180);
   });
 });

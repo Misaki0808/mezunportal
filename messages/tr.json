@@ -632,6 +632,10 @@
       "firstPage": "ilk sayfadasın",
       "lastPage": "son sayfadasın"
     },
+    "tabs": {
+      "previous": "Önceki sekmeler",
+      "next": "Sonraki sekmeler"
+    },
     "stepper": {
       "label": "Adımlar",
       "status": "Adım {current} / {total}",

@@ -142,3 +142,53 @@ test('dar şirkette sekmeler tam görünür ve kaydırma seçimi değiştirmez',
     expect(await page.evaluate(() => window.scrollY)).toBe(top);
   }
 });
+
+test('dar şirket paneli hidrasyonda yer değiştirmez ve Tab doğrudan panele gider', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const company = await db.company.findFirstOrThrow({
+    where: { name: 'Örnek Yazılım A.Ş.' },
+    select: { id: true },
+  });
+  const viewport = { width: 360, height: 780 };
+  await page.setViewportSize(viewport);
+  await loginAs(page, 'student');
+  const context = await browser.newContext({
+    baseURL,
+    viewport,
+    storageState: await page.context().storageState(),
+  });
+
+  try {
+    // Next.js'in sunucudan akan HTML'i yerleştiren satır içi betiği çalışır; React hidrasyonu başlamaz.
+    await context.route('**/_next/static/**/*.js*', (route) => route.abort());
+    const server = await context.newPage();
+    const path = `/sirketler/${company.id}`;
+    await server.goto(path, { waitUntil: 'networkidle' });
+    const staticPanel = server.getByRole('tabpanel', { name: 'Deneyimler' });
+    await expect(staticPanel).toBeVisible();
+    await expect(server.locator('[data-tabs-root]')).not.toHaveAttribute('data-hydrated', 'true');
+    const first = (await staticPanel.boundingBox())!.y;
+
+    await page.goto(path, { waitUntil: 'networkidle' });
+    const next = page.getByRole('button', { name: 'Sonraki sekmeler' });
+    await expect(next).toBeVisible();
+    await expect(next).toHaveAttribute('tabindex', '-1');
+    await expect(page.getByRole('button', { name: 'Önceki sekmeler' })).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+    const panel = page.getByRole('tabpanel', { name: 'Deneyimler' });
+    const hydrated = (await panel.boundingBox())!.y;
+    expect(Math.abs(hydrated - first)).toBeLessThanOrEqual(1);
+
+    await page.getByRole('tab', { name: 'Deneyimler', exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(panel).toBeFocused();
+    console.info(`360 px şirket paneli: ilk çizim ${first} px, hidrasyon sonrası ${hydrated} px.`);
+  } finally {
+    await context.close();
+  }
+});

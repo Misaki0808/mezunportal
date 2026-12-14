@@ -25,10 +25,11 @@ export type TabsProps = {
  * sekme sekme sırasındadır (roving tabindex), içerik paneli sekmeyle etiketlidir.
  */
 export function Tabs({ items, label, defaultId, value, onValueChange, className }: TabsProps) {
-  const t = useTranslations('ui.pagination');
+  const t = useTranslations('ui.tabs');
   const baseId = useId();
   const listId = `${baseId}-tabs`;
-  const compact = items.length <= 3;
+  const itemCount = items.length;
+  const compact = itemCount <= 3;
   const [internal, setInternal] = useState(defaultId ?? items[0]?.id);
   const hydrated = useHydrated();
   const selectedId = value ?? internal;
@@ -69,7 +70,7 @@ export function Tabs({ items, label, defaultId, value, onValueChange, className 
     observer.observe(list);
     for (const tab of tabRefs.current.values()) observer.observe(tab);
     return () => observer.disconnect();
-  }, [measure, items, reveal, selectedId]);
+  }, [measure, itemCount, reveal, selectedId]);
 
   function select(id: string) {
     if (value === undefined) setInternal(id);
@@ -98,6 +99,7 @@ export function Tabs({ items, label, defaultId, value, onValueChange, className 
     if (target) select(target.id);
   }
 
+  const hasOverflow = edges.start || edges.end;
   const browseButton =
     'press-control flex size-11 items-center justify-center rounded-control text-primary hover:bg-primary-soft hover:text-on-primary-soft aria-disabled:text-fg-subtle';
 
@@ -107,93 +109,102 @@ export function Tabs({ items, label, defaultId, value, onValueChange, className 
       data-hydrated={hydrated ? 'true' : undefined}
       className={cn('min-w-0', className)}
     >
-      <div className="@container relative">
-        <div
-          ref={listRef}
-          id={listId}
-          role="tablist"
-          aria-label={label}
-          onKeyDown={onKeyDown}
-          onScroll={measure}
-          className={cn(
-            'flex min-w-0 gap-2 overflow-x-auto border-b border-border',
-            !compact && 'snap-x snap-mandatory @2xl:snap-none',
+      <div className="@container">
+        <div className="relative">
+          <div
+            ref={listRef}
+            id={listId}
+            role="tablist"
+            aria-label={label}
+            onKeyDown={onKeyDown}
+            onScroll={measure}
+            className={cn(
+              'flex min-w-0 gap-2 overflow-x-auto border-b border-border',
+              !compact && 'snap-x snap-mandatory @2xl:snap-none',
+            )}
+          >
+            {items.map((item) => {
+              const selected = item.id === selectedId;
+              return (
+                <button
+                  key={item.id}
+                  ref={(node) => {
+                    if (node) tabRefs.current.set(item.id, node);
+                    else tabRefs.current.delete(item.id);
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`${baseId}-tab-${item.id}`}
+                  aria-selected={selected}
+                  aria-controls={`${baseId}-panel-${item.id}`}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => select(item.id)}
+                  className={cn(
+                    'press-control -mb-px min-h-11 min-w-0 max-w-full border-b-2 px-2 py-1 text-sm font-medium [overflow-wrap:anywhere] focus-visible:-outline-offset-2 @2xl:flex-none @2xl:px-4 @2xl:text-base',
+                    compact ? 'flex-1' : 'snap-start shrink-0 basis-[calc((100%_-_1rem)/3)]',
+                    selected
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-fg-muted hover:text-fg',
+                  )}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+          {edges.start && (
+            <span
+              aria-hidden="true"
+              data-tabs-fade="start"
+              className="pointer-events-none absolute inset-y-0 left-0 w-2 bg-[linear-gradient(to_right,var(--color-bg),transparent)]"
+            />
           )}
-        >
-          {items.map((item) => {
-            const selected = item.id === selectedId;
-            return (
-              <button
-                key={item.id}
-                ref={(node) => {
-                  if (node) tabRefs.current.set(item.id, node);
-                  else tabRefs.current.delete(item.id);
-                }}
-                type="button"
-                role="tab"
-                id={`${baseId}-tab-${item.id}`}
-                aria-selected={selected}
-                aria-controls={`${baseId}-panel-${item.id}`}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => select(item.id)}
-                className={cn(
-                  'press-control -mb-px min-h-11 min-w-0 max-w-full border-b-2 px-2 py-1 text-sm font-medium [overflow-wrap:anywhere] focus-visible:-outline-offset-2 @2xl:flex-none @2xl:px-4 @2xl:text-base',
-                  compact ? 'flex-1' : 'snap-start shrink-0 basis-[calc((100%_-_1rem)/3)]',
-                  selected
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-fg-muted hover:text-fg',
-                )}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+          {edges.end && (
+            <span
+              aria-hidden="true"
+              data-tabs-fade="end"
+              className="pointer-events-none absolute inset-y-0 right-0 w-2 bg-[linear-gradient(to_left,var(--color-bg),transparent)]"
+            />
+          )}
         </div>
-        {edges.start && (
-          <span
-            aria-hidden="true"
-            data-tabs-fade="start"
-            className="pointer-events-none absolute inset-y-0 left-0 w-2 bg-[linear-gradient(to_right,var(--color-bg),transparent)]"
-          />
-        )}
-        {edges.end && (
-          <span
-            aria-hidden="true"
-            data-tabs-fade="end"
-            className="pointer-events-none absolute inset-y-0 right-0 w-2 bg-[linear-gradient(to_left,var(--color-bg),transparent)]"
-          />
+        {/* Dar şeritte düğmeler ölçülürken panelin yeri sabit kalır. */}
+        {(!compact || hasOverflow) && (
+          <div
+            className={cn('mt-1 flex justify-end gap-2', !hasOverflow && 'invisible @2xl:hidden')}
+            role="group"
+            aria-label={label}
+          >
+            <button
+              type="button"
+              data-tabs-scroll="start"
+              aria-label={t('previous')}
+              aria-controls={listId}
+              tabIndex={-1}
+              aria-disabled={!edges.start}
+              onClick={() => {
+                if (edges.start) browse(-1);
+              }}
+              className={browseButton}
+            >
+              <ChevronLeftIcon aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              data-tabs-scroll="end"
+              aria-label={t('next')}
+              aria-controls={listId}
+              tabIndex={-1}
+              aria-disabled={!edges.end}
+              onClick={() => {
+                if (edges.end) browse(1);
+              }}
+              className={browseButton}
+            >
+              <ChevronRightIcon aria-hidden="true" />
+            </button>
+          </div>
         )}
       </div>
-      {(edges.start || edges.end) && (
-        <div className="mt-1 flex justify-end gap-2" role="group" aria-label={label}>
-          <button
-            type="button"
-            data-tabs-scroll="start"
-            aria-label={t('previous')}
-            aria-controls={listId}
-            aria-disabled={!edges.start}
-            onClick={() => {
-              if (edges.start) browse(-1);
-            }}
-            className={browseButton}
-          >
-            <ChevronLeftIcon aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            data-tabs-scroll="end"
-            aria-label={t('next')}
-            aria-controls={listId}
-            aria-disabled={!edges.end}
-            onClick={() => {
-              if (edges.end) browse(1);
-            }}
-            className={browseButton}
-          >
-            <ChevronRightIcon aria-hidden="true" />
-          </button>
-        </div>
-      )}
       {items.map((item) => (
         <div
           key={item.id}
