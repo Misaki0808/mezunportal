@@ -111,14 +111,15 @@ LLM çıktısı güvenilmeyen girdidir; yalnız profil alanlarına öneri olur, 
 
 - **Mentor ayarı:** aylık kapasite, görüşme süresi (15/20/30 dk), haftalık müsaitlik, görüşme
   biçimleri, “müsait değilim” modu.
-- **Slot üretimi:** önümüzdeki 21 gün; en az 24 saat sonrası; mentorun dolu aralıkları ve bakan öğrencinin kendi açık
-  randevuları çıkarılır; saatler `Europe/Istanbul`.
+- **Slot üretimi:** önümüzdeki 21 gün; en az 24 saat sonrası; mentorun verdiği ve aldığı açık randevular ile bakanın
+  iki roldeki açık randevuları çıkarılır; saatler `Europe/Istanbul`.
 - **Akış:** talep (slot, biçim, not) → mentor onay/ret. **Zaman aşımı:** talepten 72 saat sonra
   ya da randevu başlangıcından 12 saat önce, hangisi erkense `EXPIRED` (süpürme koşmadan da saati tutmaz; o saate gelen
   yeni talep eski satırı kendi işleminde kapatır). Onayda kapasite kontrolü:
   randevu tarihinin takvim ayındaki onaylı randevu sayısı < aylık kapasite.
-- **Çakışma:** veritabanındaki exclusion constraint son sözdür; eşzamanlı iki talepten biri
-  reddedilir.
+- **Çakışma:** aynı rol için veritabanındaki exclusion constraint son sözdür; eşzamanlı iki talepten biri
+  reddedilir. Aynı kişinin iki rolde çakışmasını sunucu tutar: istek ve onay iki tarafın kullanıcı satırını özel
+  kilitleyip bakar.
 - **Meet linki:** online randevu onaylanınca platformun kendi Google hesabıyla takvim etkinliği ve
   Meet linki oluşturulur, iki tarafa davet gider (“Dış servisler” §3). Hata olursa randevu yine
   onaylıdır; iş sınırlı yeniden dener, olmazsa mentor linki elle ekler.

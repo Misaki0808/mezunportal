@@ -1555,6 +1555,22 @@ Mentor kartında "İletişim iste" ile "Mesaj gönder" yan yana durmaz: yazılab
 mentorun talebe açık alanı varsa "İletişim iste". Bakanın yanıt bekleyen profil talebi varsa kart yeni talep açtırmaz,
 "İletişim isteğin bekliyor" ile ona götürür. Profil sayfası ikisini de tutar.
 
+## 2026-12-14 · Aynı kişi aynı saatte hem mentor hem danışan olamaz (sunucu tutar, migration yok)
+
+Veritabanının çakışma kısıtları mentor ve öğrenci için ayrıydı; öğrenci mentor mentorluk verdiği saatte başka bir
+mentordan randevu alabiliyordu. Bir önceki karardaki "yalnız aldığı kayıtlar sayılır" sınırı kalktı: saat hesabı iki
+rolü de dolu sayar, istek ve onay da sunucuda reddeder.
+
+- **Neden kısıt ya da trigger değil:** iki sütuna yayılan çakışma tek exclusion kısıtıyla yazılamaz; trigger ise
+  `READ COMMITTED` altında yine kilit ister. Randevu yalnız iki yerden yazıldığı (istek, onay) için denetim orada ve
+  `lockUsers(..., { exclusive: true })` (`FOR NO KEY UPDATE`, tek sıralı ifade) altındadır. `FOR SHARE` aynı kişinin iki
+  işlemini sıraya sokmaz.
+- **Onayda yalnız onaylı kayıt engeller.** Kuraldan önce iki rolde bekleyen çakışık talepler varsa ikisi de bekleyeni
+  sayılsaydı hiçbiri onaylanamazdı; ilk onaylanan kazanır, öbürü `APPOINTMENT_MENTOR_OVERLAP` ya da
+  `APPOINTMENT_MENTEE_BUSY` alır (reddedilebilir).
+- **İstek sahibine neden söylenmez:** mentorun kendi aldığı randevu yüzünden reddedilen istek `APPOINTMENT_SLOT_TAKEN`
+  alır; başkasının takvimi açılmaz.
+
 ## 2026-12-15 · Randevu sonrası kısa yollar (kart 650)
 
 Hatırlatma randevunun ayrıntısını, geri bildirim çağrısı aynı görüşmenin formunu açar. Bağlantılar

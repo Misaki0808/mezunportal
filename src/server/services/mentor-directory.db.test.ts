@@ -1615,6 +1615,39 @@ describe('kartta en yakın saat (kart 631)', () => {
     expect(theirs.suggested).toContain(oneSlot);
   });
 
+  it('iki rolde dolu saat açık sayılmaz: mentorun aldığı randevu ve bakanın verdiği görüşme', async () => {
+    const scope = await createInstitution(db);
+    const viewer = await member(scope.deptA1);
+    const mentoring = await member(scope.deptA1);
+    const provider = await mentor({
+      departmentId: scope.deptA1,
+      role: 'STUDENT',
+      availability: false,
+    });
+    await db.availabilityRule.create({
+      data: { mentorId: provider, weekday: 2, startMinute: 600, endMinute: 630, mode: null },
+    });
+    const open = await mentor({ departmentId: scope.deptA1 });
+    await hours(open);
+    const elsewhere = await mentor({ departmentId: scope.deptA1 });
+    // Öğrenci mentor ufuktaki üç salıda da kendisi randevu almış.
+    for (const iso of ['2030-06-18T07:00:00Z', '2030-06-25T07:00:00Z', '2030-07-02T07:00:00Z'])
+      await book(elsewhere, provider, iso, 'CONFIRMED');
+    await book(mentoring, await member(scope.deptA1), '2030-06-18T07:00:00Z', 'CONFIRMED');
+
+    const cardOf = async (who: string, id: string) =>
+      (await search(who)).items.find((card) => card.userId === id)!.nextSlotAt;
+    expect(await cardOf(viewer, provider)).toBeNull();
+    expect(ids(await search(viewer, { onlyAvailable: true }))).toEqual([open]);
+    const suggested = (await getSuggestedMentors(deps(), await actorOf(viewer))).items;
+    expect(suggested.map((card) => card.userId)).not.toContain(provider);
+    const entry = await getMentorEntryPoints(deps(), await actorOf(viewer), { userId: provider });
+    expect(entry.nextSlotAt ?? null).toBeNull();
+
+    expect(await cardOf(viewer, open)).toEqual(new Date('2030-06-18T07:00:00Z'));
+    expect(await cardOf(mentoring, open)).toEqual(new Date('2030-06-18T07:30:00Z'));
+  });
+
   it('kartın iletişim kararı talep formunun kararıyla aynıdır (talebe açık alan yoksa kapalı)', async () => {
     const scope = await createInstitution(db);
     const viewer = await member(scope.deptA1);

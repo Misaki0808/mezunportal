@@ -452,6 +452,8 @@
       "APPOINTMENT_SLOT_INVALID": "Bu saat artık seçilemiyor. Müsait saatleri yenile.",
       "APPOINTMENT_SLOT_TAKEN": "Bu saat az önce başkası tarafından alındı. Başka bir saat seç.",
       "APPOINTMENT_MENTEE_OVERLAP": "O saatte başka bir randevun var. Başka bir saat seç.",
+      "APPOINTMENT_MENTOR_OVERLAP": "O saatte kendi randevun var.",
+      "APPOINTMENT_MENTEE_BUSY": "Öğrencinin o saatte başka bir randevusu var.",
       "APPOINTMENT_MENTOR_UNAVAILABLE": "Bu mentor şu an randevu almıyor.",
       "APPOINTMENT_OPEN_REQUEST_EXISTS": "Bu mentora zaten yanıt bekleyen bir talebin var.",
       "APPOINTMENT_CAPACITY_FULL": "Bu ayki randevu kapasiten doldu; onaylayamazsın.",
