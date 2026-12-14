@@ -313,6 +313,91 @@ describe('slot seçici', () => {
     },
   );
 
+  describe('karttan gelen ön seçim', () => {
+    const checkedTimes = () =>
+      screen
+        .getAllByRole('radio', { name: /saatini seç/ })
+        .filter((radio) => (radio as HTMLInputElement).checked)
+        .map((radio) => radio.getAttribute('value'));
+    const gone = 'Gördüğün saat artık açık değil, başka bir saat seç.';
+
+    it('listedeki saat günüyle birlikte seçili gelir, görünür alana kaydırılır ve tek dokunuşla gider', async () => {
+      const scrolled: string[] = [];
+      HTMLElement.prototype.scrollIntoView = function () {
+        scrolled.push(this.querySelector('input')!.value);
+      };
+      try {
+        const request = vi.fn().mockResolvedValue({ ok: true, data: {} });
+        const { user } = renderWithToasts(
+          <SlotPicker
+            list={slotList()}
+            request={request}
+            preset={{ startsAt: '2026-11-13T07:00:00.000Z' }}
+          />,
+        );
+        expect(checkedTimes()).toEqual(['2026-11-13T07:00:00.000Z']);
+        expect(screen.getByRole('radio', { name: /13 Kas/ })).toBeChecked();
+        expect(screen.getByText('13 Kasım Cuma · 10:00 · Çevrimiçi')).toBeInTheDocument();
+        expect(screen.queryByText(gone)).not.toBeInTheDocument();
+        expect(scrolled).toEqual(['2026-11-13', '2026-11-13T07:00:00.000Z']);
+        await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
+        expect(request).toHaveBeenCalledWith({
+          mentorId: 'm1',
+          startsAt: new Date('2026-11-13T07:00:00Z'),
+          mode: 'ONLINE',
+        });
+      } finally {
+        delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+      }
+    });
+
+    it('listede olmayan saat seçilmez, satır çıkar; kullanıcı saat seçince satır kalkar', async () => {
+      const request = vi.fn().mockResolvedValue({ ok: true, data: {} });
+      const { user } = renderWithToasts(
+        <SlotPicker
+          list={slotList()}
+          request={request}
+          preset={{ startsAt: '2026-11-12T09:00:00.000Z' }}
+        />,
+      );
+      expect(screen.getByText(gone)).toHaveAttribute('role', 'status');
+      expect(checkedTimes()).toEqual([]);
+      await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
+      expect(request).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('radio', { name: '11:00 saatini seç' }));
+      expect(screen.queryByText(gone)).not.toBeInTheDocument();
+    });
+
+    it('süzgeçteki biçim o saatte sunuluyorsa seçilir, sunulmuyorsa seçilmez', async () => {
+      const request = vi.fn().mockResolvedValue({ ok: true, data: {} });
+      const first = renderWithToasts(
+        <SlotPicker
+          list={slotList()}
+          request={request}
+          preset={{ startsAt: '2026-11-12T07:00:00.000Z', mode: 'IN_PERSON' }}
+        />,
+      );
+      expect(screen.getByRole('radio', { name: 'Yüz yüze' })).toBeChecked();
+      first.unmount();
+      const { user } = renderWithToasts(
+        <SlotPicker
+          list={slotList()}
+          request={request}
+          preset={{ startsAt: '2026-11-12T08:00:00.000Z', mode: 'IN_PERSON' }}
+        />,
+      );
+      expect(screen.queryByRole('radio', { name: 'Yüz yüze' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
+      expect(request).toHaveBeenCalledWith(expect.objectContaining({ mode: 'ONLINE' }));
+    });
+
+    it('ipucu yoksa hiçbir saat seçili gelmez ve satır yazılmaz', () => {
+      renderWithToasts(<SlotPicker list={slotList()} request={vi.fn()} preset={{}} />);
+      expect(checkedTimes()).toEqual([]);
+      expect(screen.queryByText(gone)).not.toBeInTheDocument();
+    });
+  });
+
   it('gün değişince saatler değişir ve seçim sıfırlanır', async () => {
     const { user } = renderWithToasts(<SlotPicker list={slotList()} request={vi.fn()} />);
     expect(screen.getAllByRole('radio', { name: /saatini seç/ })).toHaveLength(2);

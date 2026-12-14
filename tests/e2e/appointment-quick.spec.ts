@@ -9,7 +9,7 @@ const db = new PrismaClient({
 });
 test.afterAll(() => db.$disconnect());
 
-test('mentor kartından görüşme isteği üç dokunuşta gider (390)', async ({ page }) => {
+test('mentor kartından görüşme isteği iki dokunuşta gider (390)', async ({ page }) => {
   test.setTimeout(90_000);
   const mentor = await db.user.findUniqueOrThrow({
     where: { email: 'alumni-mentor@test.mezunportal.local' },
@@ -54,10 +54,11 @@ test('mentor kartından görüşme isteği üç dokunuşta gider (390)', async (
       .first();
     // Dokunuş 1: karttan forma.
     await card.getByRole('link', { name: /^Randevu iste: / }).click();
-    await expect(page).toHaveURL(new RegExp(`/randevu-al/${mentor.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/randevu-al/${mentor.id}\\?saat=`));
     const time = page.getByRole('radio', { name: /saatini seç/ }).first();
     await waitForFormReady(time);
-    // Gün hazır seçili: saatler kaydırmadan görünür.
+    // Kartta yazan saat günüyle birlikte hazır seçili ve kaydırmadan görünür.
+    await expect(time).toBeChecked();
     await expect(time).toBeInViewport();
     const send = page.getByRole('button', { name: 'İsteği gönder' });
     await expect(send).toBeInViewport();
@@ -97,8 +98,8 @@ test('mentor kartından görüşme isteği üç dokunuşta gider (390)', async (
     await page.keyboard.press('Enter');
     await expect(send).toBeVisible();
     expect(await db.appointment.count({ where: pair })).toBe(0);
-    // Dokunuş 2 ve 3: saat, gönder.
-    await time.click();
+    // Dokunuş 2: gönder (saat karttan seçili geldi).
+    await expect(time).toBeChecked();
     const online = page.getByRole('radio', { name: 'Çevrimiçi' });
     const inPerson = page.getByRole('radio', { name: 'Yüz yüze' });
     await expect(online).toBeChecked();
@@ -212,6 +213,125 @@ test('saati olmayan mentorda "Randevu iste" yoktur; saat açılınca kartta en y
         pausedUntil: profile.pausedUntil,
         monthlyCapacity: profile.monthlyCapacity,
         sessionMinutes: profile.sessionMinutes,
+      },
+    });
+  }
+});
+
+test('süzgeçte görülen saat ve biçim formda seçili gelir; 390×664 ekranda kaydırmadan gönderilir', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const mentor = await db.user.findUniqueOrThrow({
+    where: { email: 'alumni-mentor@test.mezunportal.local' },
+  });
+  const student = await db.user.findUniqueOrThrow({
+    where: { email: 'student@test.mezunportal.local' },
+  });
+  const profile = await db.mentorProfile.findUniqueOrThrow({ where: { userId: mentor.id } });
+  const rules = await db.availabilityRule.findMany({ where: { mentorId: mentor.id } });
+  const pair = { mentorId: mentor.id, menteeId: student.id, status: 'REQUESTED' as const };
+  const gone = page.getByText('Gördüğün saat artık açık değil, başka bir saat seç.');
+  const chosen = page.getByRole('radio', { name: /saatini seç/, checked: true });
+  try {
+    await db.appointment.deleteMany({ where: pair });
+    await db.rateLimit.deleteMany({});
+    await db.mentorProfile.update({
+      where: { userId: mentor.id },
+      data: {
+        isActive: true,
+        pausedUntil: null,
+        monthlyCapacity: 40,
+        sessionMinutes: 30,
+        meetingModes: ['ONLINE', 'IN_PERSON'],
+        inPersonNote: 'Merkez kütüphane girişi',
+      },
+    });
+    await db.availabilityRule.deleteMany({ where: { mentorId: mentor.id } });
+    // Gün boyu yalnız çevrimiçi 16 saat, 18.00 iki biçime açık: süzgeçle görülen saat listenin en altındadır.
+    await db.availabilityRule.createMany({
+      data: [1, 2, 3, 4, 5, 6, 7].flatMap((weekday) => [
+        {
+          mentorId: mentor.id,
+          weekday,
+          startMinute: 600,
+          endMinute: 1080,
+          mode: 'ONLINE' as const,
+        },
+        { mentorId: mentor.id, weekday, startMinute: 1080, endMinute: 1110 },
+      ]),
+    });
+    await page.setViewportSize({ width: 390, height: 664 });
+    await loginAs(page, 'student');
+    await page.goto('/mentorlar?meetingModes=IN_PERSON&onlyAvailable=1', {
+      waitUntil: 'networkidle',
+    });
+    const card = page
+      .locator('article')
+      .filter({ has: page.getByRole('heading', { name: mentor.name, exact: true }) })
+      .first();
+    await expect(card.getByText(/^En yakın: .* 18:00$/)).toBeVisible();
+    // Dokunuş 1: karttan forma.
+    await card.getByRole('link', { name: /^Randevu iste: / }).click();
+    await expect(page).toHaveURL(new RegExp(`/randevu-al/${mentor.id}\\?saat=.*bicim=IN_PERSON$`));
+    const seen = new Date(new URL(page.url()).searchParams.get('saat')!);
+    const time = page.getByRole('radio', { name: '18:00 saatini seç' });
+    await waitForFormReady(time);
+    await expect(time).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Yüz yüze' })).toBeChecked();
+    // Seçili saat alt çubuğun altında kalmaz: çipin üstü ve altı gerçekten görünen yüzeydir.
+    const chip = page.locator('label').filter({ has: time });
+    await expect(chip).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() =>
+        chip.evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          return [box.top + 3, box.bottom - 3].every((y) =>
+            node.contains(document.elementFromPoint(box.left + box.width / 2, y)),
+          );
+        }),
+      )
+      .toBe(true);
+    const send = page.getByRole('button', { name: 'İsteği gönder' });
+    await expect(send).toBeInViewport({ ratio: 1 });
+    // Dokunuş 2: gönder.
+    await send.click();
+    await expect(page.getByRole('heading', { name: 'Talebin gönderildi' })).toBeVisible();
+    const row = await db.appointment.findFirstOrThrow({ where: pair });
+    expect([row.mode, row.startsAt.toISOString()]).toEqual(['IN_PERSON', seen.toISOString()]);
+
+    // Artık açık olmayan saat: seçim yok, kısa satır. Bozuk parametre: yok sayılır.
+    const form = page.getByRole('radio', { name: /saatini seç/ }).first();
+    await page.goto(`/randevu-al/${mentor.id}?saat=${encodeURIComponent(seen.toISOString())}`);
+    await waitForFormReady(form);
+    await expect(gone).toBeVisible();
+    await expect(chosen).toHaveCount(0);
+    await page.goto(`/randevu-al/${mentor.id}?saat=bozuk&bicim=telefon`);
+    await waitForFormReady(form);
+    await expect(gone).toHaveCount(0);
+    await expect(chosen).toHaveCount(0);
+  } finally {
+    await db.appointment.deleteMany({ where: pair });
+    await db.availabilityRule.deleteMany({ where: { mentorId: mentor.id } });
+    if (rules.length)
+      await db.availabilityRule.createMany({
+        data: rules.map(({ mentorId, weekday, startMinute, endMinute, mode }) => ({
+          mentorId,
+          weekday,
+          startMinute,
+          endMinute,
+          mode,
+        })),
+      });
+    await db.mentorProfile.update({
+      where: { userId: mentor.id },
+      data: {
+        isActive: profile.isActive,
+        pausedUntil: profile.pausedUntil,
+        monthlyCapacity: profile.monthlyCapacity,
+        sessionMinutes: profile.sessionMinutes,
+        meetingModes: profile.meetingModes,
+        inPersonNote: profile.inPersonNote,
       },
     });
   }

@@ -22,17 +22,20 @@ import {
   useAction,
   ActionBar,
 } from '@/components/ui';
+import type { BookingPreset } from '@/lib/booking-link';
 import type { ErrorCode } from '@/lib/errors';
 import { withReturnPath } from '@/lib/return-path';
 import { userTextLength } from '@/lib/user-text';
 
-import { dayLabel, groupSlotsByDay, shortDayLabel, timeLabel } from './time';
+import { dayKey, dayLabel, groupSlotsByDay, shortDayLabel, timeLabel } from './time';
 
 type Props = {
   list: SlotList;
   request: (input: RequestAppointmentInput) => Promise<ActionResult<unknown>>;
   /** Mentora yazılabiliyorsa mesajlaşma kipi (`getMessageTarget`); yazılamıyorsa `null`. */
   messageMode?: 'DIRECT' | 'REQUEST' | 'EXISTING' | null;
+  /** Bağlantıdan gelen saat/biçim ipucu (`booking-link`). */
+  preset?: BookingPreset;
 };
 
 /** Konu yongaları ayrı bir alan değildir: seçilen konu mentora giden notun ilk satırı olur. */
@@ -99,10 +102,12 @@ function RadioChip({
 
 /**
  * Randevu talebi tek ekrandadır: en yakın gün ve görüşme biçimi (ikisi de varsa çevrimiçi) önceden seçili gelir; kalan yol
- * saat → (isteğe bağlı konu/not) → gönder. 390 px'te gün çipleri yatay kayar, dokunma hedefleri ≥ 44 px, ana eylem altta
- * yapışkan ve üstünde seçimin özeti. Talep yalnız sunucunun ürettiği slota yapılır; ekran ipucu verir.
+ * saat → (isteğe bağlı konu/not) → gönder. Karttan gelindiyse kartta görülen saat de seçilidir ve yol tek "gönder"dir;
+ * o saat listede yoksa hiçbir saat seçilmez, kısa bir satır bunu söyler. 390 px'te gün çipleri yatay kayar, dokunma
+ * hedefleri ≥ 44 px, ana eylem altta yapışkan ve üstünde seçimin özeti. Talep yalnız sunucunun ürettiği slota yapılır;
+ * ekran ipucu verir.
  */
-export function SlotPicker({ list, request, messageMode = null }: Props) {
+export function SlotPicker({ list, request, messageMode = null, preset }: Props) {
   const t = useTranslations('appointments.request');
   const formText = useTranslations('formText');
   const modesT = useTranslations('appointments.modes');
@@ -119,9 +124,27 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
     (item) => !excluded.includes(new Date(item.startsAt).toISOString()),
   );
   const groups = groupSlotsByDay(slots);
-  const [dayKeySelected, setDayKey] = useState(groups[0]?.key);
-  const [startsAt, setStartsAt] = useState<string>();
-  const [mode, setMode] = useState<Mode>();
+  // İpucu yalnız ilk açılışta okunur ve yalnız sunucunun listesindeki bir saatle eşleşirse seçim olur.
+  const [initial] = useState(() => {
+    const found = list.slots.find(
+      (item) => new Date(item.startsAt).toISOString() === preset?.startsAt,
+    );
+    return found
+      ? { day: dayKey(found.startsAt), startsAt: preset!.startsAt, missed: false }
+      : { day: groups[0]?.key, startsAt: undefined, missed: Boolean(preset?.startsAt) };
+  });
+  const [dayKeySelected, setDayKey] = useState(initial.day);
+  const [startsAt, setStartsAt] = useState(initial.startsAt);
+  const [missed, setMissed] = useState(initial.missed);
+  const [mode, setMode] = useState<Mode | undefined>(preset?.mode);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    // Ön seçim ekran dışında kalmasın: gün şeridi yana, saat alt çubuğun üstüne (pay CSS'te) kaydırılır.
+    if (!initial.startsAt) return;
+    for (const input of formRef.current?.querySelectorAll('[data-preset-scroll] input:checked') ??
+      [])
+      input.closest('label')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [initial]);
   const [topic, setTopic] = useState<(typeof TOPICS)[number]>();
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState('');
@@ -292,6 +315,7 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
 
   return (
     <form
+      ref={formRef}
       noValidate
       data-hydrated={hydrated ? 'true' : undefined}
       onSubmit={(event) => {
@@ -305,6 +329,11 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
         {t('description', { name: list.mentor.displayName })}
       </p>
       <p className="mt-1 text-base text-fg-muted">{t('timezone')}</p>
+      {missed && (
+        <p role="status" className="mt-3 text-base font-medium text-fg">
+          {t('presetGone')}
+        </p>
+      )}
 
       <fieldset className="mt-6 min-w-0">
         <legend className="mb-2 font-medium text-fg">{t('pickDay')}</legend>
@@ -313,6 +342,7 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
           role="radiogroup"
           aria-label={t('pickDay')}
           onKeyDown={radioKeys}
+          data-preset-scroll
         >
           {groups.map((group) => (
             <RadioChip
@@ -323,6 +353,7 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
               onSelect={() => {
                 setDayKey(group.key);
                 setStartsAt(undefined);
+                setMissed(false);
               }}
               className="min-h-12 shrink-0 px-4"
             >
@@ -346,6 +377,7 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
             onKeyDown={radioKeys}
             aria-invalid={needSlot || undefined}
             aria-describedby={needSlot ? slotErrorId : undefined}
+            data-preset-scroll
           >
             {day.slots.map((item) => {
               const iso = new Date(item.startsAt).toISOString();
@@ -359,8 +391,9 @@ export function SlotPicker({ list, request, messageMode = null }: Props) {
                   onSelect={() => {
                     setStartsAt(iso);
                     setNeedSlot(false);
+                    setMissed(false);
                   }}
-                  className="min-h-12"
+                  className="min-h-12 scroll-mb-[calc(var(--action-bar-h,0px)+var(--bottom-nav-height,5rem))] lg:scroll-mb-4"
                 >
                   {timeLabel(item.startsAt)}
                 </RadioChip>
