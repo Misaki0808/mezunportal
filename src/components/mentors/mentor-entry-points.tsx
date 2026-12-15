@@ -6,6 +6,7 @@ import Link from 'next/link';
 import type { MentorEntryPoints as EntryPoints } from '@/contracts/mentor-directory';
 import { shortDayLabel, timeLabel } from '@/components/appointments/time';
 import { buttonClasses } from '@/components/ui';
+import { bookingHref } from '@/lib/booking-link';
 import { withReturnPath } from '@/lib/return-path';
 import { ReviewRequestEntry } from '@/components/cv-review/request-entry';
 import type { CvReviewAvailability } from '@/contracts/cv-review-request';
@@ -64,7 +65,10 @@ export function MentorEntryPoints({
         </Link>
       ) : (
         entry.appointment.available && (
-          <Link className={buttonClasses({ fullWidth: true })} href={`/randevu-al/${userId}`}>
+          <Link
+            className={buttonClasses({ fullWidth: true })}
+            href={bookingHref(userId, entry.nextSlotAt)}
+          >
             {t('appointment')}
           </Link>
         )

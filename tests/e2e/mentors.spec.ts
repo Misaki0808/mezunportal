@@ -104,7 +104,7 @@ test('mentor bul: 390×664 ilk ekranda randevu isteği alt çubuğun üzerinde',
   expect(actionBox.y + actionBox.height).toBeLessThanOrEqual((await nav.boundingBox())!.y);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await action.click();
-  await expect(page).toHaveURL(/\/randevu-al\/[^/?]+$/);
+  await expect(page).toHaveURL(/\/randevu-al\/[^/?]+\?saat=[^&]+$/);
 });
 
 test('mentor bul: seçili ve klavyeyle odaklanan yonga dar şeritte tam görünür', async ({

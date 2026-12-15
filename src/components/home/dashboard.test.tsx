@@ -93,6 +93,8 @@ const suggestion = (userId: string, displayName: string) => ({
   nextSlotAt: new Date('2030-06-18T11:00:00Z'),
   cvReviewEnabled: false,
 });
+/** `suggestion()` satırında yazan saat. */
+const SEEN = 'saat=2030-06-18T11%3A00%3A00.000Z';
 const suggestions = (...items: ReturnType<typeof suggestion>[]) => ({
   ok: true as const,
   data: { items },
@@ -363,7 +365,7 @@ describe('A görünümü kişisel pano', () => {
     );
     expect(
       mentorCard().getByRole('link', { name: 'Randevu iste: Önerilen Mentor' }),
-    ).toHaveAttribute('href', '/randevu-al/m1');
+    ).toHaveAttribute('href', `/randevu-al/m1?${SEEN}`);
   });
   it('hikâye başlıktan sonra gelir; telefonun okuma sırası mentor kartıyla başlar', () => {
     show({
@@ -528,10 +530,12 @@ describe('öğrenci: "Bir mentorla konuş" kartı (kart 618)', () => {
     });
     const links = mentorCard().getAllByRole('link', { name: /^Randevu iste: / });
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/randevu-al/m0',
-      '/randevu-al/m1',
-      '/randevu-al/m2',
+      `/randevu-al/m0?${SEEN}`,
+      `/randevu-al/m1?${SEEN}`,
+      `/randevu-al/m2?${SEEN}`,
     ]);
+    // Düğmenin formda seçili açacağı saat satırda da yazar.
+    expect(mentorCard().getAllByText('En yakın: 18 Haz Sal 14:00')).toHaveLength(3);
     expect(links[0]!.className).toContain('bg-primary ');
     expect(links[1]!.className).not.toContain('bg-primary ');
   });
@@ -606,7 +610,7 @@ describe('öğrenci: "Bir mentorla konuş" kartı (kart 618)', () => {
       mentorCard()
         .getAllByRole('link', { name: /^Randevu iste: / })
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/randevu-al/m2']);
+    ).toEqual([`/randevu-al/m2?${SEEN}`]);
   });
 
   it('mentor olan öğrencinin verdiği görüşmeler ayrı panelde kalır', () => {

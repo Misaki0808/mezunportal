@@ -62,6 +62,8 @@ const page = (items: MentorCardData[], total = items.length): MentorPage => ({
   hasMore: false,
 });
 const sectors = [{ id: 's1', name: 'Yazılım' }];
+/** `mentor()` kartında yazan saat. */
+const SEEN = 'saat=2030-06-18T11%3A00%3A00.000Z';
 
 describe('ortak müsaitlik rozeti', () => {
   it.each<{ availability: MentorCardData['availability']; label: string; tone: string }>([
@@ -350,7 +352,7 @@ describe('mentor kartı', () => {
   it('kompakt kartta müsait mentora tek dokunuşla randevu istenir', () => {
     renderUi(<MentorCard mentor={mentor()} compact />);
     const appointment = screen.getByRole('link', { name: /^Randevu iste/ });
-    expect(appointment).toHaveAttribute('href', '/randevu-al/m1');
+    expect(appointment).toHaveAttribute('href', `/randevu-al/m1?${SEEN}`);
     expect(appointment).toHaveClass('bg-primary');
     expect(screen.getByRole('link', { name: /^Profili gör/ })).not.toHaveClass('bg-primary');
   });
@@ -371,9 +373,24 @@ describe('mentor kartı', () => {
     );
     expect(screen.getByRole('link', { name: /^Randevu iste/ })).toHaveAttribute(
       'href',
-      '/randevu-al/m1',
+      `/randevu-al/m1?${SEEN}`,
     );
     expect(document.body.textContent).not.toMatch(/@|\+90/);
+  });
+
+  it.each([
+    [['IN_PERSON'], `/randevu-al/m1?${SEEN}&bicim=IN_PERSON`],
+    [['ONLINE', 'IN_PERSON'], `/randevu-al/m1?${SEEN}`],
+  ] as const)('dizinde süzülen biçim (%j) randevu bağlantısına geçer', (meetingModes, href) => {
+    renderUi(
+      <MentorDirectory
+        filter={{ meetingModes: [...meetingModes] }}
+        results={page([mentor()], 1)}
+        sectors={sectors}
+        similar={null}
+      />,
+    );
+    expect(screen.getByRole('link', { name: /^Randevu iste: / })).toHaveAttribute('href', href);
   });
 
   it('önce KİM: baş harf avatarı + ad + güncel konum; müsaitlik rozeti kimliğin altındadır', () => {
@@ -476,6 +493,24 @@ describe('giriş noktaları', () => {
     expect(screen.getByText('Mentorun bu ayki kapasitesi dolu.')).toBeInTheDocument();
     expect(screen.getByText('Bu mentor CV incelemesi yapmıyor.')).toBeInTheDocument();
     expect(screen.queryByText(/yakında/i)).not.toBeInTheDocument();
+  });
+
+  it('profildeki "Randevu iste" sayfada yazan en yakın saati taşır', () => {
+    renderUi(
+      <MentorEntryPoints
+        userId="m1"
+        entry={{
+          contact: open,
+          appointment: open,
+          cvReview: open,
+          nextSlotAt: new Date('2030-06-18T11:00:00Z'),
+        }}
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'Randevu iste' })).toHaveAttribute(
+      'href',
+      `/randevu-al/m1?${SEEN}`,
+    );
   });
 
   it('randevu bayrağı açıksa randevu al bağlantısı çizilir; CV incelemesi için düğme yok', () => {

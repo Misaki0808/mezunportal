@@ -44,8 +44,11 @@ test('öğrenci: ana sayfadan tek dokunuşla randevu formu; ortadaki "Mentor bul
   const target = (await request.getAttribute('href'))!;
   expect(target).toMatch(/^\/randevu-al\//);
   await request.click();
-  await expect(page).toHaveURL(new RegExp(`${target}$`));
+  await expect(page).toHaveURL((url) => url.pathname + url.search === target);
   await waitForFormReady(page.getByRole('radio', { name: /saatini seç/ }).first());
+  // Satırda yazan saat formda seçili gelir; kalan tek dokunuş gönderimdir.
+  await expect(page.getByRole('radio', { name: /saatini seç/, checked: true })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'İsteği gönder' })).toBeInViewport({ ratio: 1 });
 
   const find = bottom.getByRole('link', { name: 'Mentor bul' });
   await expect(find).toHaveAttribute('aria-current', 'page');
