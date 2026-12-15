@@ -400,7 +400,7 @@ Dış servislerin nasıl bağlanacağı ve projedeki servislerin sözleşmesi.
   SMTP kabulü ile yerel commit arasındaki kesintide çift teslim mümkündür; Message-ID her denemede aynıdır.
 - **Yerel ve CI:** SMTP adaptörü Mailpit'e gönderir; hiçbir e-posta gerçek adrese gitmez.
 - **Canlı (K-05):** üniversite SMTP'si ya da ücretsiz katmanlı bir servis; P1-18'de.
-- Gövde loglanmaz; `EmailLog` yalnız şablon, alıcı kimliği ve durum tutar. Taşınacak hazır metin ve
+- Gövde loglanmaz; `EmailLog` yalnız şablon, alıcı kimliği ve durum tutar; alıcı kimliği 6 ay sonra günlük işle boşaltılır (satır kalır). Taşınacak hazır metin ve
   adres pg-boss iş yükünde kısa süreli tutulur; bitmiş işler 60 saniye sonra temizlenmeye uygun olur; çalışan bakım döngüsü beş saniyede bir
   yoklar (zamanlama ve veritabanı yükü ek gecikme yaratabilir). Bekleyen iş, işçi uzun kapalı kalsa da kaybolmasın diye 7 gün saklanır (giriş ve e-posta değişikliği bağlantıları bir saat); bitmiş işin 60 saniyelik yük silmesi bundan ayrıdır. EmailLog ve iş aynı veritabanı işleminde eklenir. Hatalar sınırlı
   yeniden denenir; worker duruşuyla tükenen işler de başarısızlık kuyruğundan EmailLog'a işlenir.

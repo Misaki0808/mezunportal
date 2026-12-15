@@ -12,6 +12,7 @@ import { purgeFiles } from '../services/files-purge';
 import { purgeExpiredLinkedinFiles } from '../services/cv-parse';
 import { purgeExpiredAuth } from '../services/auth-cleanup';
 import { purgeFailedNotificationIntents } from '../services/notification-intent-cleanup';
+import { detachOldEmailLogs } from '../services/email-log-cleanup';
 import { detachOldEvents } from '../services/event';
 import { expireJobPostings } from '../services/job-postings';
 import { runDailyPoints } from '../services/points';
@@ -61,6 +62,7 @@ export async function createNotificationRuntime() {
       purgeExpiredLinkedinFiles({ db: getDb(), storage: getStorage(), llm: null }),
     'auth.purge': () => purgeExpiredAuth(getDb()),
     'events.detach': () => detachOldEvents(getDb(), new Date()),
+    'emailLog.detach': () => detachOldEmailLogs(getDb(), new Date()),
     'appointment.feedback': () => scheduleFeedbackPrompts(getDb()),
     'havuz.publish': () => publishDueHavuz(getDb()),
     // Puan motoru (P1-16): gecikmesi dolanı kesinleştir + son 14 günde kaçırılan puanı tamamla; şüphe taraması.

@@ -1623,3 +1623,13 @@ kullanıcı) ya da çerez bozukken site cihaz ayarına bakmadan koyu açılır; 
   bağımsız koyu istediği için seçilmedi. Mevcut kullanıcıların kayıtlı çerezine dokunulmaz.
 - Test bağlamı `system` çerezi taşır (`tests/e2e/fixture.ts`): açık/koyu ekranı cihaz temasıyla ölçen spec'ler eskisi gibi
   çalışır, çerezsiz varsayılanı `theme-toggle.spec.ts` ayrıca sınar. E-posta şablonları bu karara bağlı değildir.
+
+## 2026-12-15 · Gönderim kaydı 6 ay sonra silinmez, alıcı bağı koparılır (kart 677)
+
+Kural “`EmailLog` 6 ay” diye yazılıydı ama zamanlı iş yoktu. İş eklendi: `createdAt` 6 ayı geçen satırda `recipientUserId` boşalır.
+Silme seçilmedi: görüşme geri bildirimi taraması (`feedback-task`) yanıtlanmamış bütün eski randevuları `EmailLog.idempotencyKey` varlığıyla eler;
+satır silinse her eski randevu için bildirim yeniden giderdi. Aynı anahtar başka e-postalarda da tekrar önleyicidir.
+
+- Ölçüt `createdAt`: her satırda vardır; `sentAt` kuyrukta kalan ve başarısız satırda boştur.
+- Bazı anahtarlarda dahili hesap numarası geçer (`job-match:<userId>:…`, `appointment.feedback:<randevu>:<userId>`). Ad ve e-posta yoktur, numara
+  yalnız hesap tablosuyla eşleşince kişiyi gösterir. Tam silme istenirse önce geri bildirim taramasına tarih sınırı konup anahtarlar çözülür (ayrı iş).
