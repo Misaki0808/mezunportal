@@ -38,7 +38,12 @@ import { codedForbidden, codedNotFound, codedRateLimited } from '@/lib/errors';
 
 import type { Actor } from '../permissions/actor';
 import { createPermissions } from '../permissions/guards';
-import { findSeekerByRef, searchSeekerRows, type SeekerRow } from '../repositories/job-seekers';
+import {
+  findSeekerByRef,
+  searchSeekerRows,
+  visibleNamedSeekerIds,
+  type SeekerRow,
+} from '../repositories/job-seekers';
 import { cardTags, classOfCard, headlineForCard } from '../rules/seekerCard';
 import { requestableFieldsOf, sendContactRequest } from './contactRequest';
 import { emitEvent } from './event';
@@ -88,13 +93,18 @@ async function asHiringAlumni<T>(
   run: (tx: Tx, universityIds: string[], now: Date) => Promise<T>,
 ): Promise<T> {
   return asRole(deps, userId, 'ALUMNI', async (tx, actor, now) => {
-    const profile = await tx.profile.findUnique({
-      where: { userId },
-      select: { hiringDeclaredAt: true },
-    });
-    if (!profile?.hiringDeclaredAt) throw codedForbidden('SEEKER_HIRING_DECLARATION_REQUIRED');
-    return run(tx, await alumniUniversityIds(tx, actor), now);
+    const universityIds = await hiringAlumniUniversityIds(tx, actor);
+    if (!universityIds) throw codedForbidden('SEEKER_HIRING_DECLARATION_REQUIRED');
+    return run(tx, universityIds, now);
   });
+}
+
+async function hiringAlumniUniversityIds(db: Tx, actor: Actor): Promise<string[] | null> {
+  const profile = await db.profile.findUnique({
+    where: { userId: actor.userId },
+    select: { hiringDeclaredAt: true },
+  });
+  return profile?.hiringDeclaredAt ? alumniUniversityIds(db, actor) : null;
 }
 
 /** K-07: mezunun doğrulanmış etkin MEZUN üyeliklerinin üniversiteleri (öğrenci/akademisyen üyeliği kapsamı genişletmez). */
@@ -388,6 +398,27 @@ const queryFor = (userId: string, universityIds: string[], now: Date) => ({
   consentVersion: CURRENT_CONSENT_VERSIONS[DOC],
   now,
 });
+
+export async function namedSeekersForMember(
+  db: PrismaClient,
+  actor: Actor,
+  candidateIds: readonly string[],
+  now: Date,
+): Promise<string[]> {
+  if (
+    !actor.facts.memberships.some(
+      (membership) =>
+        membership.role === 'ALUMNI' &&
+        membership.verificationStatus === 'VERIFIED' &&
+        membership.endedAt === null,
+    )
+  )
+    return [];
+  const universityIds = await hiringAlumniUniversityIds(db, actor);
+  return universityIds
+    ? visibleNamedSeekerIds(db, queryFor(actor.userId, universityIds, now), candidateIds)
+    : [];
+}
 
 /**
  * Önizleme. Talep edilemeyen her durum (kart yok/kapalı/kapsam dışı/rıza geri alınmış, açık talep var, açık alan yok) TEK genel yanıta

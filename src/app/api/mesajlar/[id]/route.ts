@@ -15,7 +15,9 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const position = params.get('deletedPosition');
   const deletedAfter =
     at === null && position === null ? undefined : { at: at ?? '', position: Number(position) };
-  return messagingJson('mesajlarSohbet', (userId) =>
-    getConversation(getDb(), userId, { conversationId: id, after, deletedAfter }),
+  return messagingJson(
+    'mesajlarSohbet',
+    (userId) => getConversation(getDb(), userId, { conversationId: id, after, deletedAfter }),
+    request,
   );
 }

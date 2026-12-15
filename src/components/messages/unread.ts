@@ -5,6 +5,11 @@ import { useEffect, useRef, useState } from 'react';
 
 import { MESSAGE_UNREAD_POLL_INTERVAL_MS, messageUnreadSchema } from '@/contracts/messaging';
 
+const UNREAD_CHANGED = 'message-unread-changed';
+export function refreshMessageUnreadCount() {
+  window.dispatchEvent(new Event(UNREAD_CHANGED));
+}
+
 /**
  * Gezinmedeki okunmamış mesaj sayısı (kart 582): sunucunun verdiği ilk sayı + 60 sn'de bir, odağa dönüşte ve sayfa değişince
  * küçük bir GET. Yalnız sayfa görünürken yenilenir; canlı bağlantı yoktur. Sayı süs bilgidir: ağ hatası sayfayı bozmaz.
@@ -48,12 +53,14 @@ export function useMessageUnreadCount(initial: number, refreshEnabled: boolean):
     };
     const timer = setInterval(onVisible, MESSAGE_UNREAD_POLL_INTERVAL_MS);
     window.addEventListener('focus', onVisible);
+    window.addEventListener(UNREAD_CHANGED, onVisible);
     window.addEventListener('pagehide', cancel);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancel();
       clearInterval(timer);
       window.removeEventListener('focus', onVisible);
+      window.removeEventListener(UNREAD_CHANGED, onVisible);
       window.removeEventListener('pagehide', cancel);
       document.removeEventListener('visibilitychange', onVisible);
     };

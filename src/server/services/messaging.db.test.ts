@@ -176,6 +176,35 @@ describe('mesaj isteği → kabul → sohbet', () => {
     ).toBe(0);
   });
 
+  it.each(['ACCEPT', 'DECLINE', 'REPLY', 'START_REPLY'] as const)(
+    'istek %s ile yanıtlanınca yalnız ilgili bildirim okundu olur',
+    async (decision) => {
+      const sender = await member();
+      const recipient = await member();
+      const another = await member();
+      const { conversationId } = await ask(sender, recipient);
+      const unrelated = (await ask(another, recipient)).conversationId;
+      const readAt = new Date(NOW.getTime() + 1000);
+      if (decision === 'REPLY') {
+        await sendMessage(db, recipient, { conversationId, body: 'Merhaba' }, readAt);
+      } else if (decision === 'START_REPLY') {
+        expect(await ask(recipient, sender, 'Merhaba', readAt)).toMatchObject({ conversationId });
+      } else {
+        await respondMessageRequest(db, recipient, { conversationId, decision }, readAt);
+      }
+      const notifications = await db.inAppNotification.findMany({
+        where: { userId: recipient, refId: { in: [conversationId, unrelated] } },
+        select: { refId: true, readAt: true },
+      });
+      expect(notifications).toEqual(
+        expect.arrayContaining([
+          { refId: conversationId, readAt },
+          { refId: unrelated, readAt: null },
+        ]),
+      );
+    },
+  );
+
   it('reddedilen istek gönderene bildirilmez (beklemede kalır), 30 gün yeni istek atılamaz; süre dolunca yeniden istek gider', async () => {
     const a = await member();
     const b = await member();

@@ -84,10 +84,19 @@ export async function matchingDirectoryText(
   return result;
 }
 
-export async function matchingUserNames(db: Reader, query: string) {
+export async function matchingUserNames(db: Reader, query: string, universityIds?: string[]) {
+  const membershipScope = universityIds
+    ? Prisma.sql`AND EXISTS (
+        SELECT 1 FROM "Membership" m
+        JOIN "Department" d ON d."id" = m."departmentId"
+        JOIN "Faculty" f ON f."id" = d."facultyId"
+        WHERE m."userId" = u."id" AND m."endedAt" IS NULL AND m."verificationStatus" = 'VERIFIED'
+          AND f."universityId" = ANY(${universityIds}::text[])
+      )`
+    : Prisma.empty;
   return idsOf(
     await db.$queryRaw<{ id: string }[]>(Prisma.sql`
-    SELECT u."id" FROM "User" u WHERE ${contains(Prisma.sql`u."name"`, query)}`),
+    SELECT u."id" FROM "User" u WHERE ${contains(Prisma.sql`u."name"`, query)} ${membershipScope}`),
   );
 }
 
