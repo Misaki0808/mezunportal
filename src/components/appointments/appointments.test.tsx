@@ -1869,6 +1869,96 @@ describe('mentor ayarları: kaydetme sonucu düğmesinin yanında (kart 660)', (
     expect(screen.queryByText('Kaydedildi.')).toBeNull();
   });
 
+  // Yanıtı elle bırakılan kayıt (inceleme 661).
+  const held = () => {
+    let release!: (value: { ok: boolean; data?: object; errorCode?: string }) => void;
+    const action = vi.fn().mockReturnValue(new Promise((resolve) => (release = resolve)));
+    return {
+      action,
+      finish: () => act(async () => release({ ok: true, data: {} })),
+      release: (value: Parameters<typeof release>[0]) => act(async () => release(value)),
+    };
+  };
+
+  it('beklerken değişen taslağın yanına gecikmiş "Kaydedildi." yazılmaz', async () => {
+    const request = held();
+    const actions = { ...settingsActions(), saveSettings: request.action };
+    const { user } = renderUi(<MentorSettings initial={settingsView()} actions={actions} />);
+    const capacity = screen.getByLabelText(/Aylık görüşme kapasitesi/);
+    await user.clear(capacity);
+    await user.type(capacity, '5');
+    await user.click(save('Genel ayarları kaydet'));
+    await user.clear(capacity);
+    await user.type(capacity, '7');
+    await request.finish();
+    expect(request.action).toHaveBeenCalledWith(expect.objectContaining({ monthlyCapacity: 5 }));
+    expect(capacity).toHaveValue('7');
+    expect(screen.queryByText('Kaydedildi.')).toBeNull();
+  });
+
+  it.each([
+    ['gün anahtarı', () => screen.getByRole('switch', { name: 'Pazartesi günü müsait' })],
+    ['aralık ekleme', () => screen.getByRole('button', { name: 'Saat aralığı ekle, Salı' })],
+    ['hazır saat', () => screen.getByRole('button', { name: 'Cumartesi 10.00–13.00' })],
+  ])('haftalık kayıt beklerken %s taslağı değiştirirse ileti çıkmaz', async (_, target) => {
+    const request = held();
+    const actions = { ...settingsActions(), saveAvailability: request.action };
+    const { user } = renderUi(<MentorSettings initial={settingsView()} actions={actions} />);
+    await user.click(save('Haftalık saatleri kaydet'));
+    await user.click(target());
+    await request.finish();
+    expect(screen.queryByText('Kaydedildi.')).toBeNull();
+  });
+
+  it('beklerken başka bölümde yapılan değişiklik gönderilen bölümün iletisini engellemez', async () => {
+    const request = held();
+    const actions = { ...settingsActions(), saveSettings: request.action };
+    const { user } = renderUi(<MentorSettings initial={settingsView()} actions={actions} />);
+    await user.click(save('Genel ayarları kaydet'));
+    await user.click(screen.getByRole('switch', { name: /Müsait değilim/ }));
+    await request.finish();
+    expect(within(section('Genel ayarlar')).getByText('Kaydedildi.')).toBeInTheDocument();
+  });
+
+  it('taslak değişse de gecikmiş hata gösterilir', async () => {
+    const request = held();
+    const actions = { ...settingsActions(), saveSettings: request.action };
+    const { user } = renderUi(<MentorSettings initial={settingsView()} actions={actions} />);
+    await user.click(save('Genel ayarları kaydet'));
+    await user.type(screen.getByLabelText(/Aylık görüşme kapasitesi/), '0');
+    await request.release({ ok: false, errorCode: 'SERVER_UNEXPECTED' });
+    expect(within(section('Genel ayarlar')).getByRole('alert')).toBeInTheDocument();
+  });
+
+  it('bir kayıt sürerken diğer kaydetme düğmeleri kapalıdır ve sebebi duyurulur', async () => {
+    const request = held();
+    const actions = { ...settingsActions(), saveSettings: request.action };
+    const { user } = renderUi(
+      <MentorSettings initial={settingsView({ studentMentor: true })} actions={actions} />,
+    );
+    await user.click(save('Genel ayarları kaydet'));
+    for (const name of [
+      'Mentorluğu bırak',
+      'Ara verme durumunu kaydet',
+      'Haftalık saatleri kaydet',
+    ]) {
+      expect(save(name)).toBeDisabled();
+      expect(save(name)).toHaveAccessibleDescription('Önceki kayıt sürüyor.');
+    }
+    // Kaydeden düğme kapalı değil, meşguldür (dönen simge).
+    expect(screen.getByRole('button', { name: /Genel ayarları kaydet/ })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    await request.finish();
+    for (const name of [
+      'Mentorluğu bırak',
+      'Ara verme durumunu kaydet',
+      'Haftalık saatleri kaydet',
+    ])
+      expect(save(name)).toBeEnabled();
+  });
+
   it('hazır saat notu eylem çubuğunun altında kalırsa görünür yere kaydırılır', async () => {
     const { user } = renderUi(
       <MentorSettings initial={settingsView({ rules: [] })} actions={settingsActions()} />,

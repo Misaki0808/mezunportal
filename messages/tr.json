@@ -3114,6 +3114,7 @@
       "to": "Bitiş",
       "rangeMode": "Biçim",
       "rangeModeAny": "İkisi de",
+      "waiting": "Önceki kayıt sürüyor.",
       "saveWeekly": "Haftalık saatleri kaydet",
       "saved": "Kaydedildi.",
       "summary": "Bu hafta {count} aralık açık.",

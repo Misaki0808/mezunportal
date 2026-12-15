@@ -182,6 +182,9 @@ export function MentorSettings({
   }, [quickNotice]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [outcome, setOutcome] = useState<SaveOutcome>();
+  // Bölüm başına taslak sürümü: yanıt geldiğinde gönderilen sürüm ekrandakinden farklıysa başarı iletisi yazılmaz.
+  const drafts = useRef<Record<Section, number>>({ active: 0, general: 0, pause: 0, weekly: 0 });
+  const waitingId = useId();
   const [pending, setPending] = useState<Section>();
   const locked = useRef(false);
 
@@ -190,6 +193,10 @@ export function MentorSettings({
   function clearResult() {
     setOutcome(undefined);
     setQuickNotice(undefined);
+  }
+  function edited(section: Section) {
+    drafts.current[section] += 1;
+    setOutcome(undefined);
   }
   const outcomeFor = (section: Section) => (outcome?.section === section ? outcome : undefined);
 
@@ -204,12 +211,15 @@ export function MentorSettings({
     setPending(section);
     setOutcome(undefined);
     const fail = (code: ErrorCode) => setOutcome({ section, failed: true, text: errors(code) });
+    const sent = drafts.current[section];
     let ok = false;
     try {
       const result = await action();
       ok = result.ok;
-      if (result.ok) setOutcome({ section, failed: false, text: successNotice ?? t('saved') });
-      else if (section === 'general' && result.fieldErrors?.monthlyCapacity) {
+      if (result.ok) {
+        if (drafts.current[section] === sent)
+          setOutcome({ section, failed: false, text: successNotice ?? t('saved') });
+      } else if (section === 'general' && result.fieldErrors?.monthlyCapacity) {
         setFieldErrors({ capacity: t('errors.capacity') });
         capacityField.current?.focus();
       } else if (section === 'general' && result.fieldErrors?.meetingModes) {
@@ -266,6 +276,7 @@ export function MentorSettings({
       added = true;
     }
     setDays(next);
+    if (added) edited('weekly');
     setQuickNotice(added ? 'added' : 'already');
   }
 
@@ -407,8 +418,8 @@ export function MentorSettings({
   }
 
   const updateDay = (weekday: number, patch: Partial<Day>) => {
-    // Aralık ekleme/silme düğmeleri `change` olayı üretmez; ileti burada da silinir.
-    setOutcome(undefined);
+    // Aralık ekleme/silme düğmeleri `change` olayı üretmez; taslak burada da değişmiş sayılır.
+    edited('weekly');
     setDays((current) => ({ ...current, [weekday]: { ...current[weekday]!, ...patch } }));
   };
   const updateRange = (weekday: number, index: number, patch: Partial<Range>) => {
@@ -433,14 +444,23 @@ export function MentorSettings({
     0,
   );
   const firstSave = !hasProfile && ruleCount > 0;
+  /** Başka bir kayıt sürerken düğme kapalıdır; açık görünseydi dokunuş sessizce düşerdi. */
+  const waiting = (section: Section) =>
+    pending && pending !== section
+      ? ({ disabled: true, disabledReasonId: waitingId } as const)
+      : {};
 
   return (
     <div
       data-hydrated={hydrated ? 'true' : undefined}
-      onChange={() => setOutcome(undefined)}
       className="[&_.text-sm]:text-base flex w-full max-w-2xl flex-col gap-8"
     >
       <PageHeader eyebrow={t('eyebrow')} title={t('title')} description={t('description')} />
+      {pending && (
+        <p id={waitingId} className="sr-only">
+          {t('waiting')}
+        </p>
+      )}
 
       {initial.studentMentor && (
         <section aria-labelledby="student-title">
@@ -464,6 +484,7 @@ export function MentorSettings({
               size="lg"
               fullWidth
               loading={pending === 'active'}
+              {...waiting('active')}
               onClick={() => void toggleStudentActive(!isActive)}
             >
               {t(isActive ? 'student.leave' : 'student.resume')}
@@ -473,7 +494,11 @@ export function MentorSettings({
         </section>
       )}
 
-      <section className="flex flex-col gap-4" aria-labelledby="general-title">
+      <section
+        className="flex flex-col gap-4"
+        aria-labelledby="general-title"
+        onChange={() => edited('general')}
+      >
         <h2 id="general-title" className="text-xl font-semibold text-fg">
           {t('general')}
         </h2>
@@ -560,6 +585,7 @@ export function MentorSettings({
           size="lg"
           fullWidth
           loading={pending === 'general'}
+          {...waiting('general')}
           onClick={saveGeneral}
         >
           {t('saveGeneral')}
@@ -567,7 +593,11 @@ export function MentorSettings({
         <SaveResult outcome={outcomeFor('general')} />
       </section>
 
-      <section className="flex flex-col gap-3" aria-labelledby="pause-title">
+      <section
+        className="flex flex-col gap-3"
+        aria-labelledby="pause-title"
+        onChange={() => edited('pause')}
+      >
         <h2 id="pause-title" className="text-xl font-semibold text-fg">
           {t('pause')}
         </h2>
@@ -595,6 +625,7 @@ export function MentorSettings({
           size="lg"
           fullWidth
           loading={pending === 'pause'}
+          {...waiting('pause')}
           onClick={savePause}
         >
           {t('pauseSave')}
@@ -606,6 +637,7 @@ export function MentorSettings({
         id="haftalik"
         className="flex scroll-mt-20 flex-col gap-3"
         aria-labelledby="weekly-title"
+        onChange={() => edited('weekly')}
       >
         <h2 id="weekly-title" className="text-xl font-semibold text-fg">
           {t('weekly')}
@@ -783,6 +815,7 @@ export function MentorSettings({
             size="lg"
             fullWidth
             loading={pending === 'weekly'}
+            {...waiting('weekly')}
             aria-describedby={firstSave ? 'first-save-notice' : undefined}
             onClick={saveWeekly}
           >
