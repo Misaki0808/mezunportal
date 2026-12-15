@@ -42,10 +42,10 @@ beforeAll(async () => {
   inst = await createInstitution(db);
 });
 
-async function systemAdmin() {
+async function systemAdmin(revoked = false) {
   const userId = await createUser(db);
   await addMembership(db, { userId, departmentId: inst.deptA1, role: 'ACADEMIC' });
-  await addGrant(db, { userId, scope: 'SYSTEM' });
+  await addGrant(db, { userId, scope: 'SYSTEM', revoked });
   await grantRequiredConsents(db, userId);
   return userId;
 }
@@ -448,6 +448,7 @@ describe('adaptörün jeton deposu', () => {
     await clearConnection();
     const admin = await systemAdmin();
     const other = await systemAdmin();
+    const revoked = await systemAdmin(true);
     const suspended = await systemAdmin();
     await db.user.update({ where: { id: suspended }, data: { banned: true } });
     const department = await otherUser('deptAdmin');
@@ -468,7 +469,7 @@ describe('adaptörün jeton deposu', () => {
     const notifications = () =>
       db.inAppNotification.findMany({
         where: {
-          userId: { in: [admin, other, suspended, department] },
+          userId: { in: [admin, other, revoked, suspended, department] },
           kind: 'googleCalendarDisconnected',
         },
         select: { userId: true, refId: true },

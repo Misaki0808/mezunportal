@@ -346,6 +346,56 @@ describe('gerçek Google adaptörü + randevu akışı (sahte Google)', () => {
     expect(apiCalls(reconnected)).toHaveLength(1);
   });
 
+  it.each([
+    {
+      latestGranted: false,
+      expected: { calendarAttempts: 1, calendarFailedAt: NOW },
+    },
+    {
+      latestGranted: true,
+      expected: { calendarAttempts: 0, calendarFailedAt: null },
+    },
+  ])('yeniden sıraya alma son rıza kararına uyar (onay: $latestGranted)', async (testCase) => {
+    const { latestGranted, expected } = testCase;
+    const admin = await systemAdmin();
+    const { deps, id, mentee } = await confirmed(
+      { calendar: createFakeCalendar({ fail: 'rejected' }) },
+      false,
+    );
+    expect(await syncCalendarEvents(deps, { ids: [id] })).toEqual({ created: 0, failed: 1 });
+
+    const consent = {
+      userId: mentee,
+      documentType: 'CROSS_BORDER_TRANSFER',
+      version: CURRENT_CONSENT_VERSIONS.CROSS_BORDER_TRANSFER,
+    } as const;
+    await db.consent.createMany({
+      data: [
+        { ...consent, granted: !latestGranted, createdAt: new Date(NOW.getTime() - 2_000) },
+        { ...consent, granted: latestGranted, createdAt: new Date(NOW.getTime() - 1_000) },
+      ],
+    });
+
+    expect(await connect(admin, REFRESH)).toBe('connected');
+    expect(await row(id)).toMatchObject(expected);
+  });
+
+  it('Meet bağlantısı eksik olsa da etkinlik kaydı olan randevu yeniden sıraya girmez', async () => {
+    const admin = await systemAdmin();
+    const { id, deps } = await confirmed({ calendar: createFakeCalendar({ fail: 'rejected' }) });
+    expect(await syncCalendarEvents(deps, { ids: [id] })).toEqual({ created: 0, failed: 1 });
+    const calendarEventId = googleEventId(`appointment:${id}`);
+    await db.appointment.update({ where: { id }, data: { calendarEventId } });
+
+    expect(await connect(admin, REFRESH)).toBe('connected');
+    expect(await row(id)).toMatchObject({
+      calendarEventId,
+      meetUrl: null,
+      calendarAttempts: 1,
+      calendarFailedAt: NOW,
+    });
+  });
+
   it('yeniden bağlanma devam eden eski denemenin elle bağlantı durumunu geri yazmasını engeller', async () => {
     const admin = await systemAdmin();
     expect(await connect(admin, REFRESH)).toBe('connected');
