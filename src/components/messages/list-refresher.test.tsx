@@ -12,7 +12,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  refresh.mockClear();
+  refresh.mockReset();
 });
 
 it('mobilde gizli yan liste zamanlayıcı kurmaz; masaüstüne geçince başlar ve gizlenince durur', async () => {
@@ -70,4 +70,45 @@ it('gizli sekmede liste yenilemez, görünür olunca hemen döner ve kaldırıl�
   unmount();
   await act(async () => vi.advanceTimersByTimeAsync(3000));
   expect(refresh).toHaveBeenCalledTimes(2);
+});
+
+it('yenileme sürerken görünürlük dönüşü ikinci istek başlatmaz ve hatada aralık artar', async () => {
+  vi.useFakeTimers();
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  const pending = Promise.withResolvers<boolean>();
+  refresh
+    .mockReturnValueOnce(pending.promise)
+    .mockReturnValueOnce(false)
+    .mockReturnValueOnce(false)
+    .mockReturnValueOnce(false)
+    .mockReturnValue(true);
+  const { unmount } = renderUi(<ListRefresher />);
+  const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+  await wait(3000);
+  visibility.mockReturnValue('hidden');
+  act(() => document.dispatchEvent(new Event('visibilitychange')));
+  visibility.mockReturnValue('visible');
+  act(() => document.dispatchEvent(new Event('visibilitychange')));
+  await wait(6000);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  await act(async () => pending.resolve(false));
+  await wait(5999);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  await wait(1);
+  expect(refresh).toHaveBeenCalledTimes(2);
+  await wait(11999);
+  expect(refresh).toHaveBeenCalledTimes(2);
+  await wait(1);
+  expect(refresh).toHaveBeenCalledTimes(3);
+  await wait(23999);
+  expect(refresh).toHaveBeenCalledTimes(3);
+  await wait(1);
+  expect(refresh).toHaveBeenCalledTimes(4);
+  await wait(29999);
+  expect(refresh).toHaveBeenCalledTimes(4);
+  await wait(1);
+  expect(refresh).toHaveBeenCalledTimes(5);
+  await wait(3000);
+  expect(refresh).toHaveBeenCalledTimes(6);
+  unmount();
 });

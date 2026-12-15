@@ -169,9 +169,13 @@ it('mesajı hemen gösterir, çift gönderimi önler ve hata sonrası aynı anah
   expect(a.send).not.toHaveBeenCalled();
   expect(input).toBeInvalid();
   fireEvent.change(input, { target: { value: '  Yeni mesaj  ' } });
-  fireEvent.submit(form);
-  fireEvent.submit(form);
-  expect(screen.getByText('Yeni mesaj', { exact: true })).toBeVisible();
+  act(() => {
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+  });
+  const optimistic = screen.getByText('Yeni mesaj', { exact: true });
+  expect(optimistic).toBeVisible();
+  expect(optimistic.closest('[aria-hidden="true"]')).not.toBeNull();
   expect(screen.getByText('Gönderiliyor…', { exact: true })).toBeVisible();
   expect(input).toHaveValue('');
   expect(a.send).toHaveBeenCalledTimes(1);
@@ -181,7 +185,7 @@ it('mesajı hemen gösterir, çift gönderimi önler ve hata sonrası aynı anah
     clientMessageId: expect.stringMatching(/^[a-f0-9]{32}$/),
   });
   await act(async () => gate.reject(new Error('ağ')));
-  expect(await screen.findByText(/Beklenmeyen bir sorun/)).toBeVisible();
+  expect(await screen.findByText('Bağlantı kurulamadı, tekrar dene.')).toBeVisible();
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Tekrar dene' })));
   expect(vi.mocked(a.send).mock.calls[1]).toEqual(vi.mocked(a.send).mock.calls[0]);
   expect(screen.getAllByText('Yeni mesaj', { exact: true })).toHaveLength(1);
@@ -288,3 +292,28 @@ it.each([
     }
   },
 );
+
+it('gönderim yanıtı kaybolsa da yenilemede teslim görüldüğünde geçici balon kalkar', async () => {
+  vi.useFakeTimers();
+  const a = actions();
+  vi.mocked(a.send).mockRejectedValueOnce(new Error('ağ'));
+  const fetchThread = vi.fn<FetchThread>().mockImplementation(async () => {
+    const id = vi.mocked(a.send).mock.calls[0]![0].clientMessageId;
+    return testThread({
+      lastPosition: 2,
+      messages: [testMessage({ id: `sent.${id}`, position: 2, body: 'Teslim edilen', mine: true })],
+    });
+  });
+  renderWithToasts(
+    <ConversationThread initial={testThread()} actions={a} fetchThread={fetchThread} />,
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Mesajın' }), {
+    target: { value: 'Teslim edilen' },
+  });
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Gönder' })));
+  expect(screen.getByRole('button', { name: 'Tekrar dene' })).toBeVisible();
+  await act(async () => vi.advanceTimersByTimeAsync(3000));
+  expect(screen.queryByRole('button', { name: 'Tekrar dene' })).not.toBeInTheDocument();
+  expect(screen.getAllByText('Teslim edilen')).toHaveLength(1);
+  expect(screen.getByText('Teslim edilen').closest('[aria-hidden="true"]')).toBeNull();
+});

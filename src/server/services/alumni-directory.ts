@@ -13,6 +13,23 @@ import { skillTagIdentity } from './profile-skills';
 import { viewerUniversityIds } from './search';
 
 const PAGE_SIZE = ALUMNI_PAGE_SIZE;
+
+export function visibleAlumniWhere(viewerId: string, universityIds: string[], now: Date) {
+  return {
+    ...notSuspended(now),
+    id: { not: viewerId },
+    deletedAt: null,
+    memberships: {
+      some: {
+        role: 'ALUMNI',
+        verificationStatus: 'VERIFIED',
+        endedAt: null,
+        department: { faculty: { universityId: { in: universityIds } } },
+      },
+    },
+    profile: { alumniDirectoryVisible: true },
+  } satisfies Prisma.UserWhereInput;
+}
 export async function searchAlumni(
   db: PrismaClient,
   actor: Actor,
@@ -41,11 +58,9 @@ export async function searchAlumni(
         ),
       ]
     : [];
+  const visible = visibleAlumniWhere(actor.userId, universityIds, now);
   const membership: Prisma.MembershipWhereInput = {
-    role: 'ALUMNI',
-    verificationStatus: 'VERIFIED',
-    endedAt: null,
-    department: { faculty: { universityId: { in: universityIds } } },
+    ...visible.memberships.some,
     ...(filter.graduationFrom || filter.graduationTo
       ? {
           graduationYear: {
@@ -66,12 +81,11 @@ export async function searchAlumni(
     });
   if (text.positions) positions.push({ id: { in: text.positions } });
   const where: Prisma.UserWhereInput = {
-    id: { not: actor.userId, ...(text.users ? { in: text.users } : {}) },
-    deletedAt: null,
-    ...notSuspended(now),
+    ...visible,
+    id: { ...visible.id, ...(text.users ? { in: text.users } : {}) },
     memberships: { some: membership },
     profile: {
-      alumniDirectoryVisible: true,
+      ...visible.profile,
       ...(text.profiles ? { id: { in: text.profiles } } : {}),
       ...(filter.skill
         ? { tags: { some: { tag: { kind: 'SKILL', slug: { in: skillNames } } } } }

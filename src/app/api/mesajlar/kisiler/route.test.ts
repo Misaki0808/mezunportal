@@ -12,6 +12,7 @@ vi.mock('@/server/services/message-recipients', () => ({
 vi.mock('@/server/db', () => ({ getDb: mocks.db }));
 vi.mock('next/navigation', () => ({ unstable_rethrow: vi.fn() }));
 
+import { codedRateLimited } from '@/lib/errors';
 import { POST } from './route';
 
 const actor = { userId: 'self' };
@@ -48,4 +49,11 @@ it('bozuk JSON doğrulama hatasıdır; beklenmeyen gövde hatası güvenli kayda
   expect(log).toHaveBeenCalledWith(expect.stringContaining('"source":"mesajlarKisiler"'));
   expect(log.mock.calls[0]?.[0]).not.toContain('özel arama metni');
   expect(mocks.searchMessageRecipients).not.toHaveBeenCalled();
+});
+
+it('arama sınırı genel 429 koduyla döner', async () => {
+  mocks.searchMessageRecipients.mockRejectedValue(codedRateLimited('RATE_LIMITED'));
+  const response = await POST(request(JSON.stringify({ query: 'Işıl' })));
+  expect(response.status).toBe(429);
+  expect(await response.json()).toEqual({ errorCode: 'RATE_LIMITED' });
 });

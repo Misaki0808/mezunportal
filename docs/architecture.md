@@ -248,8 +248,9 @@ Onaylanmış ya da gerçekleşmiş randevu ikilisi istek almaya kapalı olsa da 
 engelleyende sohbeti gizler. Mevcut telefon/e-posta talep–onay yolu korunur.
 
 Açık sohbet ve gelen kutusu görünür sekmede 3 saniyede bir GET ile yenilenir. Değişmeyen yanıt gövdesizdir.
-Sohbet yalnız yeni konumları ve silme bildirimlerini alır. Gezinme okunmamış sayısı 60 saniyede bir yenilenir.
-Adla alıcı arama ortak üniversite sınırını, profil fotoğrafı rızasını ve mesaj isteği kurallarını uygular.
+Sohbet yalnız yeni konumları ve silme bildirimlerini alır; açık sohbette masaüstü yan liste 15 saniyede bir yenilenir.
+Yenileme başarısız olursa bekleme 30 saniyeye kadar katlanır, başarılı olursa olağan aralığa döner. Gezinme okunmamış sayısı periyodik olarak ve sohbet okunduğunda yenilenir.
+Adla alıcı arama mevcut görünürlük, ortak üniversite, profil fotoğrafı rızası ve mesaj isteği kurallarını uygular.
 Mesaj imleci konuşmaya ait sıra konumudur; sorgu indeksli ve sınırlıdır. Silme bildirimleri ayrı, sınırlı bir tarih/sıra imleciyle
 ilerler; önceki yüklenen mesajları da temizler. Silme saati aynı konuşmada commit sırasıyla ilerler; eski başlayan bir işlem
 imlecin gerisinde kalmaz. Moderasyon ve hesap silme satırları aynı sırayla kilitler: Message, ardından MessageReport;

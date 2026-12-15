@@ -43,6 +43,7 @@ import { userTextLength } from '@/lib/user-text';
 import { dayLabel, dayOf, messageTime } from './format';
 import { MessageBody } from './message-body';
 import { useVisiblePolling } from './use-visible-polling';
+import { refreshMessageUnreadCount } from './unread';
 
 export type ThreadActions = {
   send: (input: SendMessageInput) => Promise<ActionResult<SendMessageOutput>>;
@@ -211,10 +212,10 @@ export function ConversationThread({
       );
       if (next === null) {
         setGone(true);
-        return;
+        return true;
       }
       setRefreshFailed(false);
-      if (!next) return;
+      if (!next) return true;
       setThread((state) => mergeThread(state, next));
       // A poll can see our committed message before its action response reaches this tab.
       if (next.messages.some((message) => message.mine)) {
@@ -225,9 +226,11 @@ export function ConversationThread({
         );
         setOutbox((items) => items.filter((item) => !delivered.has(item.clientMessageId)));
       }
+      return true;
     } catch {
       // Yenileme süs bilgidir: ağ hatası sohbeti bozmaz, bir sonraki turda yeniden denenir.
       setRefreshFailed(true);
+      return false;
     } finally {
       polling.current = false;
     }
@@ -238,10 +241,25 @@ export function ConversationThread({
   // Okundu işareti: görünen son mesaj sırasına kadar (yalnız ilerler).
   useEffect(() => {
     if (gone || thread.view === 'INCOMING_REQUEST') return;
-    if (thread.lastPosition <= markedRef.current) return;
-    if (document.visibilityState !== 'visible') return;
-    markedRef.current = thread.lastPosition;
-    void actions.markRead({ conversationId: thread.id, upTo: thread.lastPosition });
+    const markRead = () => {
+      const upTo = thread.lastPosition;
+      if (upTo <= markedRef.current || document.visibilityState !== 'visible') return;
+      const previous = markedRef.current;
+      markedRef.current = upTo;
+      const reset = () => {
+        if (markedRef.current === upTo) markedRef.current = previous;
+      };
+      void actions
+        .markRead({ conversationId: thread.id, upTo })
+        .then((result) => {
+          if (result.ok) refreshMessageUnreadCount();
+          else reset();
+        })
+        .catch(reset);
+    };
+    markRead();
+    document.addEventListener('visibilitychange', markRead);
+    return () => document.removeEventListener('visibilitychange', markRead);
   }, [actions, gone, thread.id, thread.lastPosition, thread.view]);
 
   // Klavye açılırken yazma alanını bir kez göster; okuyan kişinin kaydırdığı yeri koru.
@@ -329,9 +347,14 @@ export function ConversationThread({
   const length = userTextLength(body);
   const tooLong = length > MESSAGE_MAX_LENGTH;
 
-  async function send(item: OutboxItem) {
+  async function send(item: OutboxItem, fromComposer = false) {
     if (sending.current) return;
     sending.current = true;
+    if (fromComposer) {
+      setBodyInvalid(false);
+      setBody('');
+      bodyRef.current?.focus({ preventScroll: true });
+    }
     setOutbox((items) => [
       ...items.filter((previous) => previous.clientMessageId !== item.clientMessageId),
       { ...item, error: undefined },
@@ -339,11 +362,13 @@ export function ConversationThread({
     try {
       const sent = await sendAction.run(
         () =>
-          actions.send({
-            conversationId: thread.id,
-            body: item.body,
-            clientMessageId: item.clientMessageId,
-          }),
+          actions
+            .send({
+              conversationId: thread.id,
+              body: item.body,
+              clientMessageId: item.clientMessageId,
+            })
+            .catch(() => ({ ok: false, errorCode: 'MESSAGE_CONNECTION_FAILED' }) as const),
         {
           focusTarget: () => bodyRef.current,
           onOk: ({ message }) => {
@@ -373,17 +398,15 @@ export function ConversationThread({
   }
 
   function submit() {
-    if (sending.current) return;
     const parsed = sendMessageSchema.safeParse({ conversationId: thread.id, body });
     if (!parsed.success) {
-      setBodyInvalid(true);
-      bodyRef.current?.focus();
+      if (!sending.current) {
+        setBodyInvalid(true);
+        bodyRef.current?.focus();
+      }
       return;
     }
-    setBodyInvalid(false);
-    setBody('');
-    bodyRef.current?.focus({ preventScroll: true });
-    void send({ clientMessageId: newClientMessageId(), body: parsed.data.body });
+    void send({ clientMessageId: newClientMessageId(), body: parsed.data.body }, true);
   }
 
   function closeDialog() {
@@ -558,7 +581,11 @@ export function ConversationThread({
           })}
           {outbox.map((item) => (
             <div key={item.clientMessageId} className="mt-2 flex shrink-0 flex-col items-end gap-1">
-              <div className="max-w-[min(80%,38rem)] min-w-0 rounded-[1.125rem] bg-primary-soft px-3 py-2 text-on-primary-soft">
+              <div
+                id={`outbox-${item.clientMessageId}`}
+                aria-hidden="true"
+                className="max-w-[min(80%,38rem)] min-w-0 rounded-[1.125rem] bg-primary-soft px-3 py-2 text-on-primary-soft"
+              >
                 <MessageBody text={item.body} />
               </div>
               {item.error ? (
@@ -570,6 +597,7 @@ export function ConversationThread({
                     <Button
                       variant="ghost"
                       loading={sendAction.busy}
+                      aria-describedby={`outbox-${item.clientMessageId}`}
                       onClick={() => void send(item)}
                     >
                       {t('thread.retry')}

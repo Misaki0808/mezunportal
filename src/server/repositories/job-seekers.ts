@@ -137,6 +137,26 @@ export async function searchSeekerRows(
   return { rows, total };
 }
 
+/** Adı bu kişiye onaylı aday talebinde zaten açılmış, görünürlüğü halen geçerli adaylar. */
+export async function visibleNamedSeekerIds(
+  db: Client,
+  q: SeekerQuery,
+  candidateIds: readonly string[],
+): Promise<string[]> {
+  if (q.universityIds.length === 0 || candidateIds.length === 0) return [];
+  const where = conditions({ ...q, keepOpenRequests: true }, [
+    Prisma.sql`p."userId" = ANY(${[...candidateIds]}::text[])`,
+    Prisma.sql`EXISTS (
+      SELECT 1 FROM "ContactRequest" r
+      WHERE r."requesterId" = ${q.viewerId} AND r."targetId" = p."userId"
+        AND r."source" = 'SEEKER_PROFILE' AND r."status" = 'APPROVED'
+    )`,
+  ]);
+  const rows = await db.$queryRaw<{ userId: string }[]>`
+    SELECT p."userId" ${FROM} ${membershipJoin(q)} WHERE ${where}`;
+  return rows.map((row) => row.userId);
+}
+
 /** Opak kimlikten TEK aday; görünürlük koşulları aramayla aynıdır (kapsam dışı/kapalı/rızasız ⇒ `null`). */
 export async function findSeekerByRef(
   db: Client,

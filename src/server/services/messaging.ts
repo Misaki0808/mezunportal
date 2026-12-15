@@ -263,6 +263,23 @@ async function notifyRequest(tx: Tx, recipientId: string, conversationId: string
   await stageInboxNotification(tx, recipientId, { kind: 'messageRequest', refId: conversationId });
 }
 
+async function markRequestNotificationRead(
+  tx: Tx,
+  recipientId: string,
+  conversationId: string,
+  now: Date,
+) {
+  await tx.inAppNotification.updateMany({
+    where: {
+      userId: recipientId,
+      kind: 'messageRequest',
+      refId: conversationId,
+      readAt: null,
+    },
+    data: { readAt: now },
+  });
+}
+
 function requestBody(body: string): string {
   const parsed = messageRequestBodySchema.safeParse(body);
   if (!parsed.success) throw codedValidation('VALIDATION_INVALID');
@@ -352,6 +369,10 @@ export async function startConversation(
           where: { id: existing!.id },
           data: { status: 'ACCEPTED', decidedAt: now },
         });
+        if (existing!.status === 'REQUESTED') {
+          const recipientId = existing!.initiatorId === userId ? target.id : userId;
+          await markRequestNotificationRead(tx, recipientId, existing!.id, now);
+        }
         await appendMessage(tx, existing!, userId, parsed.body, now);
         return { conversationId: existing!.id, mode: 'EXISTING' } as const;
       case 'APPEND':
@@ -423,6 +444,10 @@ export async function sendMessage(
         where: { id: conversation.id },
         data: { status: 'ACCEPTED', decidedAt: now },
       });
+      if (conversation.status === 'REQUESTED') {
+        const recipientId = conversation.initiatorId === userId ? otherId : userId;
+        await markRequestNotificationRead(tx, recipientId, conversation.id, now);
+      }
     }
     return appendMessage(tx, conversation, userId, parsed.body, now, messageId);
   }, TX);
@@ -470,6 +495,7 @@ export async function respondMessageRequest(
       where: { id: parsed.conversationId },
       data: { status: next, decidedAt: now },
     });
+    await markRequestNotificationRead(tx, userId, parsed.conversationId, now);
     return next;
   }, TX);
   return respondMessageRequestOutputSchema.parse({

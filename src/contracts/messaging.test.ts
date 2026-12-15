@@ -17,6 +17,7 @@ import {
   deleteMessageSchema,
   markConversationReadSchema,
   messageItemSchema,
+  messageRecipientQuerySchema,
   reportMessageSchema,
   resolveMessageReportSchema,
   respondMessageRequestSchema,
@@ -183,4 +184,10 @@ it('mesaj sınırı NFC ve Unicode kod noktasıyla tutarlı, emoji iki karakter 
   expect(
     sendMessageSchema.safeParse({ conversationId: 'c', body: '🙂'.repeat(2001) }).success,
   ).toBe(false);
+});
+
+it('kişi araması bir karakterlik ve tek karaktere kırpılan girişleri reddeder', () => {
+  expect(messageRecipientQuerySchema.safeParse('A').success).toBe(false);
+  expect(messageRecipientQuerySchema.safeParse(' İ ').success).toBe(false);
+  expect(messageRecipientQuerySchema.safeParse('İl').success).toBe(true);
 });

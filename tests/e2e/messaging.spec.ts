@@ -38,7 +38,9 @@ async function cleanup() {
     where: {
       key: {
         in: [aId, bId].flatMap((id) =>
-          ['message-send', 'message-request', 'message-report'].map((kind) => `app:${kind}:${id}`),
+          ['message-send', 'message-request', 'message-report', 'message-recipient-search'].map(
+            (kind) => `app:${kind}:${id}`,
+          ),
         ),
       },
     },
@@ -100,6 +102,17 @@ test('663 · artıdan kişi seçimi, istek ve dört saniye içinde mesaj', async
     const peer = await peerContext.newPage();
     await loginAs(page, 'academic');
     await loginAs(peer, 'departmentAdmin');
+    await db.mentorProfile.upsert({
+      where: { userId: bId },
+      create: {
+        userId: bId,
+        isActive: true,
+        monthlyCapacity: 4,
+        sessionMinutes: 20,
+        meetingModes: ['ONLINE'],
+      },
+      update: { isActive: true },
+    });
     const { name } = await db.user.findUniqueOrThrow({
       where: { id: bId },
       select: { name: true },
@@ -130,7 +143,11 @@ test('663 · artıdan kişi seçimi, istek ve dört saniye içinde mesaj', async
     await recipient.click();
     await expect(page.getByText(/İlk mesajın istek olarak gider/)).toBeVisible();
     await waitForHydratedForm(page, 'İsteği gönder');
-    await page.getByRole('textbox', { name: /Mesajın/ }).fill('Bir şey danışabilir miyim?');
+    await page.getByRole('button', { name: 'İsteği gönder', exact: true }).click();
+    const requestBody = page.getByRole('textbox', { name: /Mesajın/ });
+    await expect(requestBody).toBeFocused();
+    await expect(requestBody).toHaveAttribute('aria-invalid', 'true');
+    await requestBody.fill('Bir şey danışabilir miyim?');
     await page.getByRole('button', { name: 'İsteği gönder', exact: true }).click();
     await expect(page).toHaveURL(/\/mesajlar\/[^/?]+$/, { timeout: 20_000 });
     const conversation = await db.conversation.findUniqueOrThrow({ where: { pairKey: key } });
@@ -143,8 +160,19 @@ test('663 · artıdan kişi seçimi, istek ve dört saniye içinde mesaj', async
     await evidence(peer, '03-mesajlar-dolu', info.project.name);
     await peer.getByRole('button', { name: 'Kabul et', exact: true }).click();
     await expect(peer).toHaveURL(new RegExp(`/mesajlar/${conversation.id}$`));
+    expect(
+      (
+        await db.inAppNotification.findUniqueOrThrow({
+          where: { key: `messageRequest:${conversation.id}:${bId}` },
+        })
+      ).readAt,
+    ).not.toBeNull();
     const composer = thread(page).getByRole('textbox', { name: 'Mesajın' });
     await expect(composer).toBeVisible({ timeout: 8_000 });
+    await Promise.all([
+      waitForFormReady(composer),
+      waitForFormReady(thread(peer).getByRole('textbox', { name: 'Mesajın' })),
+    ]);
 
     const message = 'Bu hafta özgeçmişimi inceler misin?';
     await composer.fill(message);
@@ -169,6 +197,10 @@ test('663 · artıdan kişi seçimi, istek ve dört saniye içinde mesaj', async
       message,
       { timeout: 8_000 },
     );
+    const unreadRefresh = peer.waitForResponse(
+      (response) => response.url().endsWith('/api/mesajlar/okunmamis') && response.ok(),
+      { timeout: 8_000 },
+    );
     await send.click();
     const sentAt = await page.evaluate(() => Number(document.documentElement.dataset.testSentAt));
     const elapsed = (await (await arrival).jsonValue()) - sentAt;
@@ -176,6 +208,7 @@ test('663 · artıdan kişi seçimi, istek ve dört saniye içinde mesaj', async
     expect(sentAt).toBeGreaterThan(0);
     expect(elapsed).toBeLessThanOrEqual(4_000);
     await expect(thread(peer).getByText(message, { exact: true })).toBeInViewport();
+    expect(await (await unreadRefresh).json()).toEqual({ unread: 0 });
 
     await composer.fill('Bir de staj başvurusu hakkında sorum var.');
     await thread(page).getByRole('button', { name: 'Gönder', exact: true }).click();
@@ -230,6 +263,8 @@ test('663 · artıdan kişi seçimi, istek ve dört saniye içinde mesaj', async
       360,
     );
 
+    await page.goto(`/mesajlar/yeni?kime=${bId}`);
+    await expect(page).toHaveURL(new RegExp(`/mesajlar/${conversation.id}$`));
     await page.goto('/mesajlar/yeni');
     await waitForFormReady(search);
     await search.fill(name);

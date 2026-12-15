@@ -26,28 +26,25 @@ export function RefreshingConversationList({
     list: ConversationListData;
   }>();
   const cache = useRef<{ initial: ConversationListData; etag: string | null }>(null);
-  const polling = useRef(false);
   const refresh = useCallback(async () => {
-    if (polling.current) return;
-    polling.current = true;
     try {
       const etag = cache.current?.initial === initial ? cache.current.etag : null;
       const response = await fetch('/api/mesajlar', {
         cache: 'no-store',
         headers: etag ? { 'If-None-Match': etag } : undefined,
       });
+      if (response.status === 304) return true;
       if (response.ok) {
         const list = conversationListSchema.parse(await response.json());
         cache.current = { initial, etag: response.headers.get('etag') };
         setSnapshot({ initial, list });
       }
+      return response.ok;
     } catch {
-      // Keep the current inbox if the network is temporarily unavailable.
-    } finally {
-      polling.current = false;
+      return false;
     }
   }, [initial]);
-  useVisiblePolling(refresh, { desktopOnly });
+  useVisiblePolling(refresh, { desktopOnly, intervalMs: activeId ? 15_000 : undefined });
 
   return (
     <ConversationList

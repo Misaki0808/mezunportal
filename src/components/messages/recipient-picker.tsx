@@ -14,10 +14,11 @@ import {
   type MessageRecipient,
 } from '@/contracts/messaging';
 
-type SearchResult = { query: string; recipients: MessageRecipient[] | null };
+type SearchResult = { query: string; recipients: MessageRecipient[] | null; rateLimited?: boolean };
 
 export function RecipientPicker() {
   const t = useTranslations('messaging.recipients');
+  const errors = useTranslations('errors.codes');
   const hydrated = useHydrated();
   const [attempt, setAttempt] = useState(0);
   const [name, setName] = useState('');
@@ -39,6 +40,10 @@ export function RecipientPicker() {
           signal: controller.signal,
           cache: 'no-store',
         });
+        if (response.status === 429) {
+          if (!controller.signal.aborted) setResult({ query, recipients: null, rateLimited: true });
+          return;
+        }
         if (!response.ok) throw new Error('recipient search');
         const recipients = messageRecipientsSchema.parse(await response.json());
         if (!controller.signal.aborted) setResult({ query, recipients });
@@ -72,6 +77,7 @@ export function RecipientPicker() {
           />
         )}
       </Field>
+      {!query && <p className="text-sm text-fg-muted">{t('emptyDescription')}</p>}
       <div aria-busy={searching}>
         {searching && (
           <p role="status" className="text-fg-muted">
@@ -81,7 +87,7 @@ export function RecipientPicker() {
         {recipients === null && (
           <div className="flex flex-wrap items-center gap-2">
             <p role="alert" className="text-danger">
-              {t('error')}
+              {result?.rateLimited ? errors('RATE_LIMITED') : t('error')}
             </p>
             <Button
               variant="secondary"
