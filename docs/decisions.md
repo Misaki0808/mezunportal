@@ -1609,3 +1609,17 @@ Katılma bağlantısı onaydan görüşmenin bitişine kadar görünür. Bitiş 
 onaylı kalsa da ayrıntı görüşmenin bittiğini gösterir. Geri bildirim formu mevcut bir saatlik bekleme
 sonunda açılır. Yeni istek için aynı mentorun hâlâ talebe açık ve danışana uygun bir saati olması gerekir.
 Kapanan görüşmenin yeni istek eylemi telefonda alt gezinmenin üstünde durur.
+
+## 2026-12-15 · Site varsayılan olarak koyu açılır (kart 662)
+
+Kullanıcı kararı: “sayfa default olarak dark mode olsun.” Tema çerezi yokken (ilk ziyaret, çıkış yapmış ziyaretçi, yeni
+kullanıcı) ya da çerez bozukken site cihaz ayarına bakmadan koyu açılır; kart 383'teki “varsayılan Sistem” kararının yerini alır.
+
+- Yalnız varsayılan değişti: Açık ve Sistem seçimi çerezde kalır ve saygı görür, geçiş düğmesi ve `/hesap` seçimi aynıdır.
+  Çerezsiz kişide `/hesap` “Koyu”yu seçili gösterir. Çerez yalnız kişi seçince yazılır; yeni çerez ya da veri yok.
+- İlk boyama doğru kalır: sunucu çerezsizken de `data-theme="dark"` yazar, tarayıcı çubuğu rengi (`theme-color`) ve ana ekrana
+  eklenen uygulamanın açılış ekranı (`manifest`) koyu renkle gelir. Kök hata ekranı çerez okunana kadar koyu başlar.
+- Bırakılan yol: varsayılan Sistem kalıp yalnız cihazı koyu olanlara koyu açmak (önceki davranış); kullanıcı cihaz ayarından
+  bağımsız koyu istediği için seçilmedi. Mevcut kullanıcıların kayıtlı çerezine dokunulmaz.
+- Test bağlamı `system` çerezi taşır (`tests/e2e/fixture.ts`): açık/koyu ekranı cihaz temasıyla ölçen spec'ler eskisi gibi
+  çalışır, çerezsiz varsayılanı `theme-toggle.spec.ts` ayrıca sınar. E-posta şablonları bu karara bağlı değildir.

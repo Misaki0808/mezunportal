@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, screen, waitFor } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderUi } from '@/test/render';
@@ -81,6 +82,7 @@ describe('setTheme', () => {
 
 describe('getEffectiveTheme', () => {
   it('system iken cihaz ayarına, elle seçimde seçime bakar', () => {
+    root().setAttribute('data-theme', 'system');
     expect(getEffectiveTheme()).toBe('light');
     media.dark = true;
     expect(getEffectiveTheme()).toBe('dark');
@@ -91,14 +93,27 @@ describe('getEffectiveTheme', () => {
     expect(getEffectiveTheme()).toBe('dark');
   });
 
-  it('bozuk öznitelik system sayılır', () => {
+  it('öznitelik yok ya da bozuksa varsayılan koyu sayılır; cihaz açık olsa da', () => {
+    media.dark = false;
+    expect(getEffectiveTheme()).toBe('dark');
     root().setAttribute('data-theme', 'mor');
-    media.dark = true;
     expect(getEffectiveTheme()).toBe('dark');
   });
 });
 
 describe('ThemeToggle', () => {
+  it('çerezsiz ziyaretçide (öznitelik yok) görünen tema koyudur: düğme açığa geçmeyi önerir, cihaz açık olsa da', () => {
+    media.dark = false;
+    renderUi(<ThemeToggle labels={LABELS} />);
+    expect(screen.getByRole('button', { name: 'Açık temaya geç' })).toBeInTheDocument();
+  });
+
+  it('sunucu çizimi varsayılan temayı varsayar (çerezsiz ilk işaretleme "Açık temaya geç" der)', () => {
+    expect(renderToStaticMarkup(<ThemeToggle labels={LABELS} />)).toContain(
+      'aria-label="Açık temaya geç"',
+    );
+  });
+
   it('açık temada "Koyu temaya geç" der, basınca koyu seçer ve kalıcı yazar', async () => {
     root().setAttribute('data-theme', 'light');
     const { user } = renderUi(<ThemeToggle labels={LABELS} />);
@@ -139,7 +154,16 @@ describe('ThemeToggle', () => {
 });
 
 describe('ThemeChoice', () => {
+  it('çerezsiz ziyaretçide (sunucu varsayılanı) Koyu seçili görünür; Sistem seçili değil', () => {
+    root().setAttribute('data-theme', 'dark');
+    renderUi(<ThemeChoice initial="dark" labelledBy="b" />);
+    expect(screen.getByRole('button', { name: 'Koyu' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Sistem' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Açık' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('üç seçenek, seçili olan aria-pressed; ilk çizimde sunucunun değeri', () => {
+    root().setAttribute('data-theme', 'system');
     renderUi(
       <>
         <h2 id="b">GÖRÜNÜM</h2>

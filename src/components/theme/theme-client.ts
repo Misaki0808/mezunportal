@@ -1,4 +1,10 @@
-import { THEME_BROWSER_COLORS, parseTheme, themeCookieString, type Theme } from '@/lib/theme';
+import {
+  DEFAULT_THEME,
+  THEME_BROWSER_COLORS,
+  parseTheme,
+  themeCookieString,
+  type Theme,
+} from '@/lib/theme';
 
 /**
  * Görünüm tercihinin tarayıcı tarafı (kart 383). Tek doğru kaynak `<html data-theme>` özniteliğidir: sunucu ilk boyamada
@@ -15,7 +21,7 @@ function systemMedia(): MediaQueryList | null {
   return typeof window.matchMedia === 'function' ? window.matchMedia(DARK_QUERY) : null;
 }
 
-/** Elle ya da sistem: öznitelikteki seçim; yok ya da bozuksa `system`. */
+/** Elle ya da sistem: öznitelikteki seçim; yok ya da bozuksa varsayılan (koyu). */
 export function getDocumentTheme(): Theme {
   return parseTheme(document.documentElement.getAttribute('data-theme'));
 }
@@ -25,6 +31,14 @@ export function getEffectiveTheme(): EffectiveTheme {
   const theme = getDocumentTheme();
   if (theme !== 'system') return theme;
   return systemMedia()?.matches ? 'dark' : 'light';
+}
+
+/**
+ * Sunucu çiziminde çerez ve cihaz ayarı bilinmez: varsayılan temanın görünen hali varsayılır (çerezsiz ziyaretçide doğru; başka
+ * tercihte ad hidrasyondan sonra gerçeğe döner, simge zaten CSS ile ilk boyamada doğrudur).
+ */
+export function getServerEffectiveTheme(): EffectiveTheme {
+  return DEFAULT_THEME === 'system' ? 'light' : DEFAULT_THEME;
 }
 
 export function subscribeTheme(onChange: () => void): () => void {

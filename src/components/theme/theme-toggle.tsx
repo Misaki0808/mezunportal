@@ -4,7 +4,12 @@ import { useSyncExternalStore } from 'react';
 
 import { IconButton, MoonIcon, SunIcon } from '@/components/ui';
 
-import { getEffectiveTheme, setTheme, subscribeTheme } from './theme-client';
+import {
+  getEffectiveTheme,
+  getServerEffectiveTheme,
+  setTheme,
+  subscribeTheme,
+} from './theme-client';
 
 /**
  * Üst çubuktaki güneş-ay düğmesi: Açık ↔ Koyu. Simge CSS ile seçilir (`dark:` varyantı, `globals.css`), yani sunucudan gelen
@@ -20,7 +25,11 @@ export function ThemeToggle({
   labels: ThemeToggleLabels;
   className?: string;
 }) {
-  const effective = useSyncExternalStore(subscribeTheme, getEffectiveTheme, () => 'light' as const);
+  const effective = useSyncExternalStore(
+    subscribeTheme,
+    getEffectiveTheme,
+    getServerEffectiveTheme,
+  );
   const toLight = effective === 'dark';
   return (
     <IconButton
