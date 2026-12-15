@@ -7,7 +7,12 @@ import {
 } from '@/contracts/privacy';
 import messages from '../../messages/tr.json';
 
-type Section = { title: string; body?: string; items?: Record<string, string> };
+type Section = {
+  title: string;
+  body?: string;
+  items?: Record<string, string>;
+  noticeLink?: string;
+};
 
 const drafts = readFileSync(new URL('../../docs/legal-drafts.md', import.meta.url), 'utf8');
 const documents = messages.privacyScreens.documents;
@@ -38,10 +43,11 @@ describe('hukuki metinler', () => {
         normalizeSpace(
           [
             `Sürüm \`${CURRENT_CONSENT_VERSIONS[key]}\`. Hoca ve hukuk onayı bekleniyor.`,
-            ...parts.flatMap(({ title, body, items }) => [
+            ...parts.flatMap(({ title, body, items, noticeLink }) => [
               `### ${title}`,
               body ?? '',
               ...Object.values(items ?? {}).map((item) => `- ${item}`),
+              noticeLink ? `[${noticeLink}](#aydinlatma-metni)` : '',
             ]),
           ].join('\n'),
         ),

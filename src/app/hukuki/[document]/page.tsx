@@ -11,6 +11,12 @@ const documents = {
   'staj-arayan-gorunurlugu': 'JOB_SEEKER_VISIBILITY',
   'firma-aday-gorunurlugu': 'JOB_SEEKER_COMPANY_VISIBILITY',
 } as const;
+function renderLegalText(text: string) {
+  return text
+    .split(/(\[hukuk görüşü gerekir:[^\]]+\])/u)
+    .map((part, index) => (index % 2 === 0 ? part : <em key={index}>{part}</em>));
+}
+
 export default async function LegalPage({ params }: { params: Promise<{ document: string }> }) {
   const slug = (await params).document;
   if (!Object.hasOwn(documents, slug)) notFound();
@@ -20,7 +26,7 @@ export default async function LegalPage({ params }: { params: Promise<{ document
   const sections = Object.entries(
     catalog.privacyScreens.documents[key].sections as Record<
       string,
-      { title: string; body?: string; items?: Record<string, string> }
+      { title: string; body?: string; items?: Record<string, string>; noticeLink?: string }
     >,
   );
   const hasOpenQuestions = sections.some(([, { body, items }]) =>
@@ -69,14 +75,24 @@ export default async function LegalPage({ params }: { params: Promise<{ document
             {section.title}
           </h2>
           {section.body && (
-            <p className="mt-3 text-base leading-relaxed text-fg-muted">{section.body}</p>
+            <p className="mt-3 text-base leading-relaxed text-fg-muted">
+              {renderLegalText(section.body)}
+            </p>
           )}
           {section.items && (
             <ul className="mt-3 list-disc space-y-3 pl-5 text-base leading-relaxed text-fg-muted">
               {Object.values(section.items).map((item) => (
-                <li key={item}>{item}</li>
+                <li key={item}>{renderLegalText(item)}</li>
               ))}
             </ul>
+          )}
+          {section.noticeLink && (
+            <Link
+              href="/hukuki/aydinlatma"
+              className="press-row mt-3 inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+            >
+              {section.noticeLink}
+            </Link>
           )}
         </Card>
       ))}

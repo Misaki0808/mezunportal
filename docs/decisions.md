@@ -953,8 +953,9 @@ Kullanıcının verdiği 89 ders resmî seed listesidir; daha önceki hoca onay�
 **Hukuki metinlerin ikinci taslağı (kart 667).** Kullanıcının metinleri yeniden yazma isteği üzerine altı
 belge güncel uygulama davranışına göre sadeleştirildi. Metinlerde arayüzün “sen” hitabı kullanılıyor.
 Aydınlatmayı okuma beyanı, şartların kabulü ve isteğe bağlı aktarım rızası formda ayrı ifade ediliyor.
-Yenilenen belgeler için `taslak-2` geçerli. Düzenli dış aktarımın dayanağı ile sağlayıcı ve saklama
-koşulları hukuk incelemesinde belirlenir.
+Yenilenen belgeler için `taslak-2` geçerli. Profil fotoğrafı ile mezun ve firma aday kartları,
+ilgili rıza kendi ayar ekranında yenilenene kadar gizlenir. Düzenli dış aktarımın dayanağı ile sağlayıcı
+ve saklama koşulları hukuk incelemesinde belirlenir.
 
 
 **Tanıtım takibi: çok geniş ekranda sayfa ölçeği, dokunmatikte bekletme yok (kullanıcı kararının devamı, 12 Kas).** Kullanıcı "sayfanın tamamına yay" demişti; 80/90 rem kapsayıcı 2560 px'te içeriği genişliğin yalnız %56'sına (3440'ta %42'sine) bırakıyordu. Yalnız kapsayıcıyı büyütmek satırları uzatır, yazıyı ve kartları küçük bırakır; bu yüzden `.landing` ≥ 125 rem'den başlayarak kademeli `zoom` alır (1,15 → 2; eşikler 125/140/160/190/215 rem) ve sayfa bütün olarak (yazı, kit kartları, boşluklar) orantılı büyür: içerik 2560'ta ≈ %83'ü kaplar. `zoom` rem tabanlı kit bileşenlerini büyütebilen tek yoldur (`rem`/`vw` karışımı bileşen başına tek tek ayar ister); desteklemeyen tarayıcıda (Firefox < 126) `@supports` ile devreye girmez, sayfa 1440 px ortalı kalır ve bozulmaz. 1440/1920 değişmez. Ayrıca dönen satırın fare bekletmesi yalnız `(hover: hover) and (pointer: fine)` cihazlarda bağlanır: telefonda bir dokunuş `mouseenter` bırakır ve satır bir daha dönmezdi ("o yazı paso değişsin"). Klavye odağı ve azaltılmış hareket her cihazda bekletir/durdurur.
