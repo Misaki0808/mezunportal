@@ -48,6 +48,7 @@ export const INBOX_KIND_IDS = [
   'cvReviewAnswered',
   'cvReviewExpired',
   'applicationWindowReminder',
+  'googleCalendarDisconnected',
 ] as const;
 export type InboxKindId = (typeof INBOX_KIND_IDS)[number];
 

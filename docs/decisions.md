@@ -1644,3 +1644,15 @@ satır silinse her eski randevu için bildirim yeniden giderdi. Aynı anahtar ba
 - Etkilenmeyenler: geri bildirim taraması ve aylık özet kaydı anahtarla arar (anahtar kalır); çıkış kutusu `existing` yalnız
   anahtar bulur, alıcıyı iş yükünden alır; `cancelUserEmails` yalnız `QUEUED` satırı iptal eder (6 aydan eski `QUEUED` satırın işi
   zaten yoktur); veri dökümü (`dataExport`) kişinin bağlı satırlarını verir, 6 aydan eski kayıt kişiyle bağsız olduğu için dökümde yoktur.
+
+## 2026-12-15 · Google Takvim kopuş uyarısı ve yeniden deneme (kart 668)
+
+Yenileme jetonu reddedilince ya da çözülemeyince etkin bağlantı yeniden bağlanma durumuna alınır.
+Durum değişikliği ve sistem yöneticilerinin uygulama içi uyarısı aynı işlemdedir. Böylece tekrar
+eden hatalar aynı kopuşu çoğaltmaz ve bildirim bağlantı paneline açılır.
+
+Sistem yöneticisi yeniden bağladığında yalnız gelecekteki onaylı çevrimiçi görüşmelerin başarısız
+takvim denemeleri sıfırlanır. İki tarafın güncel son aktarım kararı etkin olmalı ve görüşmede
+bağlantı veya takvim etkinliği bulunmamalı. Süpürme bağlantıyı kaydedip danışana mevcut
+bağlantı bildirimini gönderir. Danışan ayrıntıda otomatik hazırlık veya mentorun ekleyeceği
+bağlantı durumunu görür.
