@@ -105,6 +105,21 @@ export const setNotificationPreferencesSchema = z
   );
 export type SetNotificationPreferencesInput = z.input<typeof setNotificationPreferencesSchema>;
 
+/**
+ * Ekranda değişen anahtarlar (kart 676): kayıt yalnız bunlarla yazılır. Dokunulmayan tür sunucuda kayıtsız kalır ve
+ * varsayılanıyla yürür; hepsini göndermek kaydı olmayan "Sana uyan yeni ilanlar"ı kapalı olarak yazıp aylık özetten
+ * ilanları düşürürdü. Zorunlu tür değişmez, gönderilmez.
+ */
+export function changedNotificationPreferences(
+  current: readonly { type: NotificationType; enabled: boolean; mandatory: boolean }[],
+  saved: readonly { type: NotificationType; enabled: boolean }[],
+): { type: NotificationType; enabled: boolean }[] {
+  const before = new Map(saved.map((item) => [item.type, item.enabled]));
+  return current
+    .filter((item) => !item.mandatory && item.enabled !== before.get(item.type))
+    .map(({ type, enabled }) => ({ type, enabled }));
+}
+
 /** Aynı gönderinin iki bağlantısı tek kayıtla yarışır; birinci sonuçtan sonra ikisi de kullanılamaz. */
 export const STILL_THERE_CHOICES = ['YES', 'NO'] as const;
 export type StillThereChoice = (typeof STILL_THERE_CHOICES)[number];

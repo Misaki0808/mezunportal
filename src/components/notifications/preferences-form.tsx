@@ -2,6 +2,7 @@
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import {
+  changedNotificationPreferences,
   NOTIFICATION_GROUPS,
   setNotificationPreferencesSchema,
   type NotificationPreferences,
@@ -25,17 +26,26 @@ export function NotificationPreferencesForm({ initial, save }: Props) {
   const action = useAction();
   const pending = action.busy;
   const [error, setError] = useState<ErrorCode>();
-  const dirty = items.some((item, index) => item.enabled !== saved[index]?.enabled);
+  const changes = changedNotificationPreferences(items, saved);
+  const dirty = changes.length > 0;
   async function submit() {
-    const parsed = setNotificationPreferencesSchema.safeParse({
-      items: items.map(({ type, enabled }) => ({ type, enabled })),
-    });
-    if (!parsed.success) {
+    const parsed = changes.length
+      ? setNotificationPreferencesSchema.safeParse({ items: changes })
+      : null;
+    if (parsed && !parsed.success) {
       setError('VALIDATION_INVALID');
       return;
     }
     setError(undefined);
-    await action.run(() => save(parsed.data), {
+    // Değişiklik yoksa sunucuya gidilmez; kayıtlı hâl zaten ekrandakidir.
+    const run = parsed?.success
+      ? () => save(parsed.data)
+      : () =>
+          Promise.resolve<ActionResult<NotificationPreferences>>({
+            ok: true,
+            data: { items: saved },
+          });
+    await action.run(run, {
       success: t('saved'),
       onOk: (data) => {
         setItems(data.items);

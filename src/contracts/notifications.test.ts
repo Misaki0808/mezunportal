@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  changedNotificationPreferences,
   NOTIFICATION_CATALOG,
   NOTIFICATION_GROUPS,
   NOTIFICATION_TYPES,
   notificationEnabled,
+  type NotificationType,
   setNotificationPreferencesSchema,
 } from './notifications';
 
@@ -57,5 +59,30 @@ describe('bildirim tercihleri sözleşmesi', () => {
         items: [{ type: 'CONTACT_REQUEST', enabled: false }],
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('değişen tercih anahtarları (kart 676)', () => {
+  const items = NOTIFICATION_TYPES.map((type) => ({
+    type,
+    enabled: NOTIFICATION_CATALOG[type].defaultEnabled,
+    mandatory: NOTIFICATION_CATALOG[type].mandatory,
+  }));
+  const edit = (type: NotificationType, enabled: boolean) =>
+    items.map((item) => (item.type === type ? { ...item, enabled } : item));
+  it('değişen yoksa boş; yalnız farklı olan anahtar döner', () => {
+    expect(changedNotificationPreferences(items, items)).toEqual([]);
+    expect(changedNotificationPreferences(edit('CONTACT_REQUEST', false), items)).toEqual([
+      { type: 'CONTACT_REQUEST', enabled: false },
+    ]);
+    expect(changedNotificationPreferences(edit('JOB_MATCH', true), items)).toEqual([
+      { type: 'JOB_MATCH', enabled: true },
+    ]);
+  });
+  it('zorunlu tür değişse bile gönderilmez; kaydedilmiş hâlde olmayan tür farklı sayılır', () => {
+    expect(changedNotificationPreferences(edit('ACCOUNT_SECURITY', false), items)).toEqual([]);
+    expect(changedNotificationPreferences(items, [])).toEqual(
+      items.filter((item) => !item.mandatory).map(({ type, enabled }) => ({ type, enabled })),
+    );
   });
 });

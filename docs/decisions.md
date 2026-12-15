@@ -1630,6 +1630,9 @@ işlemine bağlıdır (randevu, iletişim, referans, kendi ilanının sonucu).
   / Güvenlik). Her tür tam bir grupta olmak zorundadır (bekçi testi); güvenlik bildirimi kapatılamaz kalır.
 - Zil (rozet) sayısı artık kutuda görünen okunmamış **satırı** sayar (aynı gün + aynı tür tek satır), ham kaydı değil: yirmi altı
   ilan kaydı tek rozettir. Üst sınır (`99+`) satır sayısına uygulanır.
+- Tercih formu yalnız **değiştirilen** anahtarları kaydeder (kart 676, #315 incelemesi). Eskiden bütün türler giderdi; kaydı
+  olmayan kişi yalnız “İletişim talepleri”ni kapatınca dokunmadığı “Sana uyan yeni ilanlar” da kapalı olarak yazılıyor ve aylık
+  özetten ilanları düşürüyordu. Dokunulmayan tür kayıtsız kalır, varsayılanıyla yürür. Değişiklik yoksa sunucuya gidilmez.
 
 ## 2026-12-15 · Site varsayılan olarak koyu açılır (kart 662)
 
