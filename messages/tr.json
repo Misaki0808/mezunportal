@@ -1865,6 +1865,7 @@
       "sent": "Talebin gönderildi. Yanıtı Gönderilen kutusundan izleyebilirsin.",
       "sentToast": "Talebin gönderildi.",
       "sendDone": "Taleplerime git",
+      "myRequests": "Taleplerim",
       "notePlaceholder": "Örneğin, staj deneyimin hakkında danışmak istiyorum.",
       "requestableHelp": "Bir alan zaten üyelere açıksa veya sahibi paylaşımı kapattıysa o alan için talep gönderilemez.",
       "unavailableFields": "{fields} paylaşılmadı veya bu bilgi henüz eklenmemiş.",

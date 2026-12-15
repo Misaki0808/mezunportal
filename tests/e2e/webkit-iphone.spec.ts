@@ -648,7 +648,7 @@ test.describe('WebKit iPhone: etkileşimli akışlar', () => {
       await page.getByRole('button', { name: 'Devam et' }).click();
       await expect(page.getByText('Adım 3 / 3')).toBeVisible();
       await page.getByRole('button', { name: 'İncelemeye gönder' }).click();
-      await page.waitForURL('**/ilanlarim');
+      await page.waitForURL((url) => url.pathname === '/ilanlarim' && url.searchParams.has('ilan'));
       await expect(page.getByText(title)).toBeVisible();
     } finally {
       await context.close();

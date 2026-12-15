@@ -8,7 +8,15 @@ import { CONTACT_FIELDS, type ContactField } from '@/contracts/privacy';
 import { CONTACT_MESSAGE_MAX, type SendContactRequestOutput } from '@/contracts/contact-request';
 import { requestJobPostingContactSchema } from '@/contracts/job-postings';
 import type { ActionResult } from '@/contracts/result';
-import { Button, Checkbox, Field, Textarea, buttonClasses, useAction } from '@/components/ui';
+import {
+  ActionBar,
+  Button,
+  Checkbox,
+  Field,
+  Textarea,
+  buttonClasses,
+  useAction,
+} from '@/components/ui';
 
 /** Yazar kimliği tarayıcıya gönderilmez; sunucu eylemi hedefi ilan kimliğiyle çözer. */
 export function PostingContactForm({
@@ -41,21 +49,14 @@ export function PostingContactForm({
   const [sent, setSent] = useState(false);
   const action = useAction();
   const pending = action.busy;
-  if (sent)
-    return (
-      <div className="space-y-5 rounded-card border border-border bg-surface p-5">
-        <p>{t('sent')}</p>
-        <Link href="/hesap/iletisim?box=OUTGOING" className={buttonClasses({ fullWidth: true })}>
-          {t('sendDone')}
-        </Link>
-      </div>
-    );
+  const sentStatus = useRef<HTMLParagraphElement>(null);
   return (
     <form
       data-hydrated={hydrated ? 'true' : undefined}
       className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
+        if (sent) return;
         setError('');
         setFieldInvalid(false);
         setMessageError('');
@@ -76,6 +77,7 @@ export function PostingContactForm({
         void action.run(() => send({ ...input, message: parsed.data.message ?? '' }), {
           success: t('sentToast'),
           onOk: () => setSent(true),
+          focusTarget: () => sentStatus.current,
           onFailure: (failure) => {
             if (failure.fieldErrors?.fields) {
               setFieldInvalid(true);
@@ -92,7 +94,10 @@ export function PostingContactForm({
         });
       }}
     >
-      <fieldset className="space-y-3 rounded-card border border-border bg-surface p-5">
+      <fieldset
+        hidden={sent}
+        className="space-y-3 rounded-card border border-border bg-surface p-5"
+      >
         <legend className="font-semibold">{t('fieldLegend')}</legend>
         <p className="text-fg-muted">{t('requestableHelp')}</p>
         {CONTACT_FIELDS.map((field) => (
@@ -131,7 +136,7 @@ export function PostingContactForm({
           </p>
         )}
       </fieldset>
-      <div className="rounded-card border border-border bg-surface p-5">
+      <div hidden={sent} className="rounded-card border border-border bg-surface p-5">
         <Field
           label={t('message')}
           hint={`${t('messageHelp', { max: CONTACT_MESSAGE_MAX })} ${formText('counter', { count: userTextLength(message), max: CONTACT_MESSAGE_MAX })}`}
@@ -152,14 +157,30 @@ export function PostingContactForm({
           )}
         </Field>
       </div>
-      {error && (
-        <p role="alert" className="text-danger">
-          {error}
-        </p>
-      )}
-      <Button type="submit" loading={pending} fullWidth>
-        {t('send')}
-      </Button>
+      <ActionBar className="py-2 lg:py-0">
+        {error && (
+          <p role="alert" className="mb-2 text-danger">
+            {error}
+          </p>
+        )}
+        {sent ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <p ref={sentStatus} role="status" tabIndex={-1} className="font-semibold text-fg">
+              {t('PENDING')}
+            </p>
+            <Link
+              href="/hesap/iletisim?box=OUTGOING"
+              className={buttonClasses({ variant: 'secondary' })}
+            >
+              {t('myRequests')}
+            </Link>
+          </div>
+        ) : (
+          <Button type="submit" loading={pending} fullWidth>
+            {t('send')}
+          </Button>
+        )}
+      </ActionBar>
     </form>
   );
 }

@@ -2,7 +2,16 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Button, Checkbox, Field, Input, Select, Textarea, useAction } from '@/components/ui';
+import {
+  ActionBar,
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  useAction,
+} from '@/components/ui';
 import { companyPostingSchema } from '@/contracts/company-postings';
 import { submitCompanyPosting } from '@/server/actions/company-postings';
 import { useHydrated } from '@/hooks/use-hydrated';
@@ -156,14 +165,16 @@ export function CompanyPostingForm() {
           />
         )}
       </Field>
-      {action.error && (
-        <p role="alert" className="text-danger">
-          {action.error}
-        </p>
-      )}
-      <Button type="submit" loading={action.busy}>
-        {t('newPosting')}
-      </Button>
+      <ActionBar className="py-2 lg:py-0">
+        {action.error && (
+          <p role="alert" className="mb-2 text-danger">
+            {action.error}
+          </p>
+        )}
+        <Button type="submit" loading={action.busy} className="w-full lg:w-auto">
+          {t('newPosting')}
+        </Button>
+      </ActionBar>
     </form>
   );
 }

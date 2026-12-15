@@ -43,6 +43,7 @@ import {
   addDays,
   formatDeadline,
   istanbulDay,
+  myPostingsFocusHref,
   postingFieldStep,
   postingStepErrors,
   postingStepFields,
@@ -243,7 +244,7 @@ export function PostingEditor({ context, initial, save, submit }: Props) {
       return;
     }
     void action.run(
-      async (): Promise<ActionResult<null>> => {
+      async (): Promise<ActionResult<string>> => {
         const saved = await save(parsed.data);
         if (!saved.ok) return saved;
         setId(saved.data.id);
@@ -251,15 +252,14 @@ export function PostingEditor({ context, initial, save, submit }: Props) {
           const sent = await submit({ postingId: saved.data.id });
           if (!sent.ok) return sent;
         }
-        return { ok: true, data: null };
+        return { ok: true, data: saved.data.id };
       },
       {
         success: thenSubmit ? t('submittedToast') : t('saved'),
-        onOk: () => {
-          if (thenSubmit) {
-            router.push('/ilanlarim');
-            router.refresh();
-          }
+        onOk: (postingId) => {
+          if (!thenSubmit) return;
+          router.push(myPostingsFocusHref(postingId), { scroll: false });
+          router.refresh();
         },
         onFailure: (failure) => {
           const serverFields = Object.keys(failure.fieldErrors ?? {}).map((key) => {

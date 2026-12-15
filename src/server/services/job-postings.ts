@@ -467,6 +467,19 @@ export async function listMyJobPostings(
       select: MY_POSTING_SELECT,
     });
     const page = toPage(rows, parsed.limit);
+    // Geri dönülen eski taslak ilk sayfanın dışında kalabilir. Sayfalama imleci normal sıraya göre kalır.
+    const focusId = parsed.focusId;
+    if (focusId && !parsed.cursor && !page.items.some((row) => row.id === focusId)) {
+      const focused = await tx.jobPosting.findFirst({
+        where: {
+          id: focusId,
+          authorId: userId,
+          ...(parsed.status ? { status: parsed.status } : {}),
+        },
+        select: MY_POSTING_SELECT,
+      });
+      if (focused) page.items.unshift(focused);
+    }
     return myJobPostingPageSchema.parse({
       items: page.items.map(projectMyPosting),
       nextCursor: page.nextCursor,

@@ -88,6 +88,8 @@ it('"İncelemeye gönder" başarılı olup sayfa değişince odak BODY\'ye düş
   await waitFor(() => expect(screen.getByRole('heading', { name: /Adım 3 \/ 3/ })).toHaveFocus());
   await user.click(screen.getByRole('button', { name: 'İncelemeye gönder' }));
   await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/ilanlarim'));
+  await waitFor(() =>
+    expect(nav.push).toHaveBeenCalledWith('/ilanlarim?ilan=job-1', { scroll: false }),
+  );
   await waitFor(() => expect(screen.getByRole('heading', { name: 'İlanlarım' })).toHaveFocus());
 });
