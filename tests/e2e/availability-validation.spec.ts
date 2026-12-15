@@ -67,3 +67,39 @@ test('geceyi aşan tek aralık reddi ve iki güne bölerek kaydetme', async ({ p
     ]),
   );
 });
+
+test('390×664: kaydetme iletisi dokunulan düğmenin yanında, kaydırmadan görünür', async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 390, height: 664 });
+  await loginAs(page, 'alumniMentor');
+  await page.goto('/mentor/ayarlar');
+  const general = page.getByRole('button', { name: 'Genel ayarları kaydet', exact: true });
+  await waitForFormReady(general);
+  const message = page.getByText('Kaydedildi.', { exact: true });
+  // Ekranda olmak yetmez: sabit eylem çubuğu ya da alt gezinme üstünü örtmemeli.
+  const uncovered = () =>
+    message.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return [box.top + 3, box.bottom - 3].every((y) =>
+        node.contains(document.elementFromPoint(box.left + box.width / 2, y)),
+      );
+    });
+  for (const name of ['Genel ayarları kaydet', 'Ara verme durumunu kaydet']) {
+    const button = page.getByRole('button', { name, exact: true });
+    // Düğme eylem çubuğunun hemen üstündeyken dokunulur: ileti altında açılır ve kaydırılmazsa çubuğun arkasında kalır.
+    await button.evaluate((node) => {
+      const bar = document.querySelector('[data-action-bar-frame]')!.getBoundingClientRect();
+      window.scrollBy(0, node.getBoundingClientRect().bottom - bar.top + 4);
+    });
+    await button.click();
+    await expect(message).toBeInViewport({ ratio: 1 });
+    await expect.poll(uncovered).toBe(true);
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+  await page.getByRole('button', { name: 'Haftalık saatleri kaydet', exact: true }).click();
+  await expect(page.locator('[data-action-bar]').getByText('Kaydedildi.')).toBeVisible();
+  await expect.poll(uncovered).toBe(true);
+  await expect(message).toHaveCount(1);
+});
