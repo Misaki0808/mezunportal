@@ -78,3 +78,28 @@ describe('sohbet yenileme uç noktası', () => {
     }
   });
 });
+
+it('boş delta değişmediyse gövdesiz 304 döner, engel ve durum değişikliğinde tekrar denetler', async () => {
+  mocks.getConversation.mockResolvedValue({
+    messages: [],
+    lastPosition: 3,
+    view: 'OUTGOING_PENDING',
+  });
+  const first = await chatRequest('?after=3');
+  const etag = first.headers.get('etag')!;
+  expect(etag).toBeTruthy();
+  const same = () =>
+    GET(
+      new Request('http://127.0.0.1/api/mesajlar/c1?after=3', {
+        headers: { 'If-None-Match': etag },
+      }),
+      { params: Promise.resolve({ id: 'c1' }) },
+    );
+  const unchanged = await same();
+  expect(unchanged.status).toBe(304);
+  expect(await unchanged.text()).toBe('');
+  mocks.getConversation.mockResolvedValue({ messages: [], lastPosition: 3, view: 'ACTIVE' });
+  expect((await same()).status).toBe(200);
+  mocks.getConversation.mockRejectedValue(codedNotFound('RESOURCE_NOT_FOUND'));
+  expect((await same()).status).toBe(404);
+});

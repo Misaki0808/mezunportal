@@ -181,3 +181,34 @@ it('ilk imleç ve mesaj okuması arasındaki silme ilk yanıtta veya sonraki del
   );
   expect(next.deletedPositions).toEqual([1]);
 });
+
+it('aynı gönderim anahtarı eşzamanlı tekrar denendiğinde tek mesaj ve tek konum yaratır', async () => {
+  const w = await world();
+  await respondMessageRequest(
+    db,
+    w.b,
+    { conversationId: w.conversationId, decision: 'ACCEPT' },
+    NOW,
+  );
+  const input = {
+    conversationId: w.conversationId,
+    body: 'Tek gönderim',
+    clientMessageId: 'a'.repeat(32),
+  };
+  const [first, retry] = await Promise.all([
+    sendMessage(db, w.a, input, NOW),
+    sendMessage(db, w.a, input, NOW),
+  ]);
+  expect(first).toEqual(retry);
+  expect(first.message.position).toBe(2);
+  const otherSender = await sendMessage(db, w.b, input, NOW);
+  expect(otherSender.message.id).not.toBe(first.message.id);
+  expect(otherSender.message.position).toBe(3);
+  expect(await db.message.count({ where: { conversationId: w.conversationId } })).toBe(3);
+  await deleteMessage(db, w.a, { messageId: first.message.id }, NOW);
+  expect((await sendMessage(db, w.a, input, NOW)).message).toMatchObject({
+    body: null,
+    deleted: true,
+  });
+  expect(await db.message.count({ where: { conversationId: w.conversationId } })).toBe(3);
+});

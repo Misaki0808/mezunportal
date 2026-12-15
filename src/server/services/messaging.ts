@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { createHash } from 'node:crypto';
+
 import {
   MESSAGE_PAGE_SIZE,
   MESSAGE_UNREAD_CAP,
@@ -128,7 +130,7 @@ async function ensureMember(tx: Tx, userId: string, now: Date) {
   await requireConsent(tx, userId);
 }
 
-const REACHABLE_SELECT = {
+export const REACHABLE_SELECT = {
   id: true,
   name: true,
   banned: true,
@@ -222,11 +224,19 @@ async function appendMessage(
   senderId: string,
   body: string,
   now: Date,
+  messageId?: string,
 ): Promise<MessageItem> {
   await consumeLimit(tx, RATE_LIMITS.messageSend, senderId, now, 'MESSAGE_DAILY_LIMIT');
   const position = conversation.messageCount + 1;
   const row = await tx.message.create({
-    data: { conversationId: conversation.id, senderId, position, body, createdAt: now },
+    data: {
+      id: messageId,
+      conversationId: conversation.id,
+      senderId,
+      position,
+      body,
+      createdAt: now,
+    },
     select: MESSAGE_SELECT,
   });
   await tx.conversation.update({
@@ -389,13 +399,32 @@ export async function sendMessage(
     if (decision === 'NOT_FOUND') throw codedNotFound('RESOURCE_NOT_FOUND');
     if (decision === 'UNAVAILABLE') throw unavailable();
     if (decision === 'PENDING') throw codedConflict('MESSAGE_REQUEST_PENDING');
+
+    // The retry key belongs to this sender and conversation. Reuse still runs all send guards.
+    const messageId = parsed.clientMessageId
+      ? `${createHash('sha256')
+          .update(JSON.stringify([userId, conversation.id]))
+          .digest('base64url')
+          .slice(0, 22)}.${parsed.clientMessageId}`
+      : undefined;
+    if (messageId) {
+      const previous = await tx.message.findUnique({
+        where: { id: messageId, conversationId: conversation.id, senderId: userId },
+        select: MESSAGE_SELECT,
+      });
+      if (previous) {
+        if (!previous.deletedAt && previous.body !== parsed.body)
+          throw codedValidation('VALIDATION_INVALID');
+        return toItem(previous, userId);
+      }
+    }
     if (decision !== 'APPEND') {
       await tx.conversation.update({
         where: { id: conversation.id },
         data: { status: 'ACCEPTED', decidedAt: now },
       });
     }
-    return appendMessage(tx, conversation, userId, parsed.body, now);
+    return appendMessage(tx, conversation, userId, parsed.body, now, messageId);
   }, TX);
   return sendMessageOutputSchema.parse({ message });
 }
@@ -747,6 +776,17 @@ export async function messageableAmong(
   const ids = targetIds.filter((id) => id !== userId);
   if (ids.length === 0) return new Set();
   const targets = await db.user.findMany({ where: { id: { in: ids } }, select: REACHABLE_SELECT });
+  return new Set((await availableMessageTargets(db, userId, targets, now)).keys());
+}
+
+export async function availableMessageTargets(
+  db: Db | Tx,
+  userId: string,
+  targets: ReachableRow[],
+  now: Date,
+) {
+  const ids = targets.map((target) => target.id);
+  if (ids.length === 0) return new Map<string, string | null>();
   const blocks = await db.messageBlock.findMany({
     where: {
       OR: [
@@ -759,7 +799,7 @@ export async function messageableAmong(
   const blocked = new Set(blocks.flatMap((row) => [row.blockerId, row.blockedId]));
   const conversations = await db.conversation.findMany({
     where: { pairKey: { in: ids.map((id) => pairKeyOf(userId, id)) } },
-    select: { pairKey: true, status: true, initiatorId: true, decidedAt: true },
+    select: { id: true, pairKey: true, status: true, initiatorId: true, decidedAt: true },
   });
   const conversationOf = new Map(conversations.map((row) => [row.pairKey, row]));
   const appointments = await db.appointment.findMany({
@@ -773,22 +813,23 @@ export async function messageableAmong(
     select: { mentorId: true, menteeId: true },
   });
   const tied = new Set(appointments.flatMap((row) => [row.mentorId, row.menteeId]));
-  return new Set(
-    targets
-      .filter((target) => {
-        if (!isReachable(target, now) || blocked.has(target.id)) return false;
-        const existing = conversationOf.get(pairKeyOf(userId, target.id));
-        return (
-          decideStart({
-            existing: existing ? startFactsOf(userId, existing) : null,
-            appointment: tied.has(target.id),
-            recipientAcceptsRequests: target.messageRequestsOpen,
-            now,
-          }) !== 'UNAVAILABLE'
-        );
-      })
-      .map((target) => target.id),
-  );
+  const available = new Map<string, string | null>();
+  for (const target of targets) {
+    if (!isReachable(target, now) || blocked.has(target.id)) continue;
+    const existing = conversationOf.get(pairKeyOf(userId, target.id));
+    const decision = decideStart({
+      existing: existing ? startFactsOf(userId, existing) : null,
+      appointment: tied.has(target.id),
+      recipientAcceptsRequests: target.messageRequestsOpen,
+      now,
+    });
+    if (decision === 'UNAVAILABLE') continue;
+    // A declined request can lead back to the compose form when its retry window opens.
+    const canOpen =
+      existing && decision !== 'REOPEN_REQUEST' && viewOf(startFactsOf(userId, existing));
+    available.set(target.id, canOpen ? existing.id : null);
+  }
+  return available;
 }
 
 /**
@@ -819,7 +860,10 @@ export async function getMessageTarget(
   });
   const info = { userId: target.id, name: target.name };
   if (decision === 'UNAVAILABLE') return messageTargetViewSchema.parse(none);
-  if (decision === 'CREATE_DIRECT')
+  if (
+    decision === 'CREATE_DIRECT' ||
+    (decision === 'PROMOTE_AND_APPEND' && existing && !viewOf(startFactsOf(userId, existing)))
+  )
     return messageTargetViewSchema.parse({ mode: 'DIRECT', target: info, conversationId: null });
   if (decision === 'CREATE_REQUEST' || decision === 'REOPEN_REQUEST')
     return messageTargetViewSchema.parse({

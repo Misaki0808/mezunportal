@@ -74,11 +74,11 @@ it('sonraki yenilemede ilerleyen silme imlecini kullanır ve eski gövdeyi kald�
       fetchThread={fetchThread}
     />,
   );
-  await act(async () => vi.advanceTimersByTimeAsync(12000));
-  expect(fetchThread).toHaveBeenLastCalledWith('conversation-1', 1, first);
+  await act(async () => vi.advanceTimersByTimeAsync(3000));
+  expect(fetchThread).toHaveBeenLastCalledWith('conversation-1', 1, first, expect.any(Object));
   expect(screen.queryByText('Merhaba')).not.toBeInTheDocument();
-  await act(async () => vi.advanceTimersByTimeAsync(12000));
-  expect(fetchThread).toHaveBeenLastCalledWith('conversation-1', 1, second);
+  await act(async () => vi.advanceTimersByTimeAsync(3000));
+  expect(fetchThread).toHaveBeenLastCalledWith('conversation-1', 1, second, expect.any(Object));
   unmount();
 });
 
@@ -118,7 +118,7 @@ describe('mesaj birleştirme', () => {
   });
 });
 
-it('görünürken 12 saniye; gizlide durur, görünür olunca yeniler ve istekleri üst üste bindirmez', async () => {
+it('görünürken 3 saniye; gizlide durur, görünür olunca yeniler ve istekleri üst üste bindirmez', async () => {
   vi.useFakeTimers();
   const gate = Promise.withResolvers<ReturnType<typeof testThread>>();
   const fetchThread = vi
@@ -129,9 +129,9 @@ it('görünürken 12 saniye; gizlide durur, görünür olunca yeniler ve istekle
   const { unmount } = renderWithToasts(
     <ConversationThread initial={testThread()} actions={a} fetchThread={fetchThread} />,
   );
-  await act(async () => vi.advanceTimersByTimeAsync(12000));
-  expect(fetchThread).toHaveBeenCalledWith('conversation-1', 1, null);
-  await act(async () => vi.advanceTimersByTimeAsync(24000));
+  await act(async () => vi.advanceTimersByTimeAsync(3000));
+  expect(fetchThread).toHaveBeenCalledWith('conversation-1', 1, null, expect.any(Object));
+  await act(async () => vi.advanceTimersByTimeAsync(6000));
   expect(fetchThread).toHaveBeenCalledTimes(1);
   await act(async () =>
     gate.resolve(
@@ -144,34 +144,78 @@ it('görünürken 12 saniye; gizlide durur, görünür olunca yeniler ve istekle
   expect(screen.getByText('Yeni mesaj')).toBeVisible();
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
   act(() => document.dispatchEvent(new Event('visibilitychange')));
-  await act(async () => vi.advanceTimersByTimeAsync(24000));
+  await act(async () => vi.advanceTimersByTimeAsync(6000));
   expect(fetchThread).toHaveBeenCalledTimes(1);
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
   await act(async () => document.dispatchEvent(new Event('visibilitychange')));
-  expect(fetchThread).toHaveBeenLastCalledWith('conversation-1', 2, null);
+  expect(fetchThread).toHaveBeenLastCalledWith('conversation-1', 2, null, expect.any(Object));
   unmount();
-  await act(async () => vi.advanceTimersByTimeAsync(24000));
+  await act(async () => vi.advanceTimersByTimeAsync(6000));
   expect(fetchThread).toHaveBeenCalledTimes(2);
 });
-it('yazmadan önce Zod doğrular; çift gönderimde tek çağrı, hatada taslak korunur', async () => {
-  const a = actions(),
-    gate = Promise.withResolvers<never>();
-  vi.mocked(a.send).mockReturnValue(gate.promise);
+it('mesajı hemen gösterir, çift gönderimi önler ve hata sonrası aynı anahtarla tekrar dener', async () => {
+  const a = actions();
+  const gate = Promise.withResolvers<never>();
+  vi.mocked(a.send)
+    .mockReturnValueOnce(gate.promise)
+    .mockResolvedValueOnce({
+      ok: true,
+      data: { message: testMessage({ id: 'sent', position: 2, mine: true, body: 'Yeni mesaj' }) },
+    });
   renderWithToasts(<ConversationThread initial={testThread()} actions={a} />);
-  const input = screen.getByRole('textbox', { name: 'Mesajın' }),
-    form = screen.getByRole('button', { name: 'Gönder' }).closest('form')!;
+  const input = screen.getByRole('textbox', { name: 'Mesajın' });
+  const form = screen.getByRole('button', { name: 'Gönder' }).closest('form')!;
   fireEvent.submit(form);
   expect(a.send).not.toHaveBeenCalled();
   expect(input).toBeInvalid();
-  fireEvent.change(input, { target: { value: '  Merhaba  ' } });
+  fireEvent.change(input, { target: { value: '  Yeni mesaj  ' } });
   fireEvent.submit(form);
   fireEvent.submit(form);
+  expect(screen.getByText('Yeni mesaj', { exact: true })).toBeVisible();
+  expect(screen.getByText('Gönderiliyor…', { exact: true })).toBeVisible();
+  expect(input).toHaveValue('');
   expect(a.send).toHaveBeenCalledTimes(1);
-  expect(a.send).toHaveBeenCalledWith({ conversationId: 'conversation-1', body: 'Merhaba' });
+  expect(a.send).toHaveBeenCalledWith({
+    conversationId: 'conversation-1',
+    body: 'Yeni mesaj',
+    clientMessageId: expect.stringMatching(/^[a-f0-9]{32}$/),
+  });
   await act(async () => gate.reject(new Error('ağ')));
-  expect(input).toHaveValue('  Merhaba  ');
   expect(await screen.findByText(/Beklenmeyen bir sorun/)).toBeVisible();
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Tekrar dene' })));
+  expect(vi.mocked(a.send).mock.calls[1]).toEqual(vi.mocked(a.send).mock.calls[0]);
+  expect(screen.getAllByText('Yeni mesaj', { exact: true })).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: 'Tekrar dene' })).not.toBeInTheDocument();
 });
+
+it('gönderim yanıtı arada ulaşan karşı taraf mesajını imlecin gerisinde bırakmaz', async () => {
+  vi.useFakeTimers();
+  const a = actions();
+  vi.mocked(a.send).mockResolvedValue({
+    ok: true,
+    data: { message: testMessage({ id: 'mine', position: 3, mine: true, body: 'Benim yanıtım' }) },
+  });
+  const fetchThread = vi.fn<FetchThread>().mockResolvedValue(
+    testThread({
+      lastPosition: 3,
+      messages: [testMessage({ id: 'peer', position: 2, body: 'Araya gelen' })],
+    }),
+  );
+  renderWithToasts(
+    <ConversationThread initial={testThread()} actions={a} fetchThread={fetchThread} />,
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Mesajın' }), {
+    target: { value: 'Benim yanıtım' },
+  });
+  await act(async () =>
+    fireEvent.submit(screen.getByRole('button', { name: 'Gönder' }).closest('form')!),
+  );
+  await act(async () => vi.advanceTimersByTimeAsync(3000));
+  expect(fetchThread).toHaveBeenCalledWith('conversation-1', 1, null, expect.any(Object));
+  expect(screen.getByRole('log')).toHaveTextContent(/Araya gelen.*Benim yanıtım/);
+  expect(screen.getAllByText('Benim yanıtım', { exact: true })).toHaveLength(1);
+});
+
 it('gelen isteği kabul edince anında sohbet durumunu çeker, bekleyene yazma alanı açmaz', async () => {
   const a = actions();
   vi.mocked(a.respond).mockResolvedValue({
@@ -214,20 +258,17 @@ it.each([
 ])(
   'yazma alanı klavye açılmadan önceki %s kaydırmasına saygı gösterir ve kapanışta sıfırlanır',
   async (_, scroll) => {
+    vi.useFakeTimers();
     const root = document.documentElement;
     const scrollIntoView = vi.fn();
     renderWithToasts(<ConversationThread initial={testThread()} actions={actions()} />);
     const composer = screen.getByRole('textbox', { name: 'Mesajın' });
     Object.defineProperty(composer, 'scrollIntoView', { value: scrollIntoView });
-    const afterLayout = () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      );
     const keyboard = (open: boolean) =>
       act(async () => {
         if (open) root.dataset.keyboard = 'open';
         else delete root.dataset.keyboard;
-        await afterLayout();
+        await vi.advanceTimersByTimeAsync(32);
       });
 
     try {

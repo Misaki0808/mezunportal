@@ -1408,7 +1408,9 @@ Yalnız iki tarafın da gerçekleşti dediği (COMPLETED) görüşmeler mentor o
 ## 2026-11-29 · İstekle açılan ve periyodik yenilenen mesajlaşma
 
 Kaynak: hocanın 28 Kas “İlla canlı chat akmasına gerek yok” önerisi, kullanıcının “5 de okey” onayı ve PM 582/592 kararları.
-Websocket/anlık sohbet kapsam dışı kalır; görünür sekmede 12 saniye, okunmamış sayısında 60 saniye periyodik GET kapsam içidir.
+Websocket ve SSE kapsam dışı kalır. 15 Ara kullanıcı kararı (663) ile görünür sekmede açık sohbet ve gelen kutusu 12 saniyeden 3 saniyeye indi.
+Değişmeyen yanıtta gövde gönderilmez. Gezinmedeki okunmamış sayısı 60 saniyede bir yenilenir.
+Mesajlar’da “Yeni mesaj” araması doğrulanmış etkin üyelerin profil görünürlüğüyle aynı üniversite sınırını ve mevcut mesaj kurallarını uygular.
 Doğrulanmış etkin üyeler bölüm sınırı olmadan ilk 500 karakterlik istek gönderebilir; kabul veya alıcının yanıtı sohbeti açar.
 Onaylı/gerçekleşmiş randevu ikilisi doğrudan yazışır. Retten sonra 30 gün tekrar isteği yoktur; ret/engel tek genel erişilemezlik kodudur.
 Engel iki yönde yazmayı durdurur ve engelleyende sohbeti gizler. Tek mesaj 2000 karakter; yalnız HTTPS bağlantısı, dosya ve düzenleme yoktur.

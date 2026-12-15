@@ -1,11 +1,14 @@
 import 'server-only';
 
+import { createHash } from 'node:crypto';
+
 import { unstable_rethrow } from 'next/navigation';
 import { ZodError } from 'zod';
 
 import { isCodedError } from '@/lib/errors';
 
 import { requireVerifiedMember } from './permissions';
+import type { Actor } from './permissions/actor';
 import { logUnexpected } from './unexpected-log';
 
 const HEADERS = { 'cache-control': 'private, no-store' } as const;
@@ -16,11 +19,23 @@ const HEADERS = { 'cache-control': 'private, no-store' } as const;
  */
 export async function messagingJson(
   source: string,
-  run: (userId: string) => Promise<unknown>,
+  run: (userId: string, actor: Actor) => Promise<unknown>,
+  conditional?: Request,
 ): Promise<Response> {
   try {
     const actor = await requireVerifiedMember();
-    return Response.json(await run(actor.userId), { headers: HEADERS });
+    const payload = await run(actor.userId, actor);
+    if (!conditional) return Response.json(payload, { headers: HEADERS });
+
+    // Reauthorize and compute the current view before returning an empty response.
+    const body = JSON.stringify(payload);
+    const etag = `"${createHash('sha256')
+      .update(JSON.stringify([actor.userId, body]))
+      .digest('base64url')}"`;
+    const headers = { ...HEADERS, etag };
+    if (conditional.headers.get('if-none-match') === etag)
+      return new Response(null, { status: 304, headers });
+    return new Response(body, { headers: { ...headers, 'content-type': 'application/json' } });
   } catch (error) {
     unstable_rethrow(error);
     if (isCodedError(error))

@@ -1,9 +1,8 @@
 import { notFound, unstable_rethrow } from 'next/navigation';
 
 import { requestConversation } from '@/app/detail-route';
-import { ConversationList } from '@/components/messages/conversation-list';
 import { ConversationThread } from '@/components/messages/conversation-thread';
-import { ListRefresher } from '@/components/messages/list-refresher';
+import { RefreshingConversationList } from '@/components/messages/list-refresher';
 import { ErrorState } from '@/components/ui';
 import {
   blockUser,
@@ -37,10 +36,10 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
       <aside className="hidden lg:block">
-        <ListRefresher intervalMs={30_000} desktopOnly />
         {list?.ok ? (
-          <ConversationList
-            list={list.data}
+          <RefreshingConversationList
+            desktopOnly
+            initial={list.data}
             activeId={id}
             actions={{ respond: respondMessageRequest }}
           />
@@ -48,7 +47,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
           <ErrorState errorCode={list && !list.ok ? list.errorCode : 'SERVER_UNEXPECTED'} />
         )}
       </aside>
-      <div className="lg:h-[calc(100dvh-9rem)]">
+      <div className="min-w-0 lg:h-[calc(100dvh-9rem)]">
         <ConversationThread
           key={id}
           initial={thread.data}

@@ -4,14 +4,15 @@ import { useHydrated } from '@/hooks/use-hydrated';
 
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   ActionBar,
   Avatar,
-  BackLink,
   Button,
   Card,
+  cn,
   Field,
   Modal,
   Textarea,
@@ -35,11 +36,13 @@ import {
   type SendMessageInput,
   type SendMessageOutput,
 } from '@/contracts/messaging';
-import type { ActionResult } from '@/contracts/result';
+import type { ActionFailure, ActionResult } from '@/contracts/result';
+import { AlertIcon, ChevronLeftIcon, TrashIcon } from '@/components/ui/icons';
 import { userTextLength } from '@/lib/user-text';
 
 import { dayLabel, dayOf, messageTime } from './format';
 import { MessageBody } from './message-body';
+import { useVisiblePolling } from './use-visible-polling';
 
 export type ThreadActions = {
   send: (input: SendMessageInput) => Promise<ActionResult<SendMessageOutput>>;
@@ -59,10 +62,16 @@ export type FetchThread = (
   conversationId: string,
   after: number,
   deletedAfter?: MessageDeletionCursor | null,
-) => Promise<Thread | null>;
+  cache?: { etag: string | null },
+) => Promise<Thread | null | undefined>;
 
 /** Varsayılan yenileme: hafif GET uç noktası (websocket/SSE yok). */
-export const fetchThreadOverHttp: FetchThread = async (conversationId, after, deletedAfter) => {
+export const fetchThreadOverHttp: FetchThread = async (
+  conversationId,
+  after,
+  deletedAfter,
+  cache,
+) => {
   const query = new URLSearchParams({ after: String(after) });
   if (deletedAfter) {
     query.set('deletedAt', deletedAfter.at);
@@ -71,10 +80,14 @@ export const fetchThreadOverHttp: FetchThread = async (conversationId, after, de
   const response = await fetch(`/api/mesajlar/${encodeURIComponent(conversationId)}?${query}`, {
     cache: 'no-store',
     credentials: 'same-origin',
+    headers: cache?.etag ? { 'If-None-Match': cache.etag } : undefined,
   });
-  if (response.status === 404 || response.status === 403) return null;
+  if (response.status === 304) return undefined;
+  if ([401, 403, 404].includes(response.status)) return null;
   if (!response.ok) throw new Error('refresh');
-  return conversationThreadSchema.parse(await response.json());
+  const thread = conversationThreadSchema.parse(await response.json());
+  if (cache) cache.etag = response.headers.get('etag');
+  return thread;
 };
 
 type DialogState =
@@ -89,21 +102,23 @@ export function mergeThread(current: Thread, incoming: Thread): Thread {
   const fresh = incoming.messages.filter((message) => !seen.has(message.position));
   const deleted = new Set(incoming.deletedPositions);
   const updated = new Map(incoming.messages.map((message) => [message.position, message]));
-  const messages = [...current.messages, ...fresh].map((message) => {
-    const senderRemoved =
-      message.senderRemoved ||
-      updated.get(message.position)?.senderRemoved ||
-      (!message.mine && incoming.counterpart.removed);
-    // Silinmiş içerik, gecikmiş eski bir yenileme yanıtıyla geri getirilemez.
-    const erased =
-      message.deleted ||
-      updated.get(message.position)?.deleted ||
-      deleted.has(message.position) ||
-      senderRemoved;
-    return erased
-      ? { ...message, body: null, deleted: true, senderRemoved: Boolean(senderRemoved) }
-      : message;
-  });
+  const messages = [...current.messages, ...fresh]
+    .sort((a, b) => a.position - b.position)
+    .map((message) => {
+      const senderRemoved =
+        message.senderRemoved ||
+        updated.get(message.position)?.senderRemoved ||
+        (!message.mine && incoming.counterpart.removed);
+      // Silinmiş içerik, gecikmiş eski bir yenileme yanıtıyla geri getirilemez.
+      const erased =
+        message.deleted ||
+        updated.get(message.position)?.deleted ||
+        deleted.has(message.position) ||
+        senderRemoved;
+      return erased
+        ? { ...message, body: null, deleted: true, senderRemoved: Boolean(senderRemoved) }
+        : message;
+    });
   return {
     ...incoming,
     messages,
@@ -119,6 +134,26 @@ export function mergeThread(current: Thread, incoming: Thread): Thread {
   };
 }
 
+type OutboxItem = {
+  clientMessageId: string;
+  body: string;
+  error?: ActionFailure['errorCode'];
+};
+
+function newClientMessageId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function groupedWith(a: MessageItem, b: MessageItem | undefined) {
+  return (
+    !!b &&
+    a.mine === b.mine &&
+    dayOf(a.createdAt) === dayOf(b.createdAt) &&
+    Math.abs(Date.parse(a.createdAt) - Date.parse(b.createdAt)) < 5 * 60 * 1000
+  );
+}
+
 export function ConversationThread({
   initial,
   actions,
@@ -132,11 +167,15 @@ export function ConversationThread({
 }) {
   const hydrated = useHydrated();
   const t = useTranslations('messaging');
+  const errors = useTranslations('errors.codes');
   const router = useRouter();
   const [thread, setThread] = useState(initial);
   const [gone, setGone] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [body, setBody] = useState('');
+  const [outbox, setOutbox] = useState<OutboxItem[]>([]);
+  const [nearEnd, setNearEnd] = useState(true);
+  const [seenPosition, setSeenPosition] = useState(initial.messages.at(-1)?.position ?? 0);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [reason, setReason] = useState('');
   const [bodyInvalid, setBodyInvalid] = useState(false);
@@ -147,7 +186,10 @@ export function ConversationThread({
   useEffect(() => {
     threadRef.current = thread;
   }, [thread]);
-  const endRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  const etag = useRef({ etag: null as string | null });
+  const sending = useRef(false);
   const stick = useRef(true);
   const markedRef = useRef(0);
   const polling = useRef(false);
@@ -161,13 +203,28 @@ export function ConversationThread({
     polling.current = true;
     const current = threadRef.current;
     try {
-      const next = await fetchThread(current.id, current.lastPosition, current.deletionCursor);
+      const next = await fetchThread(
+        current.id,
+        current.lastPosition,
+        current.deletionCursor,
+        etag.current,
+      );
       if (next === null) {
         setGone(true);
         return;
       }
       setRefreshFailed(false);
+      if (!next) return;
       setThread((state) => mergeThread(state, next));
+      // A poll can see our committed message before its action response reaches this tab.
+      if (next.messages.some((message) => message.mine)) {
+        const delivered = new Set(
+          next.messages
+            .filter((message) => message.mine)
+            .map((message) => message.id.split('.').at(-1)),
+        );
+        setOutbox((items) => items.filter((item) => !delivered.has(item.clientMessageId)));
+      }
     } catch {
       // Yenileme süs bilgidir: ağ hatası sohbeti bozmaz, bir sonraki turda yeniden denenir.
       setRefreshFailed(true);
@@ -176,30 +233,7 @@ export function ConversationThread({
     }
   }, [fetchThread]);
 
-  // Yalnız sayfa görünürken 10–15 sn'de bir yeni mesajları çek; sekme gizliyken dur, görünür olunca hemen yenile.
-  useEffect(() => {
-    if (gone) return;
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const start = () => {
-      if (timer === undefined) timer = setInterval(() => void poll(), pollIntervalMs);
-    };
-    const stop = () => {
-      if (timer !== undefined) clearInterval(timer);
-      timer = undefined;
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        void poll();
-        start();
-      } else stop();
-    };
-    if (document.visibilityState === 'visible') start();
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      stop();
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, [gone, poll, pollIntervalMs]);
+  useVisiblePolling(poll, { intervalMs: pollIntervalMs, enabled: !gone });
 
   // Okundu işareti: görünen son mesaj sırasına kadar (yalnız ilerler).
   useEffect(() => {
@@ -213,6 +247,14 @@ export function ConversationThread({
   // Klavye açılırken yazma alanını bir kez göster; okuyan kişinin kaydırdığı yeri koru.
   useEffect(() => {
     const root = document.documentElement;
+    const panel = panelRef.current;
+    const viewport = window.visualViewport;
+    const sizePanel = () => {
+      if (viewport?.height)
+        panel?.style.setProperty('--conversation-viewport', `${viewport.height}px`);
+    };
+    sizePanel();
+    viewport?.addEventListener('resize', sizePanel);
     const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']);
     let frame = 0;
     let keyboardOpen = root.dataset.keyboard === 'open';
@@ -259,6 +301,7 @@ export function ConversationThread({
     return () => {
       reset();
       observer.disconnect();
+      viewport?.removeEventListener('resize', sizePanel);
       window.removeEventListener('touchmove', preserveScroll);
       window.removeEventListener('wheel', preserveScroll);
       document.removeEventListener('keydown', onScrollKey);
@@ -267,25 +310,70 @@ export function ConversationThread({
     };
   }, []);
 
-  // Sayfanın altındaysa yeni mesajda en alta kay; kullanıcı yukarı kaydırdıysa yerinde bırak.
-  useEffect(() => {
-    const onScroll = () => {
-      const bottom = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
-      stick.current = bottom < 160;
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+  const latestPosition = thread.messages.at(-1)?.position ?? 0;
+
+  const followEnd = useCallback(() => {
+    const log = logRef.current;
+    if (stick.current && log) log.scrollTop = log.scrollHeight;
   }, []);
-  const lastCount = thread.messages.length;
+
+  useLayoutEffect(followEnd, [followEnd, thread.messages, outbox]);
   useEffect(() => {
-    if (stick.current) endRef.current?.scrollIntoView?.({ block: 'end' });
-  }, [lastCount]);
+    const log = logRef.current;
+    if (!log || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(followEnd);
+    observer.observe(log);
+    return () => observer.disconnect();
+  }, [followEnd]);
 
   const length = userTextLength(body);
   const tooLong = length > MESSAGE_MAX_LENGTH;
 
-  async function submit() {
-    if (sendAction.busy) return;
+  async function send(item: OutboxItem) {
+    if (sending.current) return;
+    sending.current = true;
+    setOutbox((items) => [
+      ...items.filter((previous) => previous.clientMessageId !== item.clientMessageId),
+      { ...item, error: undefined },
+    ]);
+    try {
+      const sent = await sendAction.run(
+        () =>
+          actions.send({
+            conversationId: thread.id,
+            body: item.body,
+            clientMessageId: item.clientMessageId,
+          }),
+        {
+          focusTarget: () => bodyRef.current,
+          onOk: ({ message }) => {
+            // A send response acknowledges one message. Only GET advances the contiguous read cursor.
+            setThread((state) =>
+              mergeThread(state, { ...state, messages: [message], deletedPositions: [] }),
+            );
+            setOutbox((items) =>
+              items.filter((previous) => previous.clientMessageId !== item.clientMessageId),
+            );
+          },
+          onFailure: ({ errorCode }) => {
+            setOutbox((items) =>
+              items.map((previous) =>
+                previous.clientMessageId === item.clientMessageId
+                  ? { ...previous, error: errorCode }
+                  : previous,
+              ),
+            );
+          },
+        },
+      );
+      if (sent && threadRef.current.view !== 'ACTIVE') void poll();
+    } finally {
+      sending.current = false;
+    }
+  }
+
+  function submit() {
+    if (sending.current) return;
     const parsed = sendMessageSchema.safeParse({ conversationId: thread.id, body });
     if (!parsed.success) {
       setBodyInvalid(true);
@@ -293,22 +381,9 @@ export function ConversationThread({
       return;
     }
     setBodyInvalid(false);
-    const sent = await sendAction.run(() => actions.send(parsed.data), {
-      onOk: ({ message }) => {
-        setBody('');
-        stick.current = true;
-        setThread((state) =>
-          mergeThread(state, {
-            ...state,
-            messages: [message],
-            lastPosition: message.position,
-            deletedPositions: [],
-          }),
-        );
-      },
-    });
-    // İstek bekleyen randevulu ikilide gönderim sohbeti açar: durumu sunucudan eşitle.
-    if (sent && threadRef.current.view !== 'ACTIVE') void poll();
+    setBody('');
+    bodyRef.current?.focus({ preventScroll: true });
+    void send({ clientMessageId: newClientMessageId(), body: parsed.data.body });
   }
 
   function closeDialog() {
@@ -324,20 +399,29 @@ export function ConversationThread({
 
   return (
     <section
+      ref={panelRef}
       data-hydrated={hydrated ? 'true' : undefined}
       aria-label={t('thread.label', { name: counterpart.name })}
-      className="flex min-h-0 min-w-0 flex-col lg:h-full"
+      className="flex h-[max(14rem,calc(100dvh-6rem-max(4.5rem,var(--bottom-nav-height,0px))))] min-h-0 min-w-0 flex-col [:root[data-keyboard=open]_&]:h-[max(14rem,calc(var(--conversation-viewport,100dvh)-4.5rem))] lg:h-full"
     >
-      <BackLink href="/mesajlar" className="lg:hidden">
-        {t('back')}
-      </BackLink>
-      <header className="flex items-center gap-3 border-b border-border pb-3">
+      <header className="flex shrink-0 items-center gap-2 border-b border-border pb-2 sm:gap-3">
+        <Link
+          href="/mesajlar"
+          aria-label={t('back')}
+          className="press-row inline-flex size-11 shrink-0 items-center justify-center rounded-control text-primary hover:bg-primary-soft hover:text-on-primary-soft lg:hidden"
+        >
+          <ChevronLeftIcon />
+        </Link>
         <Avatar name={counterpart.name} src={counterpart.photoSrc} size="md" decorative />
-        <h1 className="min-w-0 flex-1 truncate text-xl font-semibold text-fg">
+        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold text-fg">
           {counterpart.name}
         </h1>
         {!counterpart.removed && (
-          <Button variant="secondary" onClick={() => setDialog({ kind: 'block' })}>
+          <Button
+            variant="ghost"
+            className="px-2 sm:px-4"
+            onClick={() => setDialog({ kind: 'block' })}
+          >
             {t('thread.block')}
           </Button>
         )}
@@ -391,69 +475,130 @@ export function ConversationThread({
         </Card>
       )}
 
-      <div
-        role="log"
-        aria-label={t('thread.messages')}
-        aria-live="polite"
-        className="flex flex-1 flex-col gap-1 py-3 lg:min-h-0 lg:overflow-y-auto"
-      >
-        {thread.messages.map((message, index) => {
-          const separator =
-            index === 0 ||
-            dayOf(message.createdAt) !== dayOf(thread.messages[index - 1]!.createdAt);
-          return (
-            <div key={message.id} className="flex flex-col">
-              {separator && (
-                <p className="my-2 self-center rounded-full bg-surface-strong px-3 py-0.5 text-sm text-fg-muted">
-                  {dayLabel(message.createdAt)}
-                </p>
-              )}
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={logRef}
+          role="log"
+          aria-label={t('thread.messages')}
+          aria-live="polite"
+          tabIndex={0}
+          onScroll={(event) => {
+            const log = event.currentTarget;
+            const bottom = log.scrollHeight - log.clientHeight - log.scrollTop < 40;
+            if (bottom || stick.current) setSeenPosition(latestPosition);
+            stick.current = bottom;
+            setNearEnd(bottom);
+          }}
+          className="flex h-full flex-col overflow-y-auto overscroll-contain px-1 py-3 [overflow-anchor:none] before:shrink-0 before:grow before:basis-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
+        >
+          {thread.messages.map((message, index) => {
+            const previous = thread.messages[index - 1];
+            const separator = !previous || dayOf(message.createdAt) !== dayOf(previous.createdAt);
+            const continues = groupedWith(message, previous);
+            const continued = groupedWith(message, thread.messages[index + 1]);
+            return (
               <div
-                className={message.mine ? 'flex flex-col items-end' : 'flex flex-col items-start'}
+                key={message.id}
+                className={cn('flex shrink-0 flex-col', continues ? 'mt-0.5' : 'mt-2')}
               >
-                <div
-                  className={
-                    message.mine
-                      ? 'max-w-[85%] rounded-card bg-primary px-3 py-2 text-on-primary'
-                      : 'max-w-[85%] rounded-card border border-border bg-surface px-3 py-2 text-fg'
-                  }
+                {separator && (
+                  <p className="my-2 self-center rounded-full bg-surface-strong px-3 py-0.5 text-xs text-fg-muted">
+                    {dayLabel(message.createdAt)}
+                  </p>
+                )}
+                <div className={cn('flex items-center gap-1', message.mine && 'flex-row-reverse')}>
+                  <div
+                    className={cn(
+                      'max-w-[min(80%,38rem)] min-w-0 rounded-[1.125rem] px-3 py-2',
+                      message.mine ? 'bg-primary text-on-primary' : 'bg-surface-strong text-fg',
+                      continues && (message.mine ? 'rounded-tr-md' : 'rounded-tl-md'),
+                      continued && (message.mine ? 'rounded-br-md' : 'rounded-bl-md'),
+                    )}
+                  >
+                    {message.deleted ? (
+                      <p className="italic">
+                        {message.senderRemoved && !message.mine
+                          ? t('thread.removed')
+                          : t('thread.deleted')}
+                      </p>
+                    ) : (
+                      <MessageBody text={message.body ?? ''} />
+                    )}
+                  </div>
+                  {!message.deleted && (
+                    <button
+                      type="button"
+                      aria-label={t(message.mine ? 'thread.delete' : 'thread.report')}
+                      title={t(message.mine ? 'thread.delete' : 'thread.report')}
+                      className="grid size-11 shrink-0 place-items-center rounded-control text-fg-muted hover:bg-surface-strong"
+                      onClick={() =>
+                        setDialog({ kind: message.mine ? 'delete' : 'report', message })
+                      }
+                    >
+                      {message.mine ? (
+                        <TrashIcon className="size-4" />
+                      ) : (
+                        <AlertIcon className="size-4" />
+                      )}
+                    </button>
+                  )}
+                </div>
+                <time
+                  dateTime={message.createdAt}
+                  className={cn(
+                    'px-1 text-xs text-fg-muted',
+                    message.mine ? 'self-end' : 'self-start',
+                    continued && 'sr-only',
+                  )}
                 >
-                  {message.deleted ? (
-                    <p className="italic opacity-80">
-                      {message.senderRemoved && !message.mine
-                        ? t('thread.removed')
-                        : t('thread.deleted')}
-                    </p>
-                  ) : (
-                    <MessageBody text={message.body ?? ''} />
-                  )}
-                </div>
-                <div className="mt-0.5 flex items-center gap-3 px-1 text-sm text-fg-muted">
-                  <time dateTime={message.createdAt}>{messageTime(message.createdAt)}</time>
-                  {!message.deleted && message.mine && (
-                    <button
-                      type="button"
-                      className="min-h-11 underline underline-offset-2"
-                      onClick={() => setDialog({ kind: 'delete', message })}
-                    >
-                      {t('thread.delete')}
-                    </button>
-                  )}
-                  {!message.deleted && !message.mine && (
-                    <button
-                      type="button"
-                      className="min-h-11 underline underline-offset-2"
-                      onClick={() => setDialog({ kind: 'report', message })}
-                    >
-                      {t('thread.report')}
-                    </button>
-                  )}
-                </div>
+                  {messageTime(message.createdAt)}
+                </time>
               </div>
+            );
+          })}
+          {outbox.map((item) => (
+            <div key={item.clientMessageId} className="mt-2 flex shrink-0 flex-col items-end gap-1">
+              <div className="max-w-[min(80%,38rem)] min-w-0 rounded-[1.125rem] bg-primary-soft px-3 py-2 text-on-primary-soft">
+                <MessageBody text={item.body} />
+              </div>
+              {item.error ? (
+                <div className="flex flex-wrap items-center justify-end gap-x-2 text-sm">
+                  <p role="alert" className="text-danger">
+                    {t('thread.sendFailed')} <span>{errors(item.error)}</span>
+                  </p>
+                  {thread.canSend && !gone && (
+                    <Button
+                      variant="ghost"
+                      loading={sendAction.busy}
+                      onClick={() => void send(item)}
+                    >
+                      {t('thread.retry')}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <span className="px-1 text-xs text-fg-muted">{t('thread.sending')}</span>
+              )}
             </div>
-          );
-        })}
-        <div ref={endRef} />
+          ))}
+        </div>
+        {!nearEnd && (latestPosition > seenPosition || outbox.length > 0) && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
+            <Button
+              variant="secondary"
+              className="pointer-events-auto shadow-sm"
+              onClick={() => {
+                stick.current = true;
+                setNearEnd(true);
+                setSeenPosition(latestPosition);
+                followEnd();
+                logRef.current?.focus({ preventScroll: true });
+              }}
+            >
+              {t('thread.newer')} <span aria-hidden="true">↓</span>
+            </Button>
+          </div>
+        )}
       </div>
 
       {refreshFailed && (
@@ -476,19 +621,20 @@ export function ConversationThread({
         </p>
       ) : (
         thread.canSend && (
-          <ActionBar className="py-3 lg:border-t lg:border-border lg:px-0">
+          <ActionBar enabled={false} className="shrink-0 border-t border-border bg-bg pt-2">
             <form
               data-hydrated={hydrated ? 'true' : undefined}
               className="flex items-end gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
-                void submit();
+                submit();
               }}
             >
               <div className="min-w-0 flex-1">
                 <Textarea
                   ref={bodyRef}
-                  rows={2}
+                  rows={1}
+                  className="field-sizing-content max-h-28 resize-none"
                   aria-label={t('thread.composerLabel')}
                   aria-describedby={
                     bodyInvalid
@@ -507,7 +653,7 @@ export function ConversationThread({
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
                       event.preventDefault();
-                      void submit();
+                      submit();
                     }
                   }}
                 />
@@ -529,11 +675,6 @@ export function ConversationThread({
                 {t('thread.send')}
               </Button>
             </form>
-            {sendAction.error && (
-              <p role="alert" className="mt-1 text-danger">
-                {sendAction.error}
-              </p>
-            )}
           </ActionBar>
         )
       )}

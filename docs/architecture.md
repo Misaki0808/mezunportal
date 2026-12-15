@@ -247,7 +247,9 @@ Onaylanmış ya da gerçekleşmiş randevu ikilisi istek almaya kapalı olsa da 
 30 gün beklenir; ret ve engel gönderene ayrı ayrı açıklanmaz. Alıcı istek almayı kapatabilir; engel iki yönde yazmayı kapatır ve
 engelleyende sohbeti gizler. Mevcut telefon/e-posta talep–onay yolu korunur.
 
-Açık sohbet yalnız görünür sekmede 12 saniyede bir GET ile yeni konumları alır; gezinme okunmamış sayısı 60 saniyede bir yenilenir.
+Açık sohbet ve gelen kutusu görünür sekmede 3 saniyede bir GET ile yenilenir. Değişmeyen yanıt gövdesizdir.
+Sohbet yalnız yeni konumları ve silme bildirimlerini alır. Gezinme okunmamış sayısı 60 saniyede bir yenilenir.
+Adla alıcı arama ortak üniversite sınırını, profil fotoğrafı rızasını ve mesaj isteği kurallarını uygular.
 Mesaj imleci konuşmaya ait sıra konumudur; sorgu indeksli ve sınırlıdır. Silme bildirimleri ayrı, sınırlı bir tarih/sıra imleciyle
 ilerler; önceki yüklenen mesajları da temizler. Silme saati aynı konuşmada commit sırasıyla ilerler; eski başlayan bir işlem
 imlecin gerisinde kalmaz. Moderasyon ve hesap silme satırları aynı sırayla kilitler: Message, ardından MessageReport;

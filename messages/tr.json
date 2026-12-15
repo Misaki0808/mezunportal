@@ -4465,7 +4465,19 @@
     "back": "Mesajlara dön",
     "empty": {
       "title": "Henüz mesajın yok",
-      "description": "Bir profilden ya da mentor kartından “Mesaj gönder”e basarak yazışma başlatabilirsin."
+      "description": "Bir kişi seçerek ilk mesajını gönderebilirsin."
+    },
+    "recipients": {
+      "title": "Yeni mesaj",
+      "label": "Kime yazmak istiyorsun?",
+      "hint": "Adından veya soyadından en az iki karakter yaz.",
+      "placeholder": "Ad veya soyad",
+      "searching": "Kişiler aranıyor…",
+      "emptyTitle": "Eşleşen kişi bulunamadı",
+      "emptyDescription": "Başka bir ad veya soyad dene.",
+      "error": "Kişiler aranamadı.",
+      "retry": "Tekrar dene",
+      "results": "Yazabileceğin kişiler"
     },
     "pick": {
       "title": "Bir sohbet seç",
@@ -4504,7 +4516,10 @@
       "send": "Gönder",
       "counter": "{count} / {max}",
       "refreshFailed": "Yeni mesajlar alınamadı. Birazdan tekrar denenecek.",
-      "newer": "Yeni mesajlar var",
+      "newer": "Yeni mesajlar",
+      "sending": "Gönderiliyor…",
+      "sendFailed": "Gönderilemedi.",
+      "retry": "Tekrar dene",
       "menu": "Mesaj işlemleri",
       "delete": "Mesajı sil",
       "deleteTitle": "Mesaj silinsin mi?",
@@ -4528,7 +4543,7 @@
     "compose": {
       "title": "Mesaj gönder",
       "to": "Alıcı: {name}",
-      "requestDescription": "İlk mesajın bir istek olarak gider. {name} kabul edene kadar yalnız bu mesaj görünür (en çok {max} karakter).",
+      "requestDescription": "İlk mesajın istek olarak gider. {name} kabul edince yazışırsınız. İlk mesaj en çok {max} karakter olabilir.",
       "directDescription": "{name} ile aranızda randevu var; istek göndermeden yazabilirsin.",
       "bodyLabel": "Mesajın",
       "sendRequest": "İsteği gönder",

@@ -51,8 +51,7 @@ describe('mesajlaşma sabitleri (kart 582 kararları)', () => {
   });
 
   it('yenileme aralığı 10–15 saniye arasındadır', () => {
-    expect(MESSAGE_POLL_INTERVAL_MS).toBeGreaterThanOrEqual(10_000);
-    expect(MESSAGE_POLL_INTERVAL_MS).toBeLessThanOrEqual(15_000);
+    expect(MESSAGE_POLL_INTERVAL_MS).toBe(3_000);
   });
 
   it('konuşma durumları şemadakiyle aynıdır; görünümler üç tanedir', () => {
