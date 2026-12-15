@@ -22,8 +22,9 @@ kısa aralıklarla girer: hızlı tarama, az metin, net tek eylem.
   ("AI izi", kullanıcı kararı). Tek renk geçişi logodaki n–p harfleridir. Çerçeve ve doluluk çubuğu düz İris'tir.
 - **Mercan kuralı:** mercan zeminde metin koyudur (`on-accent`); beyaz metin AA değildir. Mercanı metin/ikon olarak
   beyaz üstünde kullanma — `accent-strong` (AA) kullan.
-- **Tema üç durumludur:** Sistem (varsayılan; cihazın `prefers-color-scheme` ayarı), Açık, Koyu. Seçim `theme` çerezinde (1 yıl) kalır,
-  sunucu `<html data-theme>`'yi çerezden yazar (ilk boyamada yanıp sönme yok); düğme üst çubukta, üçlü seçim `/hesap` altındadır.
+- **Tema üç durumludur:** Koyu (varsayılan: çerezsiz ya da bozuk çerezli ziyaretçiye site koyu açılır, cihaz açık olsa da), Açık, Sistem (cihazın
+  `prefers-color-scheme` ayarı). Seçim `theme` çerezinde (1 yıl) kalır ve saygı görür; sunucu `<html data-theme>`'yi çerezden (yoksa varsayılandan) yazar
+  (ilk boyamada yanıp sönme yok); düğme üst çubukta, üçlü seçim `/hesap` altındadır.
   Aynı token adları koyu temada yeniden tanımlanır (`globals.css`; elle koyu ve sistem koyusu blokları birebir aynıdır,
   `contrast.test.ts` sapmayı yakalar), bileşende sabit renk yazılmaz (`text-white`, `#hex` yok; yalnız token). Koyu temada ana renk
   açılır, üstündeki metin koyudur.

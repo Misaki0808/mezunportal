@@ -86,6 +86,9 @@ test('mentor kartından görüşme isteği iki dokunuşta gider (390)', async ({
     await page.keyboard.press('Home');
     await expect(days.first()).toBeChecked();
     await expect(days.first()).toBeInViewport();
+    // Saat grubunda gezinmek için en az iki saatli bir gün gerekir. İlk gün 24 saat kuralı yüzünden günün belli saatlerinde
+    // (örn. 11:00-11:30 arası) tek saatli kalır; ikinci gün her zaman tam penceredir.
+    await days.nth(1).click();
     const times = page.getByRole('radio', { name: /saatini seç/ });
     await times.first().focus();
     await page.keyboard.press('ArrowRight');

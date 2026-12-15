@@ -43,7 +43,7 @@ it('Next kontrol sinyalini yutmaz', async () => {
   expect(state.log).not.toHaveBeenCalled();
 });
 
-it('görünüm çerezi <html data-theme> olarak yazılır; bozuk ya da yok ise system', async () => {
+it('görünüm çerezi <html data-theme> olarak yazılır; bozuk ya da yok ise varsayılan koyu', async () => {
   const themeOf = async () => (await RootLayout({ children: null })).props['data-theme'] as string;
   state.cookie.mockImplementation((name: string) =>
     name === 'theme' ? { value: 'dark' } : undefined,
@@ -54,14 +54,18 @@ it('görünüm çerezi <html data-theme> olarak yazılır; bozuk ya da yok ise s
   );
   expect(await themeOf()).toBe('light');
   state.cookie.mockImplementation((name: string) =>
-    name === 'theme' ? { value: 'kırmızı' } : undefined,
+    name === 'theme' ? { value: 'system' } : undefined,
   );
   expect(await themeOf()).toBe('system');
+  state.cookie.mockImplementation((name: string) =>
+    name === 'theme' ? { value: 'kırmızı' } : undefined,
+  );
+  expect(await themeOf()).toBe('dark');
   state.cookie.mockReturnValue(undefined);
-  expect(await themeOf()).toBe('system');
+  expect(await themeOf()).toBe('dark');
 });
 
-it('tarayıcı çubuğu rengi tercihi izler: elle seçimde tek renk, sistemde iki medya etiketi', async () => {
+it('tarayıcı çubuğu rengi tercihi izler: elle seçimde tek renk, sistemde iki medya etiketi, çerezsiz koyu', async () => {
   const { generateViewport } = await import('./layout');
   state.cookie.mockImplementation((name: string) =>
     name === 'theme' ? { value: 'dark' } : undefined,
@@ -71,14 +75,18 @@ it('tarayıcı çubuğu rengi tercihi izler: elle seçimde tek renk, sistemde ik
     name === 'theme' ? { value: 'light' } : undefined,
   );
   expect((await generateViewport()).themeColor).toBe('#5b5bf6');
-  state.cookie.mockReturnValue(undefined);
-  const system = (await generateViewport()).themeColor;
-  expect(system).toEqual([
+  state.cookie.mockImplementation((name: string) =>
+    name === 'theme' ? { value: 'system' } : undefined,
+  );
+  expect((await generateViewport()).themeColor).toEqual([
     { media: '(prefers-color-scheme: light)', color: '#5b5bf6' },
     { media: '(prefers-color-scheme: dark)', color: '#0e1a38' },
   ]);
+  // Çerez yok ya da bozuk: varsayılan koyu, tek koyu renk (açık sistemde bile adres çubuğu koyu gelir).
+  state.cookie.mockReturnValue(undefined);
+  expect((await generateViewport()).themeColor).toBe('#0e1a38');
   state.cookie.mockImplementation((name: string) =>
     name === 'theme' ? { value: 'mor' } : undefined,
   );
-  expect((await generateViewport()).themeColor).toEqual(system);
+  expect((await generateViewport()).themeColor).toBe('#0e1a38');
 });
