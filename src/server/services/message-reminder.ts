@@ -66,7 +66,7 @@ export type DueReminder = {
  *
  * Gönderim kaydının alıcı bağı 6 ay sonra kopar (`detachOldEmailLogs`); geçmişi olmayan alıcı "hiç hatırlatılmadı" gibi görünür. Bu
  * yüzden hiç hatırlatılmamış kişi yalnız son 6 ayın mesajı için sayılır: eski bir mesaj için kopmuş geçmişi "yeni" sanıp tekrar
- * hatırlatmayız. Bağı kopan kaydın zamanı bu sınırdan eskidir; sınırdan yeni her mesaj o hatırlatmadan sonra gelmiştir.
+ * hatırlatmayız. Bağı kopan kaydın gönderim zamanı (`COALESCE(sentAt, createdAt)`, geçmişi okuyan sorguyla aynı) bu sınırdan eskidir; sınırdan yeni her mesaj o hatırlatmadan sonra gelmiştir.
  */
 export function dueReminders(db: Db, now: Date, page: { after: string; take: number }) {
   const dayAgo = new Date(now.getTime() - MESSAGE_REMINDER_INTERVAL_MS);

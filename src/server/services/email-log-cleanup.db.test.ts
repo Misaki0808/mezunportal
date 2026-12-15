@@ -32,6 +32,7 @@ async function log(
   userId: string | null,
   createdAt: Date,
   status: 'QUEUED' | 'SENT' | 'FAILED' = 'SENT',
+  sentAt: Date | null = status === 'SENT' ? createdAt : null,
 ) {
   return db.emailLog.create({
     data: {
@@ -39,7 +40,7 @@ async function log(
       template: TEMPLATE,
       recipientUserId: userId,
       status,
-      sentAt: status === 'SENT' ? createdAt : null,
+      sentAt,
       createdAt,
     },
   });
@@ -106,6 +107,29 @@ describe('gönderim kaydı alıcı bağı: 6 ay', () => {
     await detachOldEmailLogs(db, NOW);
     expect((await owner(queued.id)).recipientUserId).toBeNull();
     expect((await owner(failed.id)).recipientUserId).toBeNull();
+  });
+
+  it('ölçüt COALESCE(sentAt, createdAt): kuyruğu sınırdan önce, teslimi sınırdan sonra olan kayıt teslimden 6 ay sonra ayrılır', async () => {
+    const userId = await createUser(db);
+    const cutoff = at('2031-03-15T09:00:00Z'); // NOW − 6 ay
+    const lateDelivery = await log(
+      userId,
+      new Date(cutoff.getTime() - 20 * 60_000),
+      'SENT',
+      new Date(cutoff.getTime() + 35 * 60_000),
+    );
+    const sentBefore = await log(
+      userId,
+      new Date(cutoff.getTime() - 3 * 3_600_000),
+      'SENT',
+      new Date(cutoff.getTime() - 2 * 3_600_000),
+    );
+    await detachOldEmailLogs(db, NOW);
+    expect((await owner(lateDelivery.id)).recipientUserId).toBe(userId);
+    expect((await owner(sentBefore.id)).recipientUserId).toBeNull();
+    // Teslim zamanı da sınırı geçince (ertesi gün) aynı kayıt ayrılır.
+    await detachOldEmailLogs(db, new Date(NOW.getTime() + 24 * 3_600_000));
+    expect((await owner(lateDelivery.id)).recipientUserId).toBeNull();
   });
 
   it('toplu ve sınırlıdır: tur başına en çok batchSize × maxBatches satır, kalanı sonraki koşuda', async () => {

@@ -27,7 +27,7 @@ import {
 import { createEmailService, type QueuedEmail } from './email-core';
 import { createEmailOutbox } from './email-outbox';
 import { decorateEmail } from './email-presentation';
-import { detachOldEmailLogs } from '../services/email-log-cleanup';
+import { detachOldEmailLogs, emailLogRetentionCutoff } from '../services/email-log-cleanup';
 import { dueReminders, MESSAGE_REMINDER_TEMPLATE } from '../services/message-reminder';
 import { remindUnreadMessages } from './message-reminder-task';
 
@@ -509,6 +509,58 @@ describe('gönderim kaydının alıcı bağı koptuktan sonra (6 ay, kart 677)',
     expect(jobsFor(b)).toHaveLength(1);
     expect(jobsFor(b)[0]!.idempotencyKey).not.toBe(second!.idempotencyKey);
     expect(jobsFor(b)[0]!.idempotencyKey).not.toBe(first.idempotencyKey);
+  });
+
+  it('kuyruğu 6 ay sınırından önce, teslimi sonra olan hatırlatma: sınırdan sonra gelen ama teslimden önceki mesaj tekrar hatırlatılmaz (inceleme 680, 2. tur)', async () => {
+    const MINUTE = 60_000;
+    const now = new Date();
+    const cutoff = emailLogRetentionCutoff(now).getTime();
+    const { a, b, conversationId } = await unread(Date.now() - (cutoff - 2 * HOUR));
+    const first = await db.emailLog.create({
+      data: {
+        recipientUserId: b,
+        idempotencyKey: `message-reminder:${b}:first`,
+        template: MESSAGE_REMINDER_TEMPLATE,
+        status: 'SENT',
+        attempts: 1,
+        createdAt: new Date(cutoff - 20 * MINUTE),
+        sentAt: new Date(cutoff + 35 * MINUTE),
+      },
+    });
+    // Kuyruk açıkken (sınırdan sonra, teslimden önce) gelen mesaj o hatırlatmayla zaten karşılandı.
+    await sendMessage(
+      db,
+      a,
+      { conversationId, body: 'Kuyruk açıktayken yazılan mesaj' },
+      new Date(cutoff + 10 * MINUTE),
+    );
+    const due = async () =>
+      (await dueReminders(db, now, { after: '', take: 100 })).find((item) => item.userId === b);
+
+    expect(await due()).toBeUndefined();
+    await detachOldEmailLogs(db, now);
+    // Teslim zamanı henüz 6 ay dolmadı: kayıt bağlı kalır, geçmiş korunur.
+    expect((await db.emailLog.findUniqueOrThrow({ where: { id: first.id } })).recipientUserId).toBe(
+      b,
+    );
+    expect(await due()).toBeUndefined();
+    jobs = [];
+    await remindUnreadMessages(db, now);
+    await deliverFor(b);
+    expect(jobsFor(b)).toHaveLength(0);
+    expect(await sentTo(b)).toHaveLength(0);
+
+    // Ertesi gün teslim zamanı da 6 ayı geçer; kayıt ayrılır ve o mesaj yine tekrar hatırlatılmaz.
+    const later = new Date(now.getTime() + DAY);
+    await detachOldEmailLogs(db, later);
+    expect(
+      (await db.emailLog.findUniqueOrThrow({ where: { id: first.id } })).recipientUserId,
+    ).toBeNull();
+    expect(
+      (await dueReminders(db, later, { after: '', take: 100 })).find((item) => item.userId === b),
+    ).toBeUndefined();
+    await remindUnreadMessages(db, later);
+    expect(jobsFor(b)).toHaveLength(0);
   });
 
   it('gönderim anında son kayıt yoksa yalnız son 6 ayın mesajı sayılır', async () => {

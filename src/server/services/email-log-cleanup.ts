@@ -18,15 +18,17 @@ function monthsBefore(now: Date, months: number): Date {
   return date;
 }
 
-/** Bu andan eski gönderim kayıtlarının alıcı bağı kopmuştur (ya da bir sonraki koşuda kopar). */
+/** Bu andan eski gönderim kayıtlarının alıcı bağı kopmuştur (ya da bir sonraki koşuda kopar); "eski" `COALESCE(sentAt, createdAt)` ile ölçülür. */
 export function emailLogRetentionCutoff(now: Date): Date {
   return monthsBefore(now, EMAIL_LOG_RETENTION_MONTHS);
 }
 
 /**
- * Oluşturulalı 6 ayı geçen gönderim kayıtlarını alıcı hesabından ayırır (`recipientUserId → null`). Satır SİLİNMEZ:
+ * Gönderilmesinin üzerinden 6 ay geçen kayıtları alıcı hesabından ayırır (`recipientUserId → null`). Satır SİLİNMEZ:
  * `idempotencyKey` aynı e-postanın ikinci kez gönderilmesini engeller (örneğin görüşme geri bildirimi taraması yanıtlanmamış
- * eski randevuları kayıttan eler). Ölçüt `createdAt`: her satırda vardır; `sentAt` kuyrukta kalan ve başarısız satırda boştur.
+ * eski randevuları kayıttan eler). Ölçüt `COALESCE(sentAt, createdAt)`: kuyrukta kalan ve başarısız satırda `sentAt` boştur, o zaman
+ * `createdAt`. Mesaj hatırlatması geçmişi aynı zamandan okur (`dueReminders`: `COALESCE(sentAt, createdAt)`); kuyruğu sınırın bir
+ * yanında, teslimi öbür yanında olan kayıt teslimden sonra koparılmazsa o hatırlatmadan önceki mesajlar tekrar hatırlatılırdı.
  * Toplu ve sınırlıdır, tekrar çalıştırılabilir (ayrılmış satır süzgeçten düşer); ayrılan satır sayısını döndürür.
  */
 export async function detachOldEmailLogs(
@@ -36,9 +38,10 @@ export async function detachOldEmailLogs(
 ): Promise<number> {
   const batchSize = limits.batchSize ?? BATCH;
   const maxBatches = limits.maxBatches ?? MAX_BATCHES;
+  const cutoff = emailLogRetentionCutoff(now);
   const where = {
     recipientUserId: { not: null },
-    createdAt: { lt: emailLogRetentionCutoff(now) },
+    OR: [{ sentAt: { lt: cutoff } }, { sentAt: null, createdAt: { lt: cutoff } }],
   };
   let total = 0;
   for (let batch = 0; batch < maxBatches; batch += 1) {

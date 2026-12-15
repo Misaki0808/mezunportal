@@ -1626,11 +1626,13 @@ kullanıcı) ya da çerez bozukken site cihaz ayarına bakmadan koyu açılır; 
 
 ## 2026-12-15 · Gönderim kaydı 6 ay sonra silinmez, alıcı bağı koparılır (kart 677)
 
-Kural “`EmailLog` 6 ay” diye yazılıydı ama zamanlı iş yoktu. İş eklendi: `createdAt` 6 ayı geçen satırda `recipientUserId` boşalır.
+Kural “`EmailLog` 6 ay” diye yazılıydı ama zamanlı iş yoktu. İş eklendi: gönderim zamanı 6 ayı geçen satırda `recipientUserId` boşalır.
 Silme seçilmedi: görüşme geri bildirimi taraması (`feedback-task`) yanıtlanmamış bütün eski randevuları `EmailLog.idempotencyKey` varlığıyla eler;
 satır silinse her eski randevu için bildirim yeniden giderdi. Aynı anahtar başka e-postalarda da tekrar önleyicidir.
 
-- Ölçüt `createdAt`: her satırda vardır; `sentAt` kuyrukta kalan ve başarısız satırda boştur.
+- Ölçüt `COALESCE(sentAt, createdAt)`: kuyrukta kalan ve başarısız satırda `sentAt` boştur, o zaman `createdAt`. Yalnız `createdAt` olsa kuyruğu
+  sınırdan önce, teslimi sonra olan hatırlatma teslimden önce koparılır, mesaj hatırlatması geçmişi kaybedip aynı mesajı ikinci kez hatırlatırdı
+  (`dueReminders` geçmişi aynı `COALESCE` ile okur; inceleme 680, 2. tur).
 - Bazı anahtarlarda dahili hesap numarası geçer (`job-match:<userId>:…`, `appointment.feedback:<randevu>:<userId>`). Ad ve e-posta yoktur, numara
   yalnız hesap tablosuyla eşleşince kişiyi gösterir. Tam silme istenirse önce geri bildirim taramasına tarih sınırı konup anahtarlar çözülür (ayrı iş).
 - Bağı kopan kaydı alıcı kimliğiyle okuyan her yer tarandı (inceleme 680). Etkilenen: **mesaj hatırlatması**. `dueReminders` son
@@ -1638,8 +1640,8 @@ satır silinse her eski randevu için bildirim yeniden giderdi. Aynı anahtar ba
   dönüyor ve çıkış kutusu eski ilk hatırlatmanın aynı anahtarını görüp yeni işi sessizce düşürüyordu (6 ay sonra gelen yeni mesaja
   hatırlatma yok). Çözüm: geçmişi olmayan kişide anahtar en yeni okunmamış mesajın zamanını taşır (`first-<ms>`), ve hiç
   hatırlatılmamış kişi yalnız son 6 ayın mesajı için sayılır; yoksa kopmuş geçmiş "hiç hatırlatılmadı" sanılıp eski bir mesaj için
-  her 10 dakikada aday çıkar ya da tekrar hatırlatma giderdi. Aynı sınır gönderim anı denetiminde de var. Bağı kopan kaydın zamanı
-  bu sınırdan eski olduğu için, sınırdan yeni bir mesaj o hatırlatmadan sonra gelmiştir (tekrar değil). Hiç hatırlatılmamış kişiye
+  her 10 dakikada aday çıkar ya da tekrar hatırlatma giderdi. Aynı sınır gönderim anı denetiminde de var. Bağı kopan kaydın gönderim
+  zamanı bu sınırdan eski olduğu için, sınırdan yeni bir mesaj o hatırlatmadan sonra gelmiştir (tekrar değil). Hiç hatırlatılmamış kişiye
   6 aydan eski bir mesaj için artık ilk hatırlatma gitmez (amaç bu).
 - Etkilenmeyenler: geri bildirim taraması ve aylık özet kaydı anahtarla arar (anahtar kalır); çıkış kutusu `existing` yalnız
   anahtar bulur, alıcıyı iş yükünden alır; `cancelUserEmails` yalnız `QUEUED` satırı iptal eder (6 aydan eski `QUEUED` satırın işi
