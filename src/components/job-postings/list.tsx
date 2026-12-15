@@ -153,16 +153,24 @@ export function PostingSections({
     {
       section: 'PERSONAL',
       label: t('sectionPersonal'),
+      compactLabel: t('sectionPersonalCompact'),
       count: page?.counts.personal,
       href: sectionHref(filters, 'PERSONAL'),
     },
     {
       section: 'EXTERNAL',
       label: t('sectionExternal'),
+      compactLabel: t('sectionExternalCompact'),
       count: page?.counts.external,
       href: sectionHref(filters, 'EXTERNAL'),
     },
-    { section: 'SAVED', label: t('savedSection'), count: undefined, href: savedPostingsHref() },
+    {
+      section: 'SAVED',
+      label: t('savedSection'),
+      compactLabel: t('savedSection'),
+      count: undefined,
+      href: savedPostingsHref(),
+    },
   ] as const;
   return (
     <div className="mb-2 sm:mb-5">
@@ -177,10 +185,12 @@ export function PostingSections({
               key={tab.section}
               href={tab.href}
               aria-current={current ? 'page' : undefined}
+              aria-label={tab.count === undefined ? tab.label : `${tab.label} (${tab.count})`}
               data-section-tab={tab.section}
               className={`press-control flex min-h-11 min-w-0 flex-wrap content-center items-center justify-center gap-x-1 rounded-control px-1 py-1 text-center text-sm font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-primary sm:gap-x-2 sm:px-2 sm:text-base ${current ? 'bg-primary text-on-primary shadow-sm' : 'text-fg hover:bg-surface'}`}
             >
-              <span>{tab.label}</span>
+              <span className="sm:hidden">{tab.compactLabel}</span>
+              <span className="hidden sm:inline">{tab.label}</span>
               {tab.count !== undefined && (
                 <span
                   className={`text-xs sm:text-sm ${current ? 'text-on-primary' : 'text-fg-muted'}`}
