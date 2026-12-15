@@ -13,6 +13,13 @@ export const test = base.extend({
   baseURL: async ({}, provide, info) => {
     await provide(workerBaseUrl(info.parallelIndex));
   },
+  // Site çerezsiz ziyaretçiye KOYU açılır (kart 662). Pek çok spec cihaz temasını `colorScheme` ile seçip açık/koyu ekranı
+  // ölçer; bağlam `system` tercihiyle açılır ki o emülasyon eskisi gibi temayı belirlesin. Çerezsiz varsayılanı sınayan
+  // testler çerezi siler (`context.clearCookies({ name: 'theme' })`) ya da `browser.newContext()` kullanır.
+  context: async ({ context, baseURL }, provide) => {
+    await context.addCookies([{ name: 'theme', value: 'system', url: baseURL! }]);
+    await provide(context);
+  },
 });
 export { devices, expect } from '@playwright/test';
 export type { Page } from '@playwright/test';

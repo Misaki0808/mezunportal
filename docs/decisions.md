@@ -1630,3 +1630,17 @@ işlemine bağlıdır (randevu, iletişim, referans, kendi ilanının sonucu).
   / Güvenlik). Her tür tam bir grupta olmak zorundadır (bekçi testi); güvenlik bildirimi kapatılamaz kalır.
 - Zil (rozet) sayısı artık kutuda görünen okunmamış **satırı** sayar (aynı gün + aynı tür tek satır), ham kaydı değil: yirmi altı
   ilan kaydı tek rozettir. Üst sınır (`99+`) satır sayısına uygulanır.
+
+## 2026-12-15 · Site varsayılan olarak koyu açılır (kart 662)
+
+Kullanıcı kararı: “sayfa default olarak dark mode olsun.” Tema çerezi yokken (ilk ziyaret, çıkış yapmış ziyaretçi, yeni
+kullanıcı) ya da çerez bozukken site cihaz ayarına bakmadan koyu açılır; kart 383'teki “varsayılan Sistem” kararının yerini alır.
+
+- Yalnız varsayılan değişti: Açık ve Sistem seçimi çerezde kalır ve saygı görür, geçiş düğmesi ve `/hesap` seçimi aynıdır.
+  Çerezsiz kişide `/hesap` “Koyu”yu seçili gösterir. Çerez yalnız kişi seçince yazılır; yeni çerez ya da veri yok.
+- İlk boyama doğru kalır: sunucu çerezsizken de `data-theme="dark"` yazar, tarayıcı çubuğu rengi (`theme-color`) ve ana ekrana
+  eklenen uygulamanın açılış ekranı (`manifest`) koyu renkle gelir. Kök hata ekranı çerez okunana kadar koyu başlar.
+- Bırakılan yol: varsayılan Sistem kalıp yalnız cihazı koyu olanlara koyu açmak (önceki davranış); kullanıcı cihaz ayarından
+  bağımsız koyu istediği için seçilmedi. Mevcut kullanıcıların kayıtlı çerezine dokunulmaz.
+- Test bağlamı `system` çerezi taşır (`tests/e2e/fixture.ts`): açık/koyu ekranı cihaz temasıyla ölçen spec'ler eskisi gibi
+  çalışır, çerezsiz varsayılanı `theme-toggle.spec.ts` ayrıca sınar. E-posta şablonları bu karara bağlı değildir.
