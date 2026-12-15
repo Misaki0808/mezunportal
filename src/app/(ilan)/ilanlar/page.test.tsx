@@ -4,12 +4,14 @@ const mocks = vi.hoisted(() => ({
   actor: vi.fn(),
   options: vi.fn(),
   search: vi.fn(),
+  saved: vi.fn(),
   sectors: vi.fn(),
 }));
 vi.mock('@/server/permissions', () => ({ requireVerifiedMember: mocks.actor }));
 vi.mock('@/server/actions/job-postings', () => ({
   getJobPostingFilterOptions: mocks.options,
   searchJobPostings: mocks.search,
+  listSavedJobPostings: mocks.saved,
 }));
 vi.mock('@/server/actions/search', () => ({ listSearchSectors: mocks.sectors }));
 import PostingsPage from './page';
@@ -42,4 +44,14 @@ it('sektör URL kimliği ilan sorgusuna ve görünür seçeneklere taşınır', 
   const result = await PostingsPage({ searchParams: Promise.resolve({ sectorId }) });
   expect(mocks.search).toHaveBeenCalledWith(expect.objectContaining({ sectorId }));
   expect(result.props.sectors).toEqual([{ id: sectorId, name: 'Havacılık' }]);
+});
+
+it('Kaydettiklerim URL’si normal sonuçlardan ayrı olarak kişinin kaydını yükler', async () => {
+  mocks.saved.mockResolvedValue({ ok: true, data: { items: [], total: 0, page: 1, pageSize: 20 } });
+  const result = await PostingsPage({
+    searchParams: Promise.resolve({ kaydedilen: '1', page: 'abc' }),
+  });
+  expect(mocks.saved).toHaveBeenCalledWith({ page: 1 });
+  expect(mocks.search).not.toHaveBeenCalled();
+  expect(result.props.page.items).toEqual([]);
 });

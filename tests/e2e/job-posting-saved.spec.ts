@@ -1,0 +1,95 @@
+import { join } from 'node:path';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../../src/generated/prisma/client';
+import { seedUserId } from '../../prisma/seed-accounts';
+import { expect, test, type Page } from './fixture';
+import { waitForFormReady } from './hydration';
+import { loginAs } from './login';
+
+const db = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+});
+test.afterAll(() => db.$disconnect());
+
+async function capture(page: Page, project: string, label: string) {
+  const directory = process.env.SAVED_POSTING_EVIDENCE_DIR;
+  if (!directory) return;
+  const original = page.viewportSize()!;
+  try {
+    for (const { width, height } of [
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize({ width, height });
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme });
+        await page.screenshot({
+          path: join(directory, project, `${label}-${width}-${colorScheme}.png`),
+          scale: 'css',
+        });
+      }
+    }
+  } finally {
+    await page.setViewportSize(original);
+    await page.emulateMedia({ colorScheme: 'light' });
+  }
+}
+
+test('679 · ilanı listeden tek tıkla kaydet, Kaydettiklerim’i gör, ayrıntıdan kaldır', async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000);
+  const posting = await db.jobPosting.findFirstOrThrow({
+    where: { status: 'PUBLISHED', applyMethod: 'URL' },
+    orderBy: { id: 'asc' },
+    select: { id: true, title: true },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginAs(page, 'student');
+  const params = new URLSearchParams({ tur: 'disaridan', q: posting.title! });
+  const listing = `/ilanlar?${params}`;
+  await page.goto(listing);
+  const savedTab = page.getByRole('link', { name: 'Kaydettiklerim' });
+  await expect(savedTab).toBeInViewport({ ratio: 1 });
+  expect((await savedTab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await savedTab.click();
+  await expect(page.getByText('Henüz kaydettiğin ilan yok')).toBeVisible();
+  await capture(page, info.project.name, 'kaydedilen-bos');
+
+  await page.goto(listing);
+  const card = page.getByRole('article').filter({
+    has: page.getByRole('heading', { name: posting.title!, exact: true }),
+  });
+  const save = card.getByRole('button', { name: `${posting.title} ilanını kaydet` });
+  await waitForFormReady(save);
+  await expect(save).toBeInViewport({ ratio: 1 });
+  expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(save).toHaveAttribute('aria-pressed', 'false');
+  await capture(page, info.project.name, 'kart');
+  const savedCount = () =>
+    db.savedJobPosting.count({
+      where: { userId: seedUserId('student'), jobPostingId: posting.id },
+    });
+  await page.setViewportSize({ width: 360, height: 780 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await save.click();
+  await expect(save).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(savedCount).toBe(1);
+
+  await savedTab.click();
+  await expect(page.getByRole('heading', { name: 'Kaydettiklerim', level: 1 })).toBeVisible();
+  await expect(card.getByText('Kaydedildi', { exact: true })).toBeVisible();
+  await capture(page, info.project.name, 'kaydedilen-dolu');
+  await card.getByRole('heading', { name: posting.title!, exact: true }).getByRole('link').click();
+  const remove = page.getByRole('button', { name: `${posting.title} ilanını kaydet` });
+  await waitForFormReady(remove);
+  await expect(remove).toHaveAttribute('aria-pressed', 'true');
+  await capture(page, info.project.name, 'ayrinti');
+  await remove.click();
+  await expect(remove).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(savedCount).toBe(0);
+  await page.getByRole('link', { name: 'İlanlara dön' }).click();
+  await expect(page).toHaveURL(/\/ilanlar\?kaydedilen=1$/);
+  await expect(page.getByText('Henüz kaydettiğin ilan yok')).toBeVisible();
+});

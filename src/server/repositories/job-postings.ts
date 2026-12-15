@@ -255,10 +255,38 @@ export async function searchJobPostingRows(
   });
 }
 
+export async function listSavedJobPostingRows(
+  db: Pick<PrismaClient, '$queryRaw'>,
+  input: {
+    userId: string;
+    universityIds: readonly string[];
+    today: string;
+    now: Date;
+    page: number;
+    pageSize: number;
+  },
+): Promise<{ rows: JobPostingRow[]; total: number }> {
+  const { userId, universityIds, today, now, page, pageSize } = input;
+  if (!universityIds.length) return { rows: [], total: 0 };
+  const from = Prisma.sql`${FROM} JOIN "SavedJobPosting" s
+    ON s."jobPostingId" = i."id" AND s."userId" = ${userId}`;
+  const where = Prisma.join(visible(universityIds, today, now), ' AND ');
+  const rows = await db.$queryRaw<(JobPostingRow & { total: bigint })[]>`
+    SELECT ${CARD_COLUMNS}, count(*) OVER () AS "total" ${from}
+    WHERE ${where} ORDER BY s."createdAt" DESC, s."jobPostingId" ASC
+    LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
+  if (rows[0]) return { rows, total: Number(rows[0].total) };
+  if (page === 1) return { rows: [], total: 0 };
+  const count = await db.$queryRaw<
+    { total: bigint }[]
+  >`SELECT count(*) AS "total" ${from} WHERE ${where}`;
+  return { rows: [], total: Number(count[0]?.total ?? 0) };
+}
+
 /** Bir ilanı okuyucu görünürlüğüyle getirir (kapsam dışı, yayında olmayan ya da süresi dolmuş → `null`; varlık sızmaz). */
 export async function findJobPostingRow(
   db: Pick<PrismaClient, '$queryRaw'>,
-  input: { universityIds: readonly string[]; today: string; now: Date; id: string },
+  input: { universityIds: readonly string[]; today: string; now: Date; id: string; lock?: boolean },
 ): Promise<JobPostingDetailRow | null> {
   if (input.universityIds.length === 0) return null;
   const where = Prisma.join(
@@ -266,7 +294,8 @@ export async function findJobPostingRow(
     ' AND ',
   );
   const rows = await db.$queryRaw<JobPostingDetailRow[]>(Prisma.sql`
-    SELECT ${CARD_COLUMNS}, i."description", i."applyUrl", i."authorId" ${FROM} WHERE ${where}`);
+    SELECT ${CARD_COLUMNS}, i."description", i."applyUrl", i."authorId" ${FROM} WHERE ${where}
+    ${input.lock ? Prisma.sql`FOR SHARE OF i` : Prisma.empty}`);
   return rows[0] ?? null;
 }
 

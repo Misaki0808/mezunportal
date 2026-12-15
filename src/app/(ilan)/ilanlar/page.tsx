@@ -1,11 +1,21 @@
 import { redirect } from 'next/navigation';
 import { PostingList } from '@/components/job-postings/list';
-import { mayPost, parseJobFilters } from '@/components/job-postings/model';
+import { SavedPostingList } from '@/components/job-postings/saved-list';
+import {
+  mayPost,
+  parseJobFilters,
+  savedPostingPage,
+  savedPostingsHref,
+} from '@/components/job-postings/model';
 import { ErrorState } from '@/components/ui';
 import { requireVerifiedMember } from '@/server/permissions';
 import { isCodedError } from '@/lib/errors';
 import { lastPageIfPast } from '@/lib/list-params';
-import { getJobPostingFilterOptions, searchJobPostings } from '@/server/actions/job-postings';
+import {
+  getJobPostingFilterOptions,
+  listSavedJobPostings,
+  searchJobPostings,
+} from '@/server/actions/job-postings';
 import { listSearchSectors } from '@/server/actions/search';
 export const dynamic = 'force-dynamic';
 export default async function PostingsPage({
@@ -17,6 +27,15 @@ export default async function PostingsPage({
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(raw))
     if (typeof value === 'string') params.set(key, value);
+  const savedPage = savedPostingPage(params);
+  if (savedPage !== undefined) {
+    const result = await listSavedJobPostings({ page: savedPage });
+    if (!result.ok) return <ErrorState errorCode={result.errorCode} />;
+    const { total, pageSize } = result.data;
+    const last = lastPageIfPast(savedPage, total, pageSize);
+    if (last !== null) redirect(savedPostingsHref(last));
+    return <SavedPostingList page={result.data} />;
+  }
   const [actor, options, sectors] = await Promise.all([
     requireVerifiedMember().then(
       (value) => ({ ok: true as const, value }),

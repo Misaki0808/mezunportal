@@ -31,6 +31,8 @@ import {
   getJobPostingFilterOptions,
   getJobPostingFormContext,
   listMyJobPostings,
+  listSavedJobPostings,
+  setSavedJobPosting,
   reportJobPosting,
   saveJobPostingDraft,
   searchJobPostings,
@@ -2011,6 +2013,40 @@ describe('postings.expire', () => {
   });
 });
 
+describe('ilanı kaydet', () => {
+  it('izin görünür ilanla sınırlı, paralel kayıt tek ve okuma kişiye özeldir', async () => {
+    const w = await world();
+    const id = await published(w);
+    const privatePosting = (await draft(w, w.alumni)).id;
+    const save = (userId: string, postingId = id) =>
+      setSavedJobPosting(deps, userId, { postingId, saved: true });
+    expect(await code(save(w.foreignStudent))).toBe('RESOURCE_NOT_FOUND');
+    expect(await code(save(w.unverified))).toBe('AUTH_NOT_VERIFIED');
+    expect(await code(save(w.student, privatePosting))).toBe('RESOURCE_NOT_FOUND');
+    expect(await Promise.all([save(w.student), save(w.student)])).toEqual([
+      { saved: true },
+      { saved: true },
+    ]);
+    expect(await db.savedJobPosting.count({ where: { jobPostingId: id } })).toBe(1);
+    expect(await getJobPosting(deps, w.student, { id })).toMatchObject({ saved: true });
+    expect(await getJobPosting(deps, w.otherStudent, { id })).toMatchObject({ saved: false });
+    expect((await listSavedJobPostings(deps, w.student, {})).items).toMatchObject([
+      { id, saved: true },
+    ]);
+    expect((await listSavedJobPostings(deps, w.otherStudent, {})).items).toEqual([]);
+    expect(await listSavedJobPostings(deps, w.student, { page: 2 })).toMatchObject({
+      items: [],
+      total: 1,
+    });
+    await db.user.update({ where: { id: w.alumni }, data: { banned: true } });
+    expect((await listSavedJobPostings(deps, w.student, {})).items).toEqual([]);
+    expect(await setSavedJobPosting(deps, w.student, { postingId: id, saved: false })).toEqual({
+      saved: false,
+    });
+    expect(await db.savedJobPosting.count({ where: { jobPostingId: id } })).toBe(0);
+  });
+});
+
 describe('hesap silme ve veri dökümü', () => {
   const erase = async (userId: string) => {
     const { email } = await db.user.findUniqueOrThrow({
@@ -2024,6 +2060,25 @@ describe('hesap silme ve veri dökümü', () => {
       { removeStoredFiles: null },
     );
   };
+
+  it('ilan kayıtları veri dökümüne girer ve hesabın veya ilanın silinmesiyle kalkar', async () => {
+    const w = await world();
+    const id = await published(w);
+    const save = (userId: string) =>
+      setSavedJobPosting(deps, userId, { postingId: id, saved: true });
+    await save(w.student);
+    await save(w.otherStudent);
+    expect((await buildDataExport(db, w.student, NOW)).savedJobPostings).toEqual([
+      { jobPostingId: id, createdAt: NOW.toISOString() },
+    ]);
+    expect((await buildDataExport(db, w.alumni, NOW)).savedJobPostings).toEqual([]);
+    await erase(w.student);
+    expect(await db.savedJobPosting.count({ where: { userId: w.student } })).toBe(0);
+    const remaining = await db.savedJobPosting.findMany({ where: { jobPostingId: id } });
+    expect(remaining.map((entry) => entry.userId)).toEqual([w.otherStudent]);
+    await db.jobPosting.delete({ where: { id } });
+    expect(await db.savedJobPosting.count({ where: { jobPostingId: id } })).toBe(0);
+  });
 
   it('veri dökümü yalnız kendi ilanlarını içerir (moderatör, raportör ve başkasının ilanı yok)', async () => {
     const w = await world();

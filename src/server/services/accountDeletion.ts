@@ -233,6 +233,7 @@ export async function deleteAccount(
 
     // İlanlar (P2-04): yazdığı ilanlar (hedef bölümleri ve şikâyetleriyle) tamamen silinir; ilan metni kişiye ait içeriktir ve
     // yazarsız yayında kalmaz. Raportör bağı (şikâyet satırı) `SET NULL` ile kopar; moderatör/kaldıran bağı kopar.
+    await tx.savedJobPosting.deleteMany({ where: { userId } });
     await tx.jobPosting.deleteMany({ where: { authorId: userId } });
     await tx.jobPostingReport.updateMany({
       where: { reporterId: userId },

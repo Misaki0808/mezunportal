@@ -10,16 +10,19 @@ import {
 } from '@/contracts/job-postings';
 import { BackLink, Badge, PageHeader, buttonClasses } from '@/components/ui';
 import { ReportPosting } from './report';
+import { SavePostingButton } from './save-posting-button';
 import { SharedBy } from './shared-by';
 
 export function PostingDetail({
   posting,
   canRequestContact = false,
   messageEntry,
+  listHref = '/ilanlar',
 }: {
   posting: JobPostingDetail;
   canRequestContact?: boolean;
   messageEntry?: ReactNode;
+  listHref?: string;
 }) {
   const t = useTranslations('jobs');
   const tagLabels = useTranslations('profileTags');
@@ -43,15 +46,22 @@ export function PostingDetail({
   const personal = jobPostingSectionOf(posting.applyMethod) === 'PERSONAL';
   return (
     <article className="w-full min-w-0">
-      <BackLink href="/ilanlar">{t('back')}</BackLink>
+      <BackLink href={listHref}>{t('back')}</BackLink>
       <PageHeader
         eyebrow={t('eyebrow')}
         title={posting.title}
         actions={
-          action || messageEntry ? (
+          action || messageEntry || posting.saved !== undefined ? (
             <div className="flex flex-wrap gap-2">
               {action}
               {messageEntry}
+              {posting.saved !== undefined && (
+                <SavePostingButton
+                  postingId={posting.id}
+                  title={posting.title}
+                  initialSaved={posting.saved}
+                />
+              )}
             </div>
           ) : undefined
         }
