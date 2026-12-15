@@ -23,6 +23,9 @@ export default async function LegalPage({ params }: { params: Promise<{ document
       { title: string; body?: string; items?: Record<string, string> }
     >,
   );
+  const hasOpenQuestions = sections.some(([, { body, items }]) =>
+    [body, ...Object.values(items ?? {})].some((text) => text?.includes('[hukuk görüşü gerekir:')),
+  );
   return (
     <article className="mx-auto max-w-[72ch] space-y-6 px-5 py-8 [overflow-wrap:anywhere] sm:py-12 [.app-content_&]:px-0">
       <Link
@@ -38,9 +41,11 @@ export default async function LegalPage({ params }: { params: Promise<{ document
           {t('legal.version', { version: CURRENT_CONSENT_VERSIONS[key] })}
         </p>
       </div>
-      <p className="rounded-control bg-warning-soft p-4 text-base text-on-warning-soft">
-        {t('legal.placeholder')}
-      </p>
+      {hasOpenQuestions && (
+        <p className="rounded-control bg-warning-soft p-4 text-base text-on-warning-soft">
+          {t('legal.placeholder')}
+        </p>
+      )}
       {sections.length >= 6 && (
         <nav aria-label={t('legal.contents')} className="rounded-control border border-border p-4">
           <p className="font-semibold">{t('legal.contents')}</p>
