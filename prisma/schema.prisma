@@ -824,7 +824,7 @@ enum EmailStatus {
 }
 
 /// Giden e-posta kaydı (giden kutusu). GÖVDE ve alıcı adresi SAKLANMAZ: yalnız şablon, alıcı kimliği ve
-/// durum. `idempotencyKey` aynı e-postanın ikinci kez gönderilmesini engeller. Saklama 6 ay (docs/data.md).
+/// durum. `idempotencyKey` aynı e-postanın ikinci kez gönderilmesini engeller. 6 ay sonra alıcı bağı koparılır, satır kalır (docs/data.md).
 model EmailLog {
   id              String      @id @default(uuid(7))
   idempotencyKey  String      @unique

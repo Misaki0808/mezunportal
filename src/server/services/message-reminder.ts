@@ -3,6 +3,7 @@ import 'server-only';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 
 import { MESSAGE_REMINDER_AFTER_MS, MESSAGE_REMINDER_INTERVAL_MS } from '../rules/messaging';
+import { emailLogRetentionCutoff } from './email-log-cleanup';
 
 export const MESSAGE_REMINDER_TEMPLATE = 'message.unreadReminder';
 
@@ -50,17 +51,28 @@ export async function hasUnreadToRemind(db: Db, now: Date, userId: string, since
   return rows.length > 0;
 }
 
-export type DueReminder = { userId: string; email: string; latestLogId: string | null };
+export type DueReminder = {
+  userId: string;
+  email: string;
+  latestLogId: string | null;
+  /** Okunmamış mesajların en yenisi; geçmişi olmayan alıcıda iş anahtarını ayırır. */
+  newestAt: Date;
+};
 
 /**
  * Şimdi hatırlatılacak kişiler (kimlik sırasıyla), tek sorguda: geçmiş, yeni mesaj, hesap durumu ve tercih alıcı başına ayrıca
  * okunmaz. Son hatırlatmadan beri 24 saat geçmiş ve o zamandan sonra yeni okunmamış mesaj gelmiş olmalıdır. Hiç taşıma denemesi
  * olmadan iptal edilen kayıt (tercih kapatıldı, mesaj okundu) hatırlatma sayılmaz. `latestLogId` iş anahtarını bağlar.
+ *
+ * Gönderim kaydının alıcı bağı 6 ay sonra kopar (`detachOldEmailLogs`); geçmişi olmayan alıcı "hiç hatırlatılmadı" gibi görünür. Bu
+ * yüzden hiç hatırlatılmamış kişi yalnız son 6 ayın mesajı için sayılır: eski bir mesaj için kopmuş geçmişi "yeni" sanıp tekrar
+ * hatırlatmayız. Bağı kopan kaydın gönderim zamanı (`COALESCE(sentAt, createdAt)`, geçmişi okuyan sorguyla aynı) bu sınırdan eskidir; sınırdan yeni her mesaj o hatırlatmadan sonra gelmiştir.
  */
 export function dueReminders(db: Db, now: Date, page: { after: string; take: number }) {
   const dayAgo = new Date(now.getTime() - MESSAGE_REMINDER_INTERVAL_MS);
+  const horizon = emailLogRetentionCutoff(now);
   return db.$queryRaw<DueReminder[]>`
-    SELECT w."userId", u."email", latest."id" AS "latestLogId"
+    SELECT w."userId", u."email", latest."id" AS "latestLogId", w."newest" AS "newestAt"
     FROM (
       SELECT m."userId", MAX(msg."createdAt") AS "newest"
       ${unreadMessages(now)} AND m."userId" > ${page.after}
@@ -78,7 +90,8 @@ export function dueReminders(db: Db, now: Date, page: { after: string; take: num
         AND (e."status" <> 'FAILED' OR (e."attempts" > 0 AND e."errorCode" IS DISTINCT FROM 'MESSAGE_REMINDER_STALE'))
       ORDER BY e."createdAt" DESC, e."id" DESC LIMIT 1
     ) reminded ON TRUE
-    WHERE (reminded."at" IS NULL OR (reminded."at" <= ${dayAgo} AND w."newest" > reminded."at"))
+    WHERE ((reminded."at" IS NULL AND w."newest" > ${horizon})
+        OR (reminded."at" <= ${dayAgo} AND w."newest" > reminded."at"))
       AND NOT EXISTS (
         SELECT 1 FROM "NotificationPreference" p
         WHERE p."userId" = w."userId" AND p."type" = 'MESSAGE_REMINDER' AND NOT p."enabled")

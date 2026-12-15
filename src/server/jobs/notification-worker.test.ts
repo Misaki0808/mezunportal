@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   purgeLinkedin: vi.fn(),
   purgePhotos: vi.fn(),
   detach: vi.fn(),
+  detachEmailLogs: vi.fn(),
   freezeAwards: vi.fn(),
   rotateMonthly: vi.fn(),
   publishHavuz: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock('../services/notification-intent-cleanup', () => ({
   purgeFailedNotificationIntents: mocks.purgeFailed,
 }));
 vi.mock('../services/event', () => ({ detachOldEvents: mocks.detach }));
+vi.mock('../services/email-log-cleanup', () => ({ detachOldEmailLogs: mocks.detachEmailLogs }));
 vi.mock('../services/year-alumni', () => ({ freezeDueAwardCycles: mocks.freezeAwards }));
 vi.mock('../services/alumni-story', () => ({ rotateMonthlyAlumni: mocks.rotateMonthly }));
 vi.mock('./notification-intent-worker', () => ({ relayPendingNotifications: vi.fn() }));
@@ -57,7 +59,12 @@ describe('günlük bakım işlerinin kaydı', () => {
   });
   it('bakım işlerini İstanbul saatinde günlük zamanlar ve gerçek bakım işlerine bağlar', async () => {
     await createNotificationRuntime();
-    for (const name of ['auth.purge', 'events.detach', 'notification.purgeFailed']) {
+    for (const name of [
+      'auth.purge',
+      'events.detach',
+      'emailLog.detach',
+      'notification.purgeFailed',
+    ]) {
       expect(mocks.createQueue).toHaveBeenCalledWith(name, expect.any(Object));
       expect(mocks.schedule).toHaveBeenCalledWith(
         name,
@@ -72,6 +79,7 @@ describe('günlük bakım işlerinin kaydı', () => {
     expect(mocks.purgeAuth).toHaveBeenCalledWith(mocks.db);
     expect(mocks.purgeFailed).toHaveBeenCalledWith(mocks.db);
     expect(mocks.detach).toHaveBeenCalledWith(mocks.db, expect.any(Date));
+    expect(mocks.detachEmailLogs).toHaveBeenCalledWith(mocks.db, expect.any(Date));
   });
   it('okunmamış mesaj hatırlatmasını on dakikada bir zamanlar', async () => {
     await createNotificationRuntime();

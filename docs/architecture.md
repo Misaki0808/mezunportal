@@ -260,7 +260,8 @@ Bir saati geçen okunmamış mesaj için `messages.remind` işi (10 dakikada bir
 kuyruğa alır (`src/server/services/message-reminder.ts`); yeniden hatırlatma yalnız son hatırlatmadan sonra yeni okunmamış mesaj
 geldiyse gider. E-posta mesaj içeriği ve gönderen adı taşımaz. Kuyruktayken mesaj okunur, silinir ya da sohbet uygunluğunu
 yitirirse gönderilmez; "Mesaj hatırlatmaları" tercihi kapatır. 24 saat sınırı gönderim anında alıcı başına sırayla denetlenir;
-hiç taşıma denemesi olmadan iptal edilen kayıt hatırlatma sayılmaz.
+hiç taşıma denemesi olmadan iptal edilen kayıt hatırlatma sayılmaz. Gönderim kaydının alıcı bağı 6 ay sonra koparıldığı için hiç
+hatırlatılmamış kişi yalnız son 6 ayın mesajı için sayılır (geçmişi kopmuş kişiye eski mesaj için yeniden hatırlatma gitmez).
 İstek/mesaj/şikâyet günlük hakları İstanbul takvim gününde yenilenir. Yetki ve durum denetimi işlem içinde kullanıcı/ikili kilidiyle tekrar yapılır.
 
 Yönetici sohbeti açamaz; yalnız kapsamındaki şikâyet edilmiş tek mesajı inceler. Mesaj silme, açık şikâyet kopyası istisnası ve hesap silme
@@ -406,7 +407,7 @@ Dış servislerin nasıl bağlanacağı ve projedeki servislerin sözleşmesi.
   SMTP kabulü ile yerel commit arasındaki kesintide çift teslim mümkündür; Message-ID her denemede aynıdır.
 - **Yerel ve CI:** SMTP adaptörü Mailpit'e gönderir; hiçbir e-posta gerçek adrese gitmez.
 - **Canlı (K-05):** üniversite SMTP'si ya da ücretsiz katmanlı bir servis; P1-18'de.
-- Gövde loglanmaz; `EmailLog` yalnız şablon, alıcı kimliği ve durum tutar. Taşınacak hazır metin ve
+- Gövde loglanmaz; `EmailLog` yalnız şablon, alıcı kimliği ve durum tutar; alıcı kimliği 6 ay sonra günlük işle boşaltılır (satır kalır). Taşınacak hazır metin ve
   adres pg-boss iş yükünde kısa süreli tutulur; bitmiş işler 60 saniye sonra temizlenmeye uygun olur; çalışan bakım döngüsü beş saniyede bir
   yoklar (zamanlama ve veritabanı yükü ek gecikme yaratabilir). Bekleyen iş, işçi uzun kapalı kalsa da kaybolmasın diye 7 gün saklanır (giriş ve e-posta değişikliği bağlantıları bir saat); bitmiş işin 60 saniyelik yük silmesi bundan ayrıdır. EmailLog ve iş aynı veritabanı işleminde eklenir. Hatalar sınırlı
   yeniden denenir; worker duruşuyla tükenen işler de başarısızlık kuyruğundan EmailLog'a işlenir.

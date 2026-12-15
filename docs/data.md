@@ -219,7 +219,10 @@ kullanıcı verisini siler; PR'da onay ister. `p2_04_*`, `p2_06_*`, `contact_req
   sorgulanır.
 - `NotificationIntent` kalıcı hataları (`FAILED`), `failedAt` üzerinden 90 günü aşınca günlük işte silinir; diğer durumlar bu temizliğe girmez.
 - Mesaj içerikleri kullanıcı silince veya hesap silinince temizlenir. Önceden açılmış şikâyet kopyasının yalnız açık karar süresince saklanması açık istisnadır; kararda yer tutucu olur.
-- `EmailLog` 6 ay; `Event` 24 ay sonra kullanıcıdan koparılır (userId `null`).
+- `EmailLog`: oluşturulmasından 6 ay sonra günlük iş (`emailLog.detach`, tur başına en çok 50 bin satır) `recipientUserId`'yi `null` yapar; satır
+  silinmez (şablon, durum, zaman ve `idempotencyKey` kalır, çünkü aynı e-postanın yeniden kuyruğa girmesini bu anahtar engeller). `Event` 24 ay sonra
+  kullanıcıdan koparılır (userId `null`). Bazı anahtarlar dahili hesap numarasını içerir (örn. `job-match:<userId>:…`); bu numara kişiyi
+  yalnızca hesap tablosuyla eşleşince gösterir, ad ve e-posta kayıtta yoktur.
 - Hesap silmede kişisel alanlar anında temizlenir, dosyalar silinir; yayınlanmış içerik kullanıcının
   seçimine göre silinir (varsayılan) ya da yazar bağı koparılarak kalır (K-09, `docs/decisions.md`).
 

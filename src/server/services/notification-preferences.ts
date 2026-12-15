@@ -13,6 +13,7 @@ import { notificationTypeForTemplate } from '@/server/rules/notification';
 import { addDays } from '@/server/rules/jobPosting';
 import { messageReminderDue } from '@/server/rules/messaging';
 import { visibleJobPostingIds } from '../repositories/job-postings';
+import { emailLogRetentionCutoff } from './email-log-cleanup';
 import { hasUnreadToRemind } from './message-reminder';
 
 export async function getNotificationPreferences(
@@ -153,7 +154,9 @@ export async function decideNotification(
     });
     const since = last?.sentAt ?? undefined;
     if (!messageReminderDue(since ?? null, now)) return stale('MESSAGE_REMINDER_STALE');
-    if (!(await hasUnreadToRemind(db, now, userId, since))) return stale('MESSAGE_REMINDER_STALE');
+    // Son gönderim kaydı yoksa ya da alıcı bağı 6 ay sonra koptuysa yalnız son 6 ayın mesajı sayılır (`dueReminders` ile aynı sınır).
+    if (!(await hasUnreadToRemind(db, now, userId, since ?? emailLogRetentionCutoff(now))))
+      return stale('MESSAGE_REMINDER_STALE');
   }
   if (type === 'MONTHLY_DIGEST') {
     const { digestCycleOfKey } = await import('../rules/digest');
