@@ -5,13 +5,22 @@ import { createHash } from 'node:crypto';
 import { unstable_rethrow } from 'next/navigation';
 import { ZodError } from 'zod';
 
-import { isCodedError } from '@/lib/errors';
+import { codedValidation, isCodedError } from '@/lib/errors';
 
 import { requireVerifiedMember } from './permissions';
 import type { Actor } from './permissions/actor';
 import { logUnexpected } from './unexpected-log';
 
 const HEADERS = { 'cache-control': 'private, no-store' } as const;
+
+export async function readMessagingJsonBody(request: Request): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch (error) {
+    if (error instanceof SyntaxError) throw codedValidation('VALIDATION_INVALID');
+    throw error;
+  }
+}
 
 /**
  * Mesajlaşma yenileme uç noktalarının ortak sarmalayıcısı (kart 582): doğrulanmış üye şartı, kodlu hata → durum kodu, önbelleksiz yanıt.
