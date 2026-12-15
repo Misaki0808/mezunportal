@@ -259,7 +259,10 @@ test('201 bildirimli grup tek dokunuşta bütünüyle okundu olur (390)', async 
   }
 });
 
-test('inceleme: 390/1440 açık-koyu dolu ve boş bildirim kutusu', async ({ browser }, testInfo) => {
+test('inceleme: 390/1440 açık-koyu dolu ve boş bildirim kutusu', async ({
+  browser,
+  baseURL,
+}, testInfo) => {
   test.setTimeout(120_000);
   const student = await userId('student');
   for (const width of [390, 1440])
@@ -271,6 +274,8 @@ test('inceleme: 390/1440 açık-koyu dolu ve boş bildirim kutusu', async ({ bro
         { kind: 'appointmentConfirmed', createdAt: at(1, 9), read: true },
       ]);
       const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme });
+      // Çerezsiz varsayılan koyudur (kart 662): açık kare için tema cihazı izlesin.
+      await context.addCookies([{ name: 'theme', value: 'system', url: baseURL! }]);
       const page = await context.newPage();
       try {
         await loginAs(page, 'student');

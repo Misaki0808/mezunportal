@@ -50,8 +50,9 @@ describe('tanıtım sayfası (İÜ YBS)', () => {
   it('üst çubukta tema düğmesi giriş bağlantısından önce gelir (kart 383)', async () => {
     const html = await render(empty);
     const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
-    expect(header).toContain('aria-label="Koyu temaya geç"');
-    expect(header.indexOf('Koyu temaya geç')).toBeLessThan(header.indexOf('landing-header-login'));
+    // Çerezsiz ilk işaretleme koyu varsayılanı varsayar (kart 662): düğme açığa geçmeyi önerir.
+    expect(header).toContain('aria-label="Açık temaya geç"');
+    expect(header.indexOf('Açık temaya geç')).toBeLessThan(header.indexOf('landing-header-login'));
   });
 
   it('sabit ana başlık ve fakülte · bölüm başlığı vardır', async () => {

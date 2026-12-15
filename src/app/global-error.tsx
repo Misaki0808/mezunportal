@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { BrandLogo } from '@/components/brand/logo';
-import { readThemeFromCookieHeader } from '@/lib/theme';
+import { DEFAULT_THEME, readThemeFromCookieHeader } from '@/lib/theme';
 import messages from '../../messages/tr.json';
 import './globals.css';
 
@@ -14,12 +14,13 @@ export default function GlobalError({
   reset: () => void;
 }) {
   const t = messages.errorBoundary;
-  // Bu ekran kök düzenin yerine geçer (sunucu `data-theme` yazmaz): görünüm tercihi çerezden burada uygulanır.
+  // Bu ekran kök düzenin yerine geçer (sunucu `data-theme` yazmaz): ilk boyama varsayılan temayla (koyu) başlar, görünüm
+  // tercihi çerezden burada uygulanır.
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', readThemeFromCookieHeader(document.cookie));
   }, []);
   return (
-    <html lang="tr">
+    <html lang="tr" data-theme={DEFAULT_THEME}>
       <body>
         <header className="border-b border-border px-5 py-4">
           <Link

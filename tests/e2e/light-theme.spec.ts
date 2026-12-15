@@ -5,7 +5,7 @@ import { expect, test } from './fixture';
 // Kart 383: açık mod bugüne dek taranmamıştı (koyu mod kart 280'de tarandı). Aynı HESAPLANMIŞ stil taramasını (metin, yer tutucu,
 // kontrol sınırı; WCAG AA) açık temada 390 ve 1440 px'te koşar. İki yol ölçülür:
 //  - ELLE açık: sistem KOYU olsa bile `theme=light` çerezi açık temayı zorlar (kullanıcının Mac'i koyu, düğmeyle açık seçmesi);
-//  - sistem açık: çerez yok, cihaz açık.
+//  - sistem açık: tercih Sistem (fixture bağlamı `system` çerezi taşır; çerezsiz varsayılan koyudur, kart 662), cihaz açık.
 const VIEWPORTS = [
   ['390 px', { width: 390, height: 844 }],
   ['1440 px', { width: 1440, height: 900 }],

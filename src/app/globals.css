@@ -90,10 +90,11 @@
 }
 
 /*
- * Tema: üç durum (docs/design.md). `<html data-theme>` sunucuda `theme` çerezinden yazılır:
- *  - `system` (varsayılan; çerez yok ya da bozuk): cihazın `prefers-color-scheme` ayarı (aşağıdaki `@media` bloğu),
+ * Tema: üç durum (docs/design.md). `<html data-theme>` sunucuda `theme` çerezinden yazılır; çerez yoksa ya da bozuksa
+ * varsayılan `dark` yazılır:
+ *  - `dark` (varsayılan): koyu (aşağıdaki öznitelik seçicili blok),
  *  - `light`: koyu bloklar uygulanmaz, açık token'lar (`@theme`) kalır,
- *  - `dark`: elle koyu (aşağıdaki öznitelik seçicili blok).
+ *  - `system` (yalnız kişi seçerse): cihazın `prefers-color-scheme` ayarı (aşağıdaki `@media` bloğu).
  * İki koyu blok BİREBİR aynı değerleri taşır (CSS bir bildirim bloğunu hem medya koşuluna hem öznitelik seçiciye bağlayamaz;
  * `light-dark()` Safari < 17.5'te bütün token'ları geçersiz kılar). Sapmayı `src/lib/contrast.test.ts` yakalar: değeri
  * ikisinde de değiştir.
