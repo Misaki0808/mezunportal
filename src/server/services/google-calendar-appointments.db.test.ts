@@ -437,6 +437,26 @@ describe('gerçek Google adaptörü + randevu akışı (sahte Google)', () => {
     expect(noConsent.calls).toHaveLength(0);
   });
 
+  it('taslak-1 aktarım rızası güncel sayılmaz; Google çağrısı yerine mentor elle link ekler', async () => {
+    const g = google({ replies: [] });
+    const { deps, id, mentor, mentee } = await confirmed(g, false);
+    await db.consent.create({
+      data: {
+        userId: mentee,
+        documentType: 'CROSS_BORDER_TRANSFER',
+        version: 'taslak-1',
+        granted: true,
+      },
+    });
+    expect(await syncCalendarEvents(deps, { ids: [id] })).toEqual({ created: 0, failed: 1 });
+    expect(g.calls).toHaveLength(0);
+    const saved = await row(id);
+    expect(saved).toMatchObject({ status: 'CONFIRMED', meetUrl: null, calendarEventId: null });
+    expect(saved.calendarFailedAt).not.toBeNull();
+    const manual = await setMeetLink(deps, mentor, { appointmentId: id, url: MEET });
+    expect(manual).toMatchObject({ status: 'CONFIRMED', meetUrl: MEET });
+  });
+
   it('akış boyunca log ve randevu kaydı jeton taşımaz', async () => {
     const spies = (['log', 'info', 'warn', 'error'] as const).map((m) =>
       vi.spyOn(console, m).mockImplementation(() => {}),

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect as baseExpect } from './fixture';
-import { loginAs } from './login';
+import { loginAs, requiredConsentBoxes } from './login';
 import { capturePostingEvidence, measureCompanyTheme } from './posting-evidence';
 import { waitForHydratedForm } from './hydration';
 import { startEmailWorker, stopEmailWorker } from './email-worker';
@@ -80,7 +80,7 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
     await page.goto('/firma/basvuru');
     if (new URL(page.url()).pathname === '/onay') {
       await waitForHydratedForm(page, 'Seçimlerimi kaydet');
-      const boxes = page.getByRole('checkbox', { name: 'Okudum ve onaylıyorum.', exact: true });
+      const boxes = requiredConsentBoxes(page);
       await boxes.nth(0).check();
       await boxes.nth(1).check();
       await page.getByRole('button', { name: 'Seçimlerimi kaydet' }).click();
@@ -112,10 +112,7 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
     const card = admin
       .getByRole('listitem')
       .filter({ has: admin.getByRole('heading', { name: company }) });
-    const adminConsent = admin.getByRole('checkbox', {
-      name: 'Okudum ve onaylıyorum.',
-      exact: true,
-    });
+    const adminConsent = requiredConsentBoxes(admin);
     await expect(card.or(adminConsent.first())).toBeVisible();
     if (await adminConsent.first().isVisible()) {
       await waitForHydratedForm(admin, 'Seçimlerimi kaydet');

@@ -1,159 +1,155 @@
-# Hukuki metin taslakları — HOCA / HUKUK ONAYI BEKLİYOR
+# Hukuki metin taslakları — hoca ve hukuk onayı bekleniyor
 
-Bu belge hukuki metinlerin **taslaklarını** tutar. Buradaki metinler yayınlanmış değildir ve
-uygulamayı bağlamaz. Geliştirme sırasında arayüzdeki hukuki sayfalar bu taslakları gösterir;
-pilottan önce (BACKLOG `PILOT-LEGAL`) hoca/üniversite onaylar, onaylı sürüm köke taşınır ve
-sürüm numarası `Consent` kayıtlarına bağlanır.
+Bu dosya MezunPortal’ın deneme ortamında gösterilen altı metni saklar. Sürümler `src/contracts/privacy.ts`
+dosyasındaki `CURRENT_CONSENT_VERSIONS` kaydına bağlıdır. Aydınlatma için metnin okunduğu kaydedilir.
+Açık rıza gerektiren özellikler ayrı bir karara bağlıdır. Köşeli parantezle işaretlenen noktalar pilot
+öncesinde hoca ve hukuk incelemesinde tamamlanır. Ödül ve mezun hikâyesi yayın rızalarının sürümleri
+kendi akışlarında yönetilir.
 
-| Bölüm | Ne | Bekleyen |
-|---|---|---|
-| §1 Aydınlatma metni | KVKK aydınlatma metni (m. 10) | Hoca / hukuk onayı (veri sorumlusunun adı ve iletişim adresi yazıldı) |
-| §2 Yurt dışı açık rıza | Yurt dışına aktarım açık rızası (CV ayrıştırma, takvim daveti) | K-04 LLM sağlayıcısı |
-| §3 Kullanım şartları | Kullanım şartları (topluluk kuralları, puan, moderasyon) | Hoca görüşü |
-| §4 Staj arayan görünürlüğü | "Staj arıyorum" görünürlük açık rızası (P2-06) | Hoca / hukuk onayı |
-| §5 Yılın Mezunu | Ödülün kamuya açık doğrulaması (P2-01) | Hoca / hukuk onayı |
-| §6 Ayın mezunu | Hikâye yayın rızası (P2-02) | Hoca / hukuk onayı |
-| §7 Faz 2 ekleri | Faz 2 aydınlatma ekleri (P2-14) | Hoca / hukuk onayı |
-| Profil fotoğrafı eki | Ayrı görünürlük rızası (kart 388) | Hoca / hukuk onayı |
+Dayanaklar [6698 sayılı Kanun](https://mevzuat.adalet.gov.tr/mevzuat/104383?query=6698),
+[Aydınlatma Yükümlülüğü Tebliği](https://www.kvkk.gov.tr/Icerik/4132/aydinlatma-yukumlulugunun-yerine-getirilmesinde-uyulacak-usul-ve-esaslar-hakkinda-teblig),
+[Kurulun yurt dışına aktarım açıklaması](https://www.kvkk.gov.tr/Icerik/2053/Yurtdisina-Aktarim) ve
+[Kurulun başvuru usulü açıklaması](https://www.kvkk.gov.tr/Icerik/6938/Kurumumuza-Yapilan-Sikayetlerin-Usul-Sartlarina-Iliskin-Kamuoyu-Duyurusu).
 
-Kurallar:
-
-- Metin değişince sürüm artar; kullanıcı yeniden onaya yönlenir (`docs/security.md` KVKK).
-- Köşeli parantezli alanlar `[…]` doldurulmadan metin yayına girmez.
-- Ürün davranışıyla çelişen cümle yazılmaz; metin kodun yaptığını anlatır.
+<a id="aydinlatma-metni"></a>
 
 ## §1 Aydınlatma metni
 
-Sürüm: taslak-1 · Durum: **HOCA / HUKUK ONAYI BEKLİYOR**
+Sürüm `taslak-2`. Hoca ve hukuk onayı bekleniyor.
 
-### 1. Veri sorumlusu
-Efe Baydemir (gerçek kişi; MezunPortal projesinin sahibi).
-İletişim: mezunportal.iu@gmail.com (MezunPortal platform hesabı)
+### Veri sorumlusu
 
-### 2. İşlenen kişisel veriler
-- **Kimlik ve iletişim:** ad, soyad, e-posta, (isteğe bağlı) telefon, profil fotoğrafı.
-- **Eğitim ve mesleki bilgi:** bölüm, giriş/mezuniyet yılı, eğitim ve iş geçmişi, beceriler,
-  diller, sertifikalar, CV dosyası.
-- **Doğrulama:** okul/kurum e-posta adresi; mezunlar için e-Devlet mezun belgesi (karar verildiği
-  anda silinir). Firma başvurularında kurumsal e-posta, firma ve bölüm seçimi, yetkili kişinin görevi
-  ve başvuru kararı işlenir.
-- **Platform kullanımı:** deneyim paylaşımları, randevu ve görüşme kayıtları, Havuz soru ve cevapları,
-  katkı puanı, güvenilirlik göstergesi, işlem güvenliği kayıtları. Havuz gönderilerinde adınız, rolünüz ve bölümünüz aynı üniversitenin doğrulanmış üyelerine ve onaylı firma hesaplarına görünür. Görüşme sonrası değerlendirme yanıtları ve puanları görüşme kalitesini izlemek ve eşiklerle özetler sunmak için işlenir; tekil yanıtlar diğer katılımcıya gösterilmez, bölüm kapsamındaki yetkili yönetici tarafından incelenebilir. Uygulama içi mesajlar yazışmayı sağlamak için işlenir; yalnız iki katılımcı görür. Yönetici yalnız şikâyet edilen tek mesajın kopyasını ve gönderenini inceleyebilir; sohbetin geri kalanını göremez.
+Efe Baydemir (gerçek kişi, MezunPortal projesinin sahibi). İletişim için mezunportal.iu@gmail.com adresini kullanabilirsin.
 
-### 3. İşleme amaçları
-Üyeliğin doğrulanması; profil oluşturma; öğrencilerin mentor ve deneyimlere erişimi; randevu
-düzenlenmesi; moderasyon ve platform güvenliği; bölümün mezun takibi için **toplu ve kimliksiz**
-raporlar; bildirim gönderimi. Mezun rehberini açmayı seçenlerin adı ve mesleki profil bilgileri aynı
-üniversitenin doğrulanmış üyelerinin erişimine sunulur; bu tercih istenildiğinde kapatılabilir.
-Görünürlük tercihini açık tutan mentorların adı, unvanı, şirketi ve eşik uygulanmış destek özeti aynı
-üniversitenin onaylı firma hesaplarına gösterilir; tercih kapatılabilir. Firmalara deneyimlerde yazar
-adı gösterilmez. Staj arayan öğrenci ayrıca açık rıza verirse anonim aday kartı ve eşik uygulanmış mentorluk özeti onaylı firmalara gösterilir; bu rıza her an geri alınabilir.
-Uygulama içi yazışmayı sağlamak.
+### Hangi kişisel veriler işlenir?
 
-### 4. Hukuki sebepler
-[Her amaç için KVKK m. 5/2 ve m. 6 kapsamındaki sebepler — hukuk görüşüyle doldurulacak.]
+- Hesap ve doğrulama için adın, e-posta adresin, varsa telefonun, üyelik ve bölüm bilgilerin, doğrulama ve yetki kayıtların işlenir. Mezun belgesiyle başvurursan belgen ve kararın işlenir. Firma başvurusunda firma bilgileri, görev, kurumsal e-posta, seçilen bölümler ve başvurunun sonucu işlenir.
+- Profilinde eklediğin fotoğraf, başlık, özet, şehir, hedefler, bağlantılar, eğitim ve iş geçmişi, beceriler, dil ve sertifika bilgileri, CV ve LinkedIn profil PDF’si işlenir. İlgi alanı, staj dönemi ve görünürlük tercihlerin de kaydedilir.
+- Deneyimler, Havuz soru ve yanıtları, ilanlar, iletişim talepleri, mesajlar, randevular, görüşme değerlendirmeleri, CV incelemeleri, etkinlik katılımı, referans beyanları, adaylık, ödül ve katkı puanı kayıtları işlenir.
+- Oturum, işlem ve moderasyon kayıtları, bildirim tercihlerin ve gönderim bilgileri tutulur. Kaydın, verdiğin veya geri aldığın kararların sürümünü ve zamanını da içerir.
 
-### 5. Aktarım
-- **Yurt dışı:** CV ayrıştırma için yapay zekâ sağlayıcısı [K-04]; randevu davetleri için Google
-  Takvim; [K-05 canlıda e-posta sağlayıcısı yurt dışındaysa]. Yalnız ayrı açık rızanızla.
-- **Platform içi:** iletişim bilgileriniz yalnız sizin onayladığınız kişilere açılır; randevu davetinde
-  e-posta adresiniz karşı tarafa gösterilmez.
+### İşleme amaçları ve hukuki sebepler
 
-### 6. Saklama süreleri
-Mezun belgesi: karar anında silinir. CV: son sürüm, siz silene ya da hesabınızı kapatana kadar.
-E-posta gönderim kayıtları: 6 ay. Kullanım metrikleri: 24 ay sonra kimliksizleştirilir. Hesap
-silindiğinde kişisel alanlar derhal silinir. Mesajı sildiğinizde içeriği sohbet kaydından kaldırılır. Silmeden önce şikâyet edilmişse kopyası yalnız açık şikâyet kararı için saklanır ve yönetici kaldırma veya ret kararı verince temizlenir. Hesap silmede mesaj içerikleri ve şikâyet kopyaları her durumda temizlenir; karşı tarafta silinmiş kullanıcı ve kaldırılmış mesaj görünür.
+Aşağıdaki hukuki sebepler taslak değerlendirmedir. [hukuk görüşü gerekir: Her faaliyet için işleme şartı ve gerekiyorsa meşru menfaat dengesi kesinleştirilmeli.]
 
-### 7. Çerezler
-Oturumunuzun çalışması için zorunlu çerez ve görünüm tercihinizi (sistem, açık ya da koyu) hatırlayan işlevsel çerez kullanılır; analitik veya reklam çerezi yoktur.
+- Hesap açmak, üyeliği doğrulamak ve istediğin profil, iletişim, ilan, mentorluk ve randevu hizmetlerini sunmak için verilerini işleriz. Yalnız sözleşmenin kurulması veya ifası için doğrudan gerekli verileri bu dayanakla işleriz (KVKK m. 5/2-c).
+- Hesapları korumak, sahte işlem ve puanları önlemek, şikâyetleri incelemek ve kullanım istatistikleri oluşturmak için gereken kayıtları kullanırız. Bu işlemenin dayanağı, temel hak ve özgürlüklerine zarar vermeme koşuluyla veri sorumlusunun meşru menfaatidir (m. 5/2-f). Bir hakkı tesis etmek, kullanmak veya korumak için zorunlu kayıtlar m. 5/2-e kapsamında değerlendirilir.
+- Profil fotoğrafını ve staj aday kartını ilgili kişilere göstermek, isteğe bağlı hikâye veya ödül görünürlüğünü açmak için ayrıca açık rıza alınır (m. 5/1). Aylık bölüm özeti ve okunmamış mesaj hatırlatması gibi isteğe bağlı e-postaları bildirim tercihlerine göre göndeririz. Mesaj hatırlatmasında mesaj metni ve gönderenin adı yer almaz. [hukuk görüşü gerekir: Bu e-postaların hukuki sebebi ve tercih kayıtları.] Dış aktarımda ayrıca m. 9’daki koşullar geçerlidir.
+- MezunPortal senden özel nitelikli kişisel veri istemez. CV’ne, mesajlarına veya paylaşımlarına sağlık bilgisi gibi özel nitelikli veri ekleme. [hukuk görüşü gerekir: Kullanıcının yüklediği belgelerde bulunan özel nitelikli veriler için KVKK m. 6 değerlendirmesi ve izlenecek işlem.]
 
-### 8. Haklarınız (KVKK m. 11)
-[Haklar listesi.] Verilerinizin bir kopyasını uygulamadan indirebilir, hesabınızı silebilirsiniz.
-Başvuru: mezunportal.iu@gmail.com.
+### Kimler hangi amaçla erişebilir?
+
+- Topluluk üyeleri rol, üyelik ve görünürlük ayarlarına göre paylaşım, rehber veya profil bilgilerini görür. Mezun rehberi, tercihini açan mezunların adını ve mesleki profilini aynı üniversitenin doğrulanmış üyelerine gösterir. Bölüm raporları toplu hazırlanır.
+- Firma görünürlüğünü açan mentorların mesleki kartı ve yeterli değerlendirme varsa destek özeti onaylı firmalara gösterilir. Ayrı tercihlerle işe alım yapan mezunlara veya onaylı firmalara kimlik bilgisi çıkarılmış staj aday kartın gösterilebilir.
+- E-posta ve telefon varsayılan olarak onayladığın iletişim talebiyle açılır.
+- Ayrı yayın izni verdiğinde ödül doğrulama sayfanı giriş yapmamış kişiler de görebilir. Yayımlanmasına izin verdiğin mezun hikâyeni bölümündeki doğrulanmış üyeler görebilir.
+- Yazışmayı iki katılımcı görür. Şikâyet durumunda yetkili yönetici yalnız şikâyet edilen mesajın kopyasını ve gönderenini inceleyebilir. Görüşme değerlendirmesinin tekil yanıtlarını yazarı ve bölüm kapsamında yetkili yönetici görebilir. Karşı tarafa ancak yeterli sayıda değerlendirme varsa özet gösterilir.
+- İlanlar seni dış başvuru sayfasına veya iletişim talebine yönlendirebilir. İşverenin kendi sitesine geçtiğinde orada paylaştığın veriler o sitenin koşullarına tabidir. Onaylı firma hesapları, kendi üniversitelerinde yayımlanmış Havuz soru ve yanıtlarını yazarın adı, rolü ve bölüm bilgisiyle görebilir. Arşiv içeriklerinde bu bilgiler gösterilmez. Yazarın hesabı silinir ve içerik yayında kalırsa adı ve rolü kaldırılır, bölüm bilgisi görünür kalır.
+- Bildirim ve giriş e-postaları için gönderim hizmeti alıcı adresini, iletinin içeriğini ve teslim için gerekli bilgileri işler. Etkin takvim entegrasyonu, iki tarafın güncel tercihi varsa Google Takvim’e adları, e-posta adreslerini ve randevu bilgilerini gönderir. CV ayrıştırma için ayarlanan yapay zekâ hizmetine PDF’den yerelde çıkarılıp maskelenen metin gider. [hukuk görüşü gerekir: Canlı e-posta ve CV sağlayıcılarının kimliği, işleme yerleri, alıcı rolleri ve aktarım koşulları.]
+
+### Veriler nasıl toplanır?
+
+Veriler elektronik ortamda toplanır. Bir kısmını kayıt, doğrulama, profil, randevu, mesaj ve diğer formlara girer veya dosya olarak yüklersin. Karşı tarafın iletişim talebi, takvim yanıtı veya yetkili yöneticinin kararı gibi kayıtlar ilgili işlem sırasında gelir. Oturum, bildirim ve güvenlik kayıtlarını sistem oluşturur. Oturum için çerez kullanılır. Görünüm tercihi bir yıl çerezde kalır. Takvim bağlayan yönetici için on dakikalık doğrulama çerezi de kullanılır.
+
+### Veriler ne kadar saklanır?
+
+- Mezun belgesi dosyası karar verildiğinde silinir. CV’de son uygulanan dosya tutulur. İncelemeye bağlı önceki dosya inceleme açıkken kalabilir. Ayrıştırma sonucu profil değişikliklerini uyguladığında veya önerileri sildiğinde temizlenir. Uygulamadığın öneriler CV için 7 gün, LinkedIn PDF’si için 24 saat dolduktan sonra temizlenir.
+- Gönderim kaydında iletinin içeriği ve e-posta adresi saklanmaz. Şablon adı, durum, zaman ve tekrarlı gönderimi önleyen teknik anahtar tutulur. Altı ayı aşan kaydın hesap bağlantısı kaldırılır ve kayıt saklanır. Bazı teknik anahtarlarda dahili hesap numarası kalabilir. [hukuk görüşü gerekir: Kalan hesap numarasının kişiyi belirlenebilir kılıp kılmadığı ve kaydın silinmesi gerekip gerekmediği.] Kullanım olayının hesapla bağı 24 ay sonra, hesap silinirse daha erken kaldırılır. Oturum süresi 14 gündür. Etkinlik güvenlik kontrolü için tutulan ağ özeti 30 gün sonra temizlenir.
+- Sildiğin mesajın içeriği sohbetten kaldırılır. Önceden şikâyet edilmişse kopyası şikâyet karara bağlanana kadar saklanır. Hesabını sildiğinde mesaj içeriklerin ve şikâyetlerdeki kopyaları da temizlenir.
+- Hesabını sildiğinde oturumların kapanır, kişisel alanların temizlenir, dosyaların silinir. Silme ekranındaki seçimine göre yayımlanmış deneyim ve Havuz katkıların silinir veya yazar bağı kaldırılır. Bazı işlem kayıtları temizlenmiş hesap kaydıyla ilişkili kalır. [hukuk görüşü gerekir: Kalan onay, denetim ve işlem kayıtlarının nihai saklama süreleri ile yedeklerde ve hizmet sağlayıcılarında silme süreleri.]
+
+### KVKK m. 11 kapsamındaki hakların
+
+- Verilerinin işlenip işlenmediğini öğrenebilir, işlenmişse bilgi isteyebilirsin. İşleme amacını, verilerin o amaca uygun kullanılıp kullanılmadığını ve yurt içinde veya dışında aktarıldığı üçüncü kişileri öğrenebilirsin.
+- Eksik veya yanlış bilgilerin düzeltilmesini, m. 7’deki koşullara göre silinmesini veya yok edilmesini ve bu işlemlerin verilerin aktarıldığı üçüncü kişilere bildirilmesini isteyebilirsin.
+- Yalnız otomatik sistemlerle yapılan analiz sonucunda aleyhine bir sonuç çıkmasına itiraz edebilirsin. Hukuka aykırı işleme yüzünden zarara uğradıysan zararının giderilmesini isteyebilirsin.
+
+### Nasıl başvurursun?
+
+Başvuru: mezunportal.iu@gmail.com. Bu adrese MezunPortal’a daha önce bildirdiğin ve hesabında kayıtlı e-posta adresinden başvurabilirsin. Başvurunu KVKK m. 13 ve Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ’e göre hazırla. Kanuni yanıt süresi en çok 30 gündür. [hukuk görüşü gerekir: Yazılı başvuru adresi ve diğer kullanılabilir başvuru yöntemleri.]
+
+- Hesap ayarlarından kendi verilerinin dökümünü indirebilir, görünürlüğü değiştirebilir ve hesabını silebilirsin. Bu işlemler KVKK kapsamındaki başvuru hakkına ek olarak sunulur.
 
 ## §2 Yurt dışına aktarım açık rızası
 
-Sürüm: taslak-1 · Durum: **HOCA / HUKUK ONAYI BEKLİYOR**
+Sürüm `taslak-2`. Hoca ve hukuk onayı bekleniyor.
 
-Bu rıza isteğe bağlıdır. Vermezseniz platformu kullanmaya devam edersiniz; yalnız aşağıdaki iki
-özellik çalışmaz.
+### Tercihin ve kapsamı
 
-### 1. CV'nin otomatik ayrıştırılması
-Yüklediğiniz CV, profilinizi otomatik doldurmak için yurt dışında bulunan yapay zekâ hizmet
-sağlayıcısına [K-04: sağlayıcı adı ve ülkesi] gönderilir. Sağlayıcı bu veriyi model eğitiminde
-kullanmaz [sağlayıcı politikasıyla doğrulanacak]. Rıza vermezseniz profilinizi elle doldurursunuz.
+Bu aktarım tercihi isteğe bağlıdır. Bu seçim aktarım için senin iznini kaydeder. Aktarımın hukuki dayanağı KVKK m. 9’daki koşullara göre ayrıca belirlenir. Verirsen aşağıda anlatılan CV ayrıştırma ve takvim daveti için geçerli olur. Vermezsen MezunPortal’ı kullanabilir, profilini elle doldurabilir ve çevrimiçi görüşme bağlantısını mentordan alabilirsin.
 
-### 2. Online randevu davetleri
-Online randevu onaylandığında Meet bağlantılı takvim daveti için e-posta adresiniz, görüşmenin
-başlığında yer alan mentor ve öğrenci adları ile görüşme saati Google LLC'ye aktarılır. Rıza
-vermezseniz mentor görüşme bağlantısını kendisi paylaşır.
+### CV ve LinkedIn PDF’sini ayrıştırma
 
-Rızanızı istediğiniz an gizlilik ayarlarından geri alabilirsiniz; geri alma ileriye dönük işler.
+Yüklediğin PDF’nin metni MezunPortal’da çıkarılır. Tespit edilen ad, iletişim bilgileri ve benzeri tanımlayıcılar maskelenir. Sistemde tanımlı yapay zekâ hizmeti, kalan metinden eğitim, deneyim ve beceri gibi profil alanları önerir. PDF dosyası dış modele gönderilmez. [hukuk görüşü gerekir: Dış sağlayıcının adı, işleme ülkeleri, saklama, sonraki aktarım ve model eğitimi koşulları.]
+
+### Google Takvim ve Meet daveti
+
+Takvim bağlantısı etkinse onaylı çevrimiçi randevu için iki tarafın da güncel rızası aranır. Mentorun ve danışanın adı etkinlik başlığına yazılır. E-posta adresleri, başlangıç ve bitiş saatleri ile randevuya ait teknik kayıt kimliği Google Takvim’e gönderilir. Davet diğer katılımcının e-posta adresini gizleyecek şekilde hazırlanır. [hukuk görüşü gerekir: Google alıcısının sözleşmedeki unvanı, işleme ülkeleri, saklama ve sonraki aktarım koşulları.]
+
+### Aktarım koşulları ve riskler
+
+KVKK m. 9 uyarınca, m. 5 veya m. 6’daki işleme şartlarından biriyle birlikte ilgili yeterlilik kararı aranır. Böyle bir karar yoksa, haklarını kullanabilmen ve etkili kanun yollarına başvurabilmen koşuluyla uygun güvence gerekir. Kişisel Verileri Koruma Kurulu (Kurul) tarafından yayımlanan standart sözleşme bu güvencelerden biridir.
+
+- Yeterlilik kararı ve uygun güvence yoksa, riskleri öğrenerek verdiğin açık rıza arızi aktarım için kullanılabilecek istisnalardan biridir. Arızi aktarım olağan işleyişte düzenli olarak tekrarlanmaz. Yabancı ülkelerde kamu makamlarının erişim yetkileri ve hakkını arayabileceğin yollar Türkiye’dekinden farklı olabilir.
+- [hukuk görüşü gerekir: CV ve Takvim için m. 9’daki mekanizma, alıcı ve ülkeye özgü riskler, uygun güvence ve iki amaç için ayrı tercih gerekip gerekmediği. Düzenli aktarım için ayrıca yeterlilik kararı veya uygun güvence değerlendirilir.]
+
+### Tercihini geri al
+
+Onaylar ve izinler ekranından bu tercihi geri alabilirsin. Yeni bir CV ayrıştırması veya takvim daveti başlatılırken güncel rıza aranır. Geri alma daha önce sağlayıcıya gönderilmiş verileri veya orada oluşmuş kayıtları kendiliğinden silmez.
 
 ## §3 Kullanım şartları
 
-Sürüm: taslak-1 · Durum: **HOCA / HUKUK ONAYI BEKLİYOR**
+Sürüm `taslak-2`. Hoca ve hukuk onayı bekleniyor.
 
-### 1. Platformun amacı
-İÜ öğrencileri, mezunları ve akademisyenleri arasında staj ve kariyer deneyimi paylaşımı ve
-mentorluk. Platformu işleten: Efe Baydemir (gerçek kişi).
+### MezunPortal ne için var?
 
-### 2. Üyelik ve doğrulama
-Tek kişi tek hesap. Doğrulama bilgileri gerçek olmalıdır; yanlış beyan hesabın askıya alınmasına
-yol açar.
+MezunPortal, İstanbul Üniversitesi öğrencilerinin, mezunlarının ve akademisyenlerinin staj ve kariyer deneyimlerini paylaşması, mentorluk görüşmeleri yapması ve fırsatlara ulaşması için kurulmuştur. Platformu işleten Efe Baydemir’dir.
 
-### 3. İçerik kuralları
-- Deneyimler kişisel deneyimdir; şirketler hakkında hakaret, iftira, gizli bilgi ve kişisel veri
-  içeremez.
-- Paylaşımlar yayından önce moderasyondan geçer; moderatör düzenleyebilir veya reddedebilir.
-- Şikâyet edilen içerik incelenir ve gerekirse kaldırılır.
+### Hesap ve üyelik
 
-### 4. Mentorluk ve randevular
-Mentorlar gönüllüdür; kapasitelerini kendileri belirler. Katılamayacağın randevuyu iptal et;
-katılım göstergesi mentorlara gösterilir.
+Kendi hesabını kullan ve doğrulama için doğru bilgi ver. Bir üniversiteye veya firmaya aitmiş gibi görünmek için başkasının hesabını ya da belgesini kullanma. Üyelik ve firma yetkisi doğrulanmadan o role ait ekranlar açılmaz. Yanlış beyan veya kurallara aykırı kullanım hesabın askıya alınmasına yol açabilir.
 
-### 5. Katkı puanı
-Puan yalnız doğrulanmış katkılardan doğar. Puan elde etmek için sahte görüşme, sahte hesap veya
-benzeri yollar yasaktır; tespit edilirse puanlar ve etiketler geri alınır, hesap askıya alınabilir.
-Ödüller puanla otomatik değil, bölüm kararıyla verilir.
+### Paylaşımlar ve mesajlar
 
-### 6. Sorumluluk
-[Hoca/hukuk görüşü: platformun mentor tavsiyeleri ve staj sonuçları için sorumluluğu.]
+Kendi deneyimini anlat. Hakaret, tehdit, yanıltıcı ilan, izinsiz kişisel bilgi ve gizli kurum bilgisi paylaşma. İletişim talebinden öğrendiğin bilgiyi ilgisiz bir amaçla kullanma. Deneyim paylaşımları yayımdan önce incelenir. Kurallara aykırı içerik reddedilebilir veya yayından kaldırılabilir. Şikâyet edilen mesajı yetkili yönetici inceler.
 
-### 7. Hesabın kapatılması
-Hesabını istediğin an silebilirsin; sonuçları silme ekranında açıklanır.
+### Mentorluk ve başvuru
 
-## §4 Staj arayan olarak görünürlük açık rızası (P2-06) — TASLAK, onay bekliyor ⏸
+Mentorlar gönüllüdür ve hangi saatlerde görüşebileceklerini kendileri belirler. Katılamayacaksan randevuyu zamanında iptal et. MezunPortal, mentorlara ve ilanlara ulaşmanı kolaylaştırır. İşe alım kararını işveren verir. Harici başvuru sayfasındaki koşulları başvurmadan önce incele.
 
-> **Durum:** metin taslaktır; hoca/hukuki onayı kullanıcıdadır (D28; `PILOT-LEGAL`). Özellik bayraksızdır ama ekranda metin “taslak” işaretlidir. Sürüm
-> `taslak-1` (`CURRENT_CONSENT_VERSIONS.JOB_SEEKER_VISIBILITY`); metin değişince sürüm artar.
+### Katkı puanı ve ödüller
 
-### Rıza tercihiniz
-Bu rıza **isteğe bağlıdır** ve istediğiniz an geri alınabilir. Vermezseniz platformu kullanmaya devam edersiniz; yalnız işe alım yapan mezunların sizi
-bulması çalışmaz.
+Puan, platformdaki uygun katkılar için verilir. Sahte hesap, görüşme veya referansla puan kazanmaya çalışma. Kurala aykırı kazanılan puan ve rozetler geri alınabilir. Bölüm ödülleri ayrıca değerlendirilir.
 
-### 1. Neyi paylaşırsınız
-“Staj arıyorum” dediğinizde, doğrulanmış ve işe alım yaptığını beyan eden **mezunlar** sizi bölümünüz, sınıfınız, seçtiğiniz ilgi alanları, hedef
-dönemiz ve profilinizdeki başlık satırınızla bulabilir. **Adınız, fotoğrafınız, e-posta ve telefonunuz görünmez.** Başlık satırınıza kişisel veri
-yazmamanızı öneririz; e-posta/telefon biçimindeki başlıklar gösterilmez.
+### Hesabı kapatmak ve destek
 
-### 2. İletişim
-Bir mezun sizinle iletişime geçmek isterse size bir **talep** gönderir; talebi siz onaylayana kadar kimliğiniz mezuna açılmaz. Onayladığınızda yalnız
-izin verdiğiniz alanlar paylaşılır; onayı istediğiniz an geri alabilirsiniz.
+Hesap ayarlarından hesabını silebilirsin. Silme ekranı dosyalarına, hesabına ve yayımlanmış katkılarına ne olacağını gösterir. Platformla ilgili sorular için mezunportal.iu@gmail.com adresini kullanabilirsin. [hukuk görüşü gerekir: Mentor tavsiyeleri, üçüncü taraf ilanları ve uyuşmazlıklarda işletenin sorumluluğunun sınırı.]
 
-### 3. Geri alma ve sayaç
-Rızanızı ya da görünürlüğü geri aldığınızda kartınız **hemen** aramalardan kalkar, bekleyen talepler kapanır ve kartınızın kimliği silinir. Kartınızın
-kaç kez gösterildiğini görürsünüz; **kimin baktığı tutulmaz.**
+[Kişisel verilerinin nasıl işlendiği aydınlatma metninde anlatılır.](#aydinlatma-metni)
 
-### 4. Veri sorumlusu ve iletişim
-Veri sorumlusu ve iletişim adresi aydınlatma metninde yazılıdır.
+## §4 Staj arayan olarak görünürlük açık rızası
 
-### Aydınlatma metnine ek (§1'e eklenecek)
-- **Amaç:** doğrulanmış mezunların staj arayan öğrencileri bulması. **Hukuki sebep:** açık rıza (KVKK m. 5/1).
-- **Alıcılar:** yalnız aynı üniversitedeki, doğrulanmış ve işe alım beyanı vermiş mezunlar; paylaşım beyaz listedir (bölüm, sınıf, ilgi alanı, dönem, başlık satırı).
-- **Saklama:** görünürlük kapanınca kart kimliği silinir; rıza kaydı hukuki kanıt olarak kalır (append-only).
-- **Kapsam dışı:** Veri sorumlusu ve iletişim adresi §1'de yazılıdır.
+Sürüm `taslak-2`. Hoca ve hukuk onayı bekleniyor.
 
+### Görünürlük tercihin
+
+Rıza verip “Staj arıyorum” ayarını açarsan aynı üniversitedeki doğrulanmış, işe alım yaptığını bildirmiş mezunlar aday kartını bulabilir. Rıza vermezsen bu mezunlara aday kartın gösterilmez. Diğer MezunPortal özelliklerini kullanabilirsin.
+
+### Mezunlara gösterilen bilgiler
+
+Kartta bölümün, sınıfın, ilgi alanların, seçtiğin staj dönemi ve uygunsa profil başlığın görünür. Adın, fotoğrafın, e-posta adresin ve telefonun kartta yer almaz. Başlığına kişisel bilgi yazma. Kartın kaç kez gösterildiğini görebilirsin. Kimin baktığı kaydedilmez.
+
+### İletişim talebi
+
+Mezun, kart üzerinden iletişim isteyebilir. Talebi onayladığında kimliğin ve talebe açtığın iletişim bilgileri o kişiye görünür. Böyle bir paylaşımı İletişim talepleri ekranından geri alabilirsin.
+
+### Görünürlüğü kapatmak
+
+Staj arıyorum ekranından görünürlüğü kapatabilir veya rızanı geri alabilirsin. Kart aramadan kalkar, kart kimliği silinir ve kart üzerinden gelen bekleyen talepler kapanır. Daha önce onayladığın iletişim taleplerini ayrıca yönetebilirsin.
+
+### Veri sorumlusu ve iletişim
+
+Veri sorumlusu ve iletişim adresi aydınlatma metninde yer alır.
 
 ## §5 Yılın Mezunu ödülünün kamuya açık doğrulaması (P2-01) — TASLAK, onay bekliyor ⏸
 
@@ -170,41 +166,41 @@ kamuya açık doğrulama sayfası kapanır. Metin hoca/üniversite ve hukuk onay
 
 Hikâyemin incelendikten ve ayın mezunu seçildikten sonra adım ve bölümümle birlikte yalnız bölümümün doğrulanmış üyelerine gösterilmesini isteğe bağlı olarak kabul ediyorum. Rızamı istediğim an geri alabilirim; geri aldığımda hikâyem ana sayfadan ve arşivden kaldırılır. Metin kullanıcı, hoca ve hukuk onayı bekleyen taslaktır.
 
-## §7 Faz 2 aydınlatma ekleri (P2-14) — TASLAK, onay bekliyor ⏸
+## §7 Faz 2 işleme faaliyetleri
 
-> `§1` aydınlatma metnine eklenecek yeni işleme amaçları. Sürüm `taslak-1`; hoca/hukuk onayı ve kalan köşeli alanlar (K-04, K-05) tamamlanınca metin sabitlenir.
+İlan, iletişim talebi, etkinlik, referans, bildirim ve takvim işlemlerinin özeti §1’de, dış takvim
+aktarımının ayrıntısı §2’dedir. Staj arayan öğrenciye ait görünürlük kararları §4 ve “Firma hesaplarına
+aday kartı görünürlüğü” bölümünde ayrı ayrı açıklanır. Kamuya açık ödül ve bölüm içi hikâye yayınına
+ilişkin ayrı metinler §5 ve §6’dadır.
 
-- **Mezun ilanları:** ilanı yazan doğrulanmış mezun/akademisyenin adı okuyuculara gösterilmez; başvuru ilandaki bağlantıdan ya da (seçilirse) iletişim talebiyle yapılır, ad yalnız talep onaylanınca
-  paylaşılır. Amaç: staj/iş fırsatlarını doğrulanmış topluluğa duyurmak. Hukuki sebep: sözleşmenin kurulması/ifası ve meşru menfaat.
-- **Referans:** mezunun öğrenciye referans olduğunu beyan etmesi, iki tarafın doğrulanmış ve önceden etkileşimi (onaylı iletişim talebi ya da tamamlanmış görüşme) olması şartıyla yönetici onayına
-  gider; yalnız puan hesabı ve kötüye kullanım kontrolü için işlenir. Hukuki sebep: meşru menfaat.
-- **Etkinlik katılımı:** katılım kodu/QR ile yapılan kayıt etkinlik puanı ve kötüye kullanım kontrolü (aynı ağdan çok katılım) için işlenir; ağ bilgisi etkinliğe bağlı özet olarak tutulur ve 30 gün sonra silinir, ham IP saklanmaz. Hukuki sebep: meşru menfaat.
-- **Aylık özet e-postası:** bölümün önceki aya ait toplu deneyim ve ilan özeti, kullanıcı bildirim tercihine göre gönderilir; her e-postada tek tıkla abonelikten çıkış bağlantısı vardır. Hukuki sebep: açık rıza (tercih).
-- **Okunmamış mesaj hatırlatması:** uygulama içi mesaj bir saatten uzun süre okunmazsa kişiye günde en çok bir e-posta gönderilir; e-postada mesaj içeriği ve gönderen adı yoktur, bildirim tercihinden kapatılabilir. Hukuki sebep: meşru menfaat.
-- **Takvim ve Meet daveti:** online randevuda Google Takvim davetine e-posta adresleri, etkinlik başlığındaki mentor ve öğrenci adları ile görüşme saati gider; bu `§2` yurt dışına aktarım rızasına bağlıdır; rıza yoksa davet oluşturulmaz, mentor bağlantıyı elle ekler.
-- **Şirket sayfası ve başvuru takvimi:** yayınlanmış deneyimlerden türetilen toplu özetler kişi bilgisi içermez. Üç farklı yazardan az olan gruplar gösterilmez.
-- **Mülakat tüyoları:** yayınlanmış deneyimlerden türetilen tüyolar şirket bazında tek tek ve anonim gösterilir. Tüyo yayını yazar bilgisi içermez.
+## Profil fotoğrafı görünürlüğü açık rızası
 
+Sürüm `taslak-2`. Hoca ve hukuk onayı bekleniyor.
 
-## Profil fotoğrafı görünürlüğü açık rızası — taslak-1 (Faz 2 eki)
+### Fotoğrafı kimler görür?
 
-Fotoğrafım platformdaki doğrulanmış üyelere görünsün. Yalnız benimle aynı üniversitedeki
-etkin ve doğrulanmış üyelere, profil ve kişi kartlarında gösterilmesini kabul ediyorum.
-Bu rıza uygulamayı kullanmak için zorunlu değildir. Fotoğraf kategorisi aydınlatma metninin
-“Kimlik ve iletişim” bölümündedir; yükleme ve görünürlük için bu ayrı rıza istenir.
+Rıza verir ve fotoğraf yüklersen fotoğrafın, profilinde ve kişi kartlarında seninle aynı üniversitedeki etkin ve doğrulanmış üyelere gösterilebilir. Rıza vermezsen profil fotoğrafı ekleyemezsin. Platformu fotoğrafsız kullanabilirsin.
 
-JPEG/PNG/WebP dosyamdan kare 512 ve 96 piksel WebP türevleri hazırlanır. Orijinal dosya,
-EXIF ve konum bilgileri saklanmaz; dış sağlayıcıya aktarılmaz. Rızamı Profilim → Profil
-fotoğrafı ekranından her an geri alabilirim; fotoğrafım hemen gizlenir ve iki dosya silinir.
-Hesabımı silince fotoğrafım da silinir; veri dökümüm iki türevi içerir. Uygunsuz fotoğraf
-kapsamlı yönetici tarafından gerekçeyle kaldırılabilir. Sürümün kanonik kaynağı
-`CURRENT_CONSENT_VERSIONS.PROFILE_PHOTO_VISIBILITY`; ekrandaki metin katalogdadır.
+### Fotoğraf nasıl saklanır?
 
-## Firma hesaplarına aday kartı görünürlüğü — TASLAK, onay bekliyor ⏸
+Yüklediğin JPEG, PNG veya WebP dosyasından 512 ve 96 piksel boyutunda iki kare WebP görsel hazırlanır. Özgün dosya ile konum gibi gömülü bilgiler saklanmaz. MezunPortal bu fotoğrafları bir dış işleme hizmetine göndermez. Kendi veri dökümünde iki boyutu da alabilirsin.
 
-Bu rıza isteğe bağlıdır ve mezunlara görünürlük rızasından ayrıdır. Onay verirseniz staj arayan
-olarak görünürlük ayarınız açıkken, onaylı firma hesapları üniversiteniz kapsamındaki anonim aday
-kartınızı ve eşik uygulanmış mentorluk destek özetinizi görebilir. Onaylı iletişim talebinden önce
-adınız, fotoğrafınız ve iletişim bilgileriniz firmaya açılmaz. Ayarlardan istediğiniz zaman geri
-alabilirsiniz; kartınız firma sonuçlarından hemen çıkar ve firmadan gelen bekleyen aday talepleri
-kapanır.
+### Rızanı geri al
+
+Profilim → Profil fotoğrafı ekranından rızanı geri alabilir veya fotoğrafını silebilirsin. Rızanı geri aldığında fotoğraf gizlenir ve dosyalar silinir. Depolama hatasında dosya temizliği yeniden denenir. Hesabını silersen fotoğrafın da silinir. Yetkili yönetici kurallara aykırı fotoğrafı gerekçesini yazarak kaldırabilir.
+
+## Firma hesaplarına aday kartı görünürlüğü
+
+Sürüm `taslak-2`. Hoca ve hukuk onayı bekleniyor.
+
+### Firma görünürlüğü için ayrı tercih
+
+Bu rıza isteğe bağlıdır ve mezunlara aday görünürlüğünden ayrıdır. “Staj arıyorum” ayarın ve mezunlara görünürlük rızan da açıksa, üniversiten için yetkilendirilmiş, onaylı firma hesapları aday kartını görebilir. Rıza vermezsen kartın firma aramalarına çıkmaz. Diğer özellikleri kullanabilirsin.
+
+### Firmaya gösterilen bilgiler
+
+Firma bölüm, sınıf, ilgi alanları, staj dönemi ve uygunsa profil başlığını görür. Tamamlanan görüşme sayısı ve yeterli sayıda farklı mentordan değerlendirme varsa destek özeti de gösterilir. Kartta adın, fotoğrafın, e-posta adresin ve telefonun yer almaz. Bir iletişim talebini onaylarsan kimliğin ve talebe açtığın iletişim bilgileri paylaşılır.
+
+### Firma görünürlüğünü kapatmak
+
+Staj arıyorum ekranından firma rızanı geri alabilirsin. Kartın firma sonuçlarından çıkar ve firmalardan gelen bekleyen aday talepleri kapanır. Daha önce onayladığın iletişim taleplerini İletişim talepleri ekranından ayrıca geri alabilirsin.

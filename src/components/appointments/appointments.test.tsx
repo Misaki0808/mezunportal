@@ -220,7 +220,9 @@ describe('slot seçici', () => {
     await user.click(screen.getByRole('radio', { name: '11:00 saatini seç' }));
     await user.click(screen.getByRole('button', { name: 'İsteği gönder' }));
     expect(
-      await screen.findByText(/aydınlatma metnini ve kullanım şartlarını onaylaman gerekiyor/),
+      await screen.findByText(
+        /aydınlatma metnini okuduğunu belirt ve kullanım şartlarını kabul et/,
+      ),
     ).toHaveAttribute('role', 'alert');
     expect(screen.getByRole('link', { name: 'Onay ekranına git' })).toHaveAttribute(
       'href',

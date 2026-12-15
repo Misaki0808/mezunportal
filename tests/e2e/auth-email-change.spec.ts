@@ -1,3 +1,4 @@
+import { requiredConsentBoxes } from './login';
 import { randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../src/generated/prisma/client';
@@ -66,7 +67,7 @@ test('yeni hesap iki adımlı e-posta değiştirir, oturumunu yeniler, çıkar v
     await signIn(email);
     await expect(page).toHaveURL(/\/onay(?:\?.*)?$/);
     await waitForHydratedForm(page, 'Seçimlerimi kaydet');
-    const consents = page.getByRole('checkbox', { name: 'Okudum ve onaylıyorum.', exact: true });
+    const consents = requiredConsentBoxes(page);
     await consents.nth(0).check();
     await consents.nth(1).check();
     await page.getByRole('button', { name: 'Seçimlerimi kaydet' }).click();

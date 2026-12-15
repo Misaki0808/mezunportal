@@ -114,7 +114,13 @@ export function ConsentForm({
               fields.current[d.documentType] = element;
             }}
             className="rounded-control border border-border px-3"
-            label={t(d.required ? 'accept' : 'optionalAccept')}
+            label={t(
+              d.documentType === 'PRIVACY_NOTICE'
+                ? 'noticeRead'
+                : d.required
+                  ? 'accept'
+                  : 'optionalAccept',
+            )}
             checked={!!choices[d.documentType]}
             disabled={form.busy}
             onChange={(e) => {
@@ -130,7 +136,7 @@ export function ConsentForm({
           {!d.required && <p className="text-base text-fg-muted">{t('optionalHint')}</p>}
           {missing.includes(d.documentType) && (
             <p id={`${d.documentType}-error`} role="alert" className="text-base text-danger">
-              {t('requiredError')}
+              {t(d.documentType === 'PRIVACY_NOTICE' ? 'noticeRequiredError' : 'requiredError')}
             </p>
           )}
           <p className="text-sm text-fg-muted">{t('version', { version: d.currentVersion })}</p>

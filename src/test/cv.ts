@@ -1,3 +1,4 @@
+import { CURRENT_CONSENT_VERSIONS } from '@/contracts/privacy';
 import type { CvDeps, Tx } from '@/server/services/cv-shared';
 import type { PrismaClient } from '@/generated/prisma/client';
 import { createFakeLlm, type FakeLlm } from '@/server/external/llm/fake';
@@ -18,7 +19,7 @@ export async function grantTransferConsent(
     data: {
       userId,
       documentType: 'CROSS_BORDER_TRANSFER',
-      version: options.version ?? 'taslak-1',
+      version: options.version ?? CURRENT_CONSENT_VERSIONS.CROSS_BORDER_TRANSFER,
       granted: options.granted ?? true,
     },
   });
