@@ -39,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Tarayıcı çubuğu rengi görünüm tercihini izler (kart 383): elle seçimde seçilen temanın rengi, `system` iken cihazın
- * ayarına göre iki etiket. Çerez geçersizse `system`.
+ * ayarına göre iki etiket. Çerez yoksa ya da geçersizse varsayılan tema (koyu) rengi.
  */
 export async function generateViewport(): Promise<Viewport> {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
@@ -60,7 +60,7 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   const locale = await getLocale();
-  // Görünüm tercihi çerezden; ilk boyamada doğru tema (yanıp sönme yok, betik gerekmez). Bozuk/boş çerez `system`.
+  // Görünüm tercihi çerezden; ilk boyamada doğru tema (yanıp sönme yok, betik gerekmez). Çerez yoksa ya da bozuksa varsayılan (koyu).
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   let sessionUnavailable = false;
   try {

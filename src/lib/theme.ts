@@ -1,19 +1,20 @@
 /**
- * Görünüm (tema) tercihi: üç durum. `system` (varsayılan) cihazın `prefers-color-scheme` ayarını izler,
- * `light` ve `dark` onu ezer. Tercih yalnız tarayıcıdaki `theme` çerezindedir (httpOnly değil, 1 yıl);
- * sunucu `<html data-theme>`'yi bu çerezden yazar, böylece ilk boyama doğru temayla gelir (yanıp sönme yok).
+ * Görünüm (tema) tercihi: üç durum. `dark` varsayılandır (kullanıcı kararı, 15 Aralık): çerez yoksa ya da bozuksa site koyu
+ * açılır. `system` cihazın `prefers-color-scheme` ayarını izler, `light` açık temayı zorlar; ikisi de yalnız kişi seçerse
+ * çerezde durur. Tercih yalnız tarayıcıdaki `theme` çerezindedir (httpOnly değil, 1 yıl); sunucu `<html data-theme>`'yi bu
+ * çerezden (yoksa varsayılandan) yazar, böylece ilk boyama doğru temayla gelir (yanıp sönme yok).
  * Veritabanına yazılmaz, kişisel veri taşımaz.
  */
 export const THEME_COOKIE = 'theme';
 export const THEMES = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
-export const DEFAULT_THEME: Theme = 'system';
+export const DEFAULT_THEME: Theme = 'dark';
 export const THEME_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
 /** Tarayıcı çubuğu rengi (`<meta name="theme-color">`): açık temada ana renk, koyu temada koyu zemin. */
 export const THEME_BROWSER_COLORS = { light: '#5b5bf6', dark: '#0e1a38' } as const;
 
-/** Çerez değerini tema yapar; bilinmeyen, boş ya da bozuk değer `system` olur (sessiz geri dönüş). */
+/** Çerez değerini tema yapar; bilinmeyen, boş ya da bozuk değer varsayılan temayı (koyu) verir (sessiz geri dönüş). */
 export function parseTheme(value: string | null | undefined): Theme {
   return THEMES.find((theme) => theme === value) ?? DEFAULT_THEME;
 }

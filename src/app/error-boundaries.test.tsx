@@ -41,6 +41,13 @@ it('kök hata sağlayıcı olmadan Türkçe belge, marka ve geri dönüş bağla
   expect(document.body.textContent).not.toContain(error.message);
 });
 
+it('kök hata ekranı çerez okunmadan önce de varsayılan (koyu) temayla başlar', () => {
+  // Efektler çalışmadan çizilen ilk işaretleme: açık cihazda bile önce açık, sonra koyu yanıp sönmesin.
+  expect(renderToStaticMarkup(<GlobalError error={error} reset={vi.fn()} />)).toContain(
+    '<html lang="tr" data-theme="dark">',
+  );
+});
+
 it('kök hata ekranı görünüm tercihini çerezden uygular (sunucu data-theme yazmaz; kart 383)', async () => {
   // Ham `createRoot` kullanılır (tam belge çizilir): act ortamı bu testte açıkça açılır.
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -49,7 +56,9 @@ it('kök hata ekranı görünüm tercihini çerezden uygular (sunucu data-theme 
     for (const [cookie, expected] of [
       ['theme=dark', 'dark'],
       ['theme=light', 'light'],
-      ['theme=bozuk', 'system'],
+      ['theme=system', 'system'],
+      ['theme=bozuk', 'dark'],
+      ['theme=; Path=/; Max-Age=0', 'dark'],
     ] as const) {
       document.cookie = cookie;
       document.documentElement.removeAttribute('data-theme');
