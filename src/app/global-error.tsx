@@ -1,11 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { BrandLogo } from '@/components/brand/logo';
-import { DEFAULT_THEME, readThemeFromCookieHeader } from '@/lib/theme';
+import { DEFAULT_THEME, THEMES, THEME_COOKIE, readThemeFromCookieHeader } from '@/lib/theme';
 import messages from '../../messages/tr.json';
 import './globals.css';
+
+// Kök hata belgesi sunucudan gelirse bu sabit betik, gövde çizilmeden önce çalışır.
+const themeBeforePaint = `(() => {
+  for (const part of document.cookie.split(';')) {
+    const at = part.indexOf('=');
+    if (at < 0 || part.slice(0, at).trim() !== ${JSON.stringify(THEME_COOKIE)}) continue;
+    const theme = part.slice(at + 1).trim();
+    if (${JSON.stringify(THEMES)}.includes(theme)) document.documentElement.dataset.theme = theme;
+    break;
+  }
+})();`;
 
 export default function GlobalError({
   reset,
@@ -14,13 +25,15 @@ export default function GlobalError({
   reset: () => void;
 }) {
   const t = messages.errorBoundary;
-  // Bu ekran kök düzenin yerine geçer (sunucu `data-theme` yazmaz): ilk boyama varsayılan temayla (koyu) başlar, görünüm
-  // tercihi çerezden burada uygulanır.
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', readThemeFromCookieHeader(document.cookie));
-  }, []);
+  // Next.js bu ekranı tarayıcıda kurduğunda belge ilk render'da çerezdeki temayı alır.
+  const [theme] = useState(() =>
+    typeof document === 'undefined' ? DEFAULT_THEME : readThemeFromCookieHeader(document.cookie),
+  );
   return (
-    <html lang="tr" data-theme={DEFAULT_THEME}>
+    <html lang="tr" data-theme={theme} suppressHydrationWarning>
+      <head>
+        <script>{themeBeforePaint}</script>
+      </head>
       <body>
         <header className="border-b border-border px-5 py-4">
           <Link

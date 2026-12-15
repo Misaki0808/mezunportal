@@ -1618,7 +1618,8 @@ kullanıcı) ya da çerez bozukken site cihaz ayarına bakmadan koyu açılır; 
 - Yalnız varsayılan değişti: Açık ve Sistem seçimi çerezde kalır ve saygı görür, geçiş düğmesi ve `/hesap` seçimi aynıdır.
   Çerezsiz kişide `/hesap` “Koyu”yu seçili gösterir. Çerez yalnız kişi seçince yazılır; yeni çerez ya da veri yok.
 - İlk boyama doğru kalır: sunucu çerezsizken de `data-theme="dark"` yazar, tarayıcı çubuğu rengi (`theme-color`) ve ana ekrana
-  eklenen uygulamanın açılış ekranı (`manifest`) koyu renkle gelir. Kök hata ekranı çerez okunana kadar koyu başlar.
+  eklenen uygulamanın açılış ekranı (`manifest`) koyu renkle gelir. Kök hata ekranı ayrı belge kurar. Tarayıcı bu ekranı
+  ilk kez çizerken çerezi okur. Sunucudan gelen hata belgesinde sabit başlık betiği seçimi gövde çizilmeden uygular (kart 681).
 - Bırakılan yol: varsayılan Sistem kalıp yalnız cihazı koyu olanlara koyu açmak (önceki davranış); kullanıcı cihaz ayarından
   bağımsız koyu istediği için seçilmedi. Mevcut kullanıcıların kayıtlı çerezine dokunulmaz.
 - Test bağlamı `system` çerezi taşır (`tests/e2e/fixture.ts`): açık/koyu ekranı cihaz temasıyla ölçen spec'ler eskisi gibi

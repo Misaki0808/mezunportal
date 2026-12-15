@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
+import { runInNewContext } from 'node:vm';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
@@ -41,34 +40,44 @@ it('kök hata sağlayıcı olmadan Türkçe belge, marka ve geri dönüş bağla
   expect(document.body.textContent).not.toContain(error.message);
 });
 
-it('kök hata ekranı çerez okunmadan önce de varsayılan (koyu) temayla başlar', () => {
-  // Efektler çalışmadan çizilen ilk işaretleme: açık cihazda bile önce açık, sonra koyu yanıp sönmesin.
-  expect(renderToStaticMarkup(<GlobalError error={error} reset={vi.fn()} />)).toContain(
-    '<html lang="tr" data-theme="dark">',
-  );
-});
+const themeCases = [
+  ['theme=light', 'light'],
+  ['theme=system', 'system'],
+  ['theme=dark', 'dark'],
+  ['theme=bozuk', 'dark'],
+  [null, 'dark'],
+] as const;
 
-it('kök hata ekranı görünüm tercihini çerezden uygular (sunucu data-theme yazmaz; kart 383)', async () => {
-  // Ham `createRoot` kullanılır (tam belge çizilir): act ortamı bu testte açıkça açılır.
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  const root = createRoot(document);
+function serverErrorMarkup() {
+  vi.stubGlobal('document', undefined);
   try {
-    for (const [cookie, expected] of [
-      ['theme=dark', 'dark'],
-      ['theme=light', 'light'],
-      ['theme=system', 'system'],
-      ['theme=bozuk', 'dark'],
-      ['theme=; Path=/; Max-Age=0', 'dark'],
-    ] as const) {
-      document.cookie = cookie;
-      document.documentElement.removeAttribute('data-theme');
-      await act(async () => root.render(<GlobalError error={error} reset={vi.fn()} />));
-      expect(document.documentElement.getAttribute('data-theme')).toBe(expected);
-      await act(async () => root.render(null));
-    }
+    return renderToStaticMarkup(<GlobalError error={error} reset={vi.fn()} />);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+}
+
+it.each(themeCases)('tarayıcıdaki ilk kök hata işaretlemesi (%s): %s', (cookie, theme) => {
+  document.cookie = 'theme=; Path=/; Max-Age=0';
+  if (cookie) document.cookie = cookie;
+  try {
+    const markup = renderToStaticMarkup(<GlobalError error={error} reset={vi.fn()} />);
+    expect(markup).toContain(`<html lang="tr" data-theme="${theme}">`);
   } finally {
     document.cookie = 'theme=; Path=/; Max-Age=0';
-    document.documentElement.removeAttribute('data-theme');
-    root.unmount();
   }
 });
+
+it.each(themeCases)(
+  'sunucu hata belgesinde ilk betik (%s) gövde okunmadan uygular: %s',
+  (cookie, theme) => {
+    const markup = serverErrorMarkup();
+    expect(markup).toContain('<html lang="tr" data-theme="dark">');
+    const parsed = new DOMParser().parseFromString(markup, 'text/html');
+    const script = parsed.head.querySelector('script')?.textContent ?? '';
+    runInNewContext(script, {
+      document: { cookie: cookie ?? '', documentElement: parsed.documentElement },
+    });
+    expect(parsed.documentElement.dataset.theme).toBe(theme);
+  },
+);
