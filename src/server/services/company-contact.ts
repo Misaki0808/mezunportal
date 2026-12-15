@@ -15,6 +15,7 @@ import { requestableFieldsOf } from './contactRequest';
 import { seekerCardFromRow } from './job-seekers';
 import { stageNotification } from './notification-intent';
 import { consumeRateLimit, RATE_LIMITS } from './rateLimit';
+import { hasRequestBlock, lockRequestParticipants } from './request-block';
 
 type Company = { userId: string; account: { id: string; departmentId: string } };
 const unavailable = { canRequest: false, title: null, fields: [] } as const;
@@ -76,7 +77,13 @@ export async function previewCompanyContact(
   await consumeRateLimit(tx, RATE_LIMITS.contactPreview, company.userId, now);
   const target = await resolveTarget(tx, company, input, now);
   const fields = await requestableFieldsOf(tx, target?.id ?? company.userId, now);
-  if (!target || target.id === company.userId || fields.length === 0) return unavailable;
+  if (
+    !target ||
+    target.id === company.userId ||
+    fields.length === 0 ||
+    (await hasRequestBlock(tx, company.userId, target.id))
+  )
+    return unavailable;
   return companyContactPreviewSchema.parse({ canRequest: true, title: target.title, fields });
 }
 
@@ -89,6 +96,9 @@ export async function sendCompanyContact(
   const parsed = companyContactSchema.parse(input);
   const target = await resolveTarget(tx, company, parsed.target, now);
   if (!target || target.id === company.userId) throw codedNotFound('RESOURCE_NOT_FOUND');
+  await lockRequestParticipants(tx, company.userId, target.id);
+  if (await hasRequestBlock(tx, company.userId, target.id))
+    throw codedNotFound('RESOURCE_NOT_FOUND');
   const allowed = await requestableFieldsOf(tx, target.id, now);
   if (parsed.fields.some((field) => !allowed.includes(field)))
     throw codedValidation('CONTACT_FIELD_NOT_REQUESTABLE');

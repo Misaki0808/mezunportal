@@ -340,15 +340,17 @@ function AlumniDirectoryContent({
                     {t('graduated', { year: item.graduationYear })}
                   </p>
                 )}
-                <div className="mt-auto pt-5">
-                  <Link
-                    className={buttonClasses({ fullWidth: true })}
-                    aria-label={t('contactLabel', { name: item.name })}
-                    href={withReturnPath(`/iletisim-iste/${item.userId}`, returnTo)}
-                  >
-                    {t('contact')}
-                  </Link>
-                </div>
+                {item.canRequestContact !== false && (
+                  <div className="mt-auto pt-5">
+                    <Link
+                      className={buttonClasses({ fullWidth: true })}
+                      aria-label={t('contactLabel', { name: item.name })}
+                      href={withReturnPath(`/iletisim-iste/${item.userId}`, returnTo)}
+                    >
+                      {t('contact')}
+                    </Link>
+                  </div>
+                )}
               </article>
             ))}
           </div>

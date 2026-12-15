@@ -9,6 +9,7 @@ import { errorForDenyReason } from '../permissions/guards';
 import { evaluateAccess } from '../rules/authorization';
 import { normalizeName } from '../rules/dictionary';
 import { notSuspended } from './mentor-directory';
+import { blockedRequestTargets } from './request-block';
 import { skillTagIdentity } from './profile-skills';
 import { viewerUniversityIds } from './search';
 
@@ -128,10 +129,12 @@ export async function searchAlumni(
       })
     : [];
   const rows = pageIds.flatMap((id) => found.filter((row) => row.id === id));
+  const blocked = await blockedRequestTargets(db, actor.userId, pageIds);
   return {
     items: rows.map((row) => ({
       userId: row.id,
       name: row.name,
+      ...(blocked.has(row.id) ? { canRequestContact: false } : {}),
       graduationYear: row.memberships[0]?.graduationYear ?? null,
       position: row.positions[0]
         ? {

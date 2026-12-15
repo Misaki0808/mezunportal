@@ -202,6 +202,27 @@ describe('P2-06 sızıntı: kart beyaz listedir, kimlik izi yoktur', () => {
     expect(refsOf(filtered)).not.toContain(student.ref);
   });
 
+  it('opak aday kartı engelde talepten düşer ve kaldırılınca yazılabilir', async () => {
+    const target = await makeStudent();
+    const viewer = await makeAlumnus();
+    const ref = target.ref!;
+    const block = { blockerId: target.userId, blockedId: viewer };
+    await db.messageBlock.create({ data: block });
+    const before = await db.inAppNotification.count({ where: { userId: target.userId } });
+    const intents = await db.notificationIntent.count({ where: { userId: target.userId } });
+    expect(await previewSeekerContact(deps, viewer, { ref })).toMatchObject({ canRequest: false });
+    await expect(
+      requestSeekerContact(deps, viewer, { ref, fields: ['EMAIL'] }),
+    ).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND' });
+    expect(await db.contactRequest.count({ where: { requesterId: viewer } })).toBe(0);
+    expect(await db.inAppNotification.count({ where: { userId: target.userId } })).toBe(before);
+    expect(await db.notificationIntent.count({ where: { userId: target.userId } })).toBe(intents);
+    await db.messageBlock.delete({ where: { blockerId_blockedId: block } });
+    await expect(
+      requestSeekerContact(deps, viewer, { ref, fields: ['EMAIL'] }),
+    ).resolves.toMatchObject({ status: 'PENDING' });
+  });
+
   it('önizleme ve talep yanıtı da adı/kimliği taşımaz; talep edene giden listede onaydan önce hedef yoktur', async () => {
     const student = await makeStudent();
     const alumnus = await makeAlumnus();

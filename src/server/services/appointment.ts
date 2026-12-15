@@ -1,4 +1,5 @@
 import 'server-only';
+import { hasRequestBlock } from './request-block';
 import { requestedStudentSummary } from './feedback-summary';
 import { photoSources } from './photo-presentation';
 import { emitEvent } from './event';
@@ -485,7 +486,8 @@ export async function setMentorActive(
 // ---------------------------------------------------------------------------------------------
 
 async function loadVisibleMentor(tx: Tx, actor: Actor, mentorId: string, now: Date) {
-  if (mentorId === actor.userId) throw codedNotFound('RESOURCE_NOT_FOUND');
+  if (mentorId === actor.userId || (await hasRequestBlock(tx, actor.userId, mentorId)))
+    throw codedNotFound('RESOURCE_NOT_FOUND');
   const universityIds = await viewerUniversityIds(tx as unknown as PrismaClient, actor);
   const mentor = await tx.mentorProfile.findFirst({
     where: { ...visibleMentorWhere(universityIds, actor.userId, {}, now), userId: mentorId },

@@ -13,6 +13,7 @@ import {
 } from '@/test/fixtures';
 import {
   listReferralCandidates,
+  listMyReferrals,
   proposeReferral,
   respondReferral,
   reviewReferral,
@@ -80,10 +81,17 @@ it('yalnız onaylı iletişimdeki doğrulanmış ve aynı üniversitedeki öğre
     organizationName: 'Kurum',
   }).catch((e: unknown) => e);
   expect(isCodedError(failure) && failure.code).toBe('REFERRAL_NOT_ELIGIBLE');
-  const result = await proposeReferral({ db }, alumnus, {
-    studentId: student,
-    organizationName: 'Kurum',
+  const input = { studentId: student, organizationName: 'Kurum' };
+  const block = { blockerId: student, blockedId: alumnus };
+  await db.messageBlock.create({ data: block });
+  expect((await listReferralCandidates({ db }, alumnus, {})).students).toEqual([]);
+  await expect(proposeReferral({ db }, alumnus, input)).rejects.toMatchObject({
+    code: 'REFERRAL_NOT_ELIGIBLE',
   });
+  expect(await db.referralClaim.count({ where: { alumnusId: alumnus } })).toBe(0);
+  expect(await db.inAppNotification.count({ where: { userId: student } })).toBe(0);
+  await db.messageBlock.delete({ where: { blockerId_blockedId: block } });
+  const result = await proposeReferral({ db }, alumnus, input);
   expect(result.status).toBe('PROPOSED');
   await grantRequiredConsents(db, student);
   const denied = await respondReferral({ db }, student, {
@@ -190,7 +198,25 @@ it('üçlü onay ve kabul sırasını, yönetici kapsamını ve iptalde puan ger
     points: 20,
     status: 'PENDING',
   });
-  await proposeReferralAcceptance(deps, student, { referralId: claim.referralId });
+  const acceptance = { referralId: claim.referralId };
+  const block = { blockerId: alumni, blockedId: student };
+  await db.messageBlock.create({ data: block });
+  const notifications = await db.inAppNotification.count({ where: { userId: alumni } });
+  const intents = await db.notificationIntent.count({ where: { userId: alumni } });
+  expect((await listMyReferrals(deps, student, { limit: 10 })).items).toEqual([
+    expect.objectContaining({ id: claim.referralId, canProposeAcceptance: false }),
+  ]);
+  await expect(proposeReferralAcceptance(deps, student, acceptance)).rejects.toMatchObject({
+    code: 'RESOURCE_NOT_FOUND',
+  });
+  expect(await db.referralClaim.findUnique({ where: { id: claim.referralId } })).toMatchObject({
+    status: 'APPROVED',
+    acceptanceProposedAt: null,
+  });
+  expect(await db.inAppNotification.count({ where: { userId: alumni } })).toBe(notifications);
+  expect(await db.notificationIntent.count({ where: { userId: alumni } })).toBe(intents);
+  await db.messageBlock.delete({ where: { blockerId_blockedId: block } });
+  await proposeReferralAcceptance(deps, student, acceptance);
   expect(await code(reviewReferral(deps, admin, { ...review, stage: 'ACCEPTANCE' }))).toBe(
     'REFERRAL_INVALID_STATE',
   );

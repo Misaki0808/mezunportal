@@ -476,7 +476,7 @@ export function ReferralList({
                     {row.decisionReason ?? row.acceptanceReason}
                   </p>
                 )}
-                {student && row.status === 'APPROVED' && (
+                {student && row.status === 'APPROVED' && row.canProposeAcceptance !== false && (
                   <div className="mt-4">
                     <Field
                       label={t('acceptanceNote')}

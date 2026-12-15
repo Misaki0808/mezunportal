@@ -403,6 +403,11 @@ describe('öğrenci mentor (kart 572)', () => {
     const chosen = await mentorWith();
     await saveAvailability(h.deps, chosen, wedRules);
     expect(await ranked()).toContain(chosen);
+    const block = { blockerId: chosen, blockedId: viewer };
+    await db.messageBlock.create({ data: block });
+    expect(await ranked()).not.toContain(chosen);
+    await db.messageBlock.delete({ where: { blockerId_blockedId: block } });
+    expect(await ranked()).toContain(chosen);
   });
 
   it('süresi dolmuş istekler ilk sayfayı doldurup geçerli isteği dışarı itemez, sayaca girmez', async () => {
@@ -2002,4 +2007,33 @@ describe('aynı kişi iki rolde (kart 649)', () => {
     );
     expect(statuses.sort()).toEqual(['CONFIRMED', 'REQUESTED']);
   });
+});
+
+it('engel randevu slotunu ve kaydı kapatır, engel kalkınca aynı saat alınabilir', async () => {
+  const menteeId = await person('STUDENT');
+  const mentorId = await mentorWith();
+  const h = harness();
+  const block = { blockerId: mentorId, blockedId: menteeId };
+  await db.messageBlock.create({ data: block });
+  await expect(listSlots(h.deps, menteeId, { mentorId })).rejects.toMatchObject({
+    code: 'RESOURCE_NOT_FOUND',
+  });
+  await expect(ask(h, menteeId, mentorId)).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND' });
+  expect(await db.appointment.count({ where: { menteeId, mentorId } })).toBe(0);
+  expect(await db.inAppNotification.count({ where: { userId: mentorId } })).toBe(0);
+  expect(await db.notificationIntent.count({ where: { userId: mentorId } })).toBe(0);
+  const viewer = (await loadActor(db, menteeId, NOW))!;
+  const directory = await searchMentors(h.deps, viewer, {
+    onlyAvailable: false,
+    page: 1,
+    pageSize: 12,
+  });
+  const card = directory.items.find((item) => item.userId === mentorId);
+  expect(card).toMatchObject({
+    nextSlotAt: null,
+    acceptsContactRequests: false,
+    acceptsMessages: false,
+  });
+  await db.messageBlock.delete({ where: { blockerId_blockedId: block } });
+  await expect(ask(h, menteeId, mentorId)).resolves.toMatchObject({ status: 'REQUESTED' });
 });

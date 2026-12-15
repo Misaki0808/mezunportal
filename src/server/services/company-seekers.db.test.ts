@@ -152,6 +152,20 @@ it('firma yalnız ayrı rızalı adayları görür; talepte şirket görünür, 
   expect(JSON.stringify(summarized)).not.toContain(firstMentor);
   expect(JSON.stringify(summarized)).not.toContain(secondMentor);
   const target = { kind: 'SEEKER' as const, ref: allowed.ref };
+  const block = { blockerId: allowed.id, blockedId: userId };
+  await db.messageBlock.create({ data: block });
+  const notifications = await db.inAppNotification.count({ where: { userId: allowed.id } });
+  const intents = await db.notificationIntent.count({ where: { userId: allowed.id } });
+  expect(await db.$transaction((tx) => previewCompanyContact(tx, company, target))).toMatchObject({
+    canRequest: false,
+  });
+  await expect(
+    db.$transaction((tx) => sendCompanyContact(tx, company, { target, fields: ['EMAIL'] })),
+  ).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND' });
+  expect(await db.contactRequest.count({ where: { requesterId: userId } })).toBe(0);
+  expect(await db.inAppNotification.count({ where: { userId: allowed.id } })).toBe(notifications);
+  expect(await db.notificationIntent.count({ where: { userId: allowed.id } })).toBe(intents);
+  await db.messageBlock.delete({ where: { blockerId_blockedId: block } });
   expect(await db.$transaction((tx) => previewCompanyContact(tx, company, target))).toMatchObject({
     canRequest: true,
   });

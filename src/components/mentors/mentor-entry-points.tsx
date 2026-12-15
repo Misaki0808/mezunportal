@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 import type { MentorEntryPoints as EntryPoints } from '@/contracts/mentor-directory';
 import { shortDayLabel, timeLabel } from '@/components/appointments/time';
@@ -21,17 +22,34 @@ export function MentorEntryPoints({
   entry,
   cvAvailability = null,
   messageFirst = false,
+  messageAction,
 }: {
   userId: string;
   entry: EntryPoints;
   cvAvailability?: CvReviewAvailability | null;
   /** Açık saat yokken sayfadaki "Mesaj gönder" birincildir; iletişim isteği ikincile iner. */
   messageFirst?: boolean;
+  messageAction?: ReactNode;
 }) {
   const t = useTranslations('mentors.entry');
   const card = useTranslations('mentors.card');
   // Mentor değilse bölüm hiç çizilmez (varlık/rol ayrımı sızmaz).
-  if (entry.contact.reason === 'NOT_MENTOR' || entry.contact.reason === 'SELF') return null;
+  if (entry.contact.reason === 'NOT_MENTOR' || entry.contact.reason === 'SELF')
+    return messageAction ?? null;
+  const contactLink = entry.contact.available && (
+    <Link
+      className={buttonClasses({
+        variant:
+          entry.openRequestId || entry.appointment.available || messageFirst
+            ? 'secondary'
+            : 'primary',
+        fullWidth: !messageAction,
+      })}
+      href={withReturnPath(`/iletisim-iste/${userId}`, `/uye/${userId}`)}
+    >
+      {t('contact')}
+    </Link>
+  );
   const blocked = [
     entry.appointment.available ? null : ['appointment', entry.appointment.reason],
     cvAvailability || entry.cvReview.available ? null : ['cv', entry.cvReview.reason],
@@ -47,6 +65,15 @@ export function MentorEntryPoints({
       <h2 id="entry-title" className="text-lg font-semibold text-fg">
         {t('title')}
       </h2>
+      {messageAction && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {messageAction}
+            {contactLink}
+          </div>
+          {contactLink && <p className="text-sm text-fg-muted">{t('contactPurpose')}</p>}
+        </>
+      )}
       {/* Tek birincil eylem: bekleyen talep, yoksa "Randevu iste", o da yoksa (açık olan) iletişim isteği. */}
       {entry.appointment.available && entry.nextSlotAt && (
         <p className="text-sm text-fg">
@@ -74,18 +101,7 @@ export function MentorEntryPoints({
         )
       )}
       {entry.contact.available ? (
-        <Link
-          className={buttonClasses({
-            variant:
-              entry.openRequestId || entry.appointment.available || messageFirst
-                ? 'secondary'
-                : 'primary',
-            fullWidth: true,
-          })}
-          href={withReturnPath(`/iletisim-iste/${userId}`, `/uye/${userId}`)}
-        >
-          {t('contact')}
-        </Link>
+        !messageAction && contactLink
       ) : (
         <p className="text-base text-fg-muted">
           {entry.contact.reason ? t(`reasons.${entry.contact.reason}`) : t('contactBlocked')}

@@ -77,11 +77,19 @@ function conditions(q: SeekerQuery, extra: Prisma.Sql[] = []): Prisma.Sql {
     ORDER BY c."createdAt" DESC, c."granted" ASC, c."id" DESC
     LIMIT 1
   ) IS TRUE`);
-  if (!q.keepOpenRequests)
-    where.push(Prisma.sql`NOT EXISTS (
-      SELECT 1 FROM "ContactRequest" r
-      WHERE r."requesterId" = ${q.viewerId} AND r."targetId" = p."userId" AND r."source" = 'SEEKER_PROFILE' AND r."status" IN ('PENDING', 'APPROVED')
-    )`);
+  if (!q.keepOpenRequests) {
+    where.push(
+      Prisma.sql`NOT EXISTS (
+        SELECT 1 FROM "ContactRequest" r
+        WHERE r."requesterId" = ${q.viewerId} AND r."targetId" = p."userId" AND r."source" = 'SEEKER_PROFILE' AND r."status" IN ('PENDING', 'APPROVED')
+      )`,
+      Prisma.sql`NOT EXISTS (
+        SELECT 1 FROM "MessageBlock" b
+        WHERE (b."blockerId" = ${q.viewerId} AND b."blockedId" = p."userId")
+           OR (b."blockedId" = ${q.viewerId} AND b."blockerId" = p."userId")
+      )`,
+    );
+  }
   if (q.termYear !== undefined) where.push(Prisma.sql`p."seekingTermYear" = ${q.termYear}`);
   if (q.termSeason !== undefined)
     where.push(Prisma.sql`p."seekingTermSeason" = ${q.termSeason}::"TermSeason"`);

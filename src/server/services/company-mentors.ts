@@ -3,6 +3,7 @@ import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { codedNotFound } from '@/lib/errors';
 import { mentorRatings } from './feedback-summary';
 import { visibleMentorWhere } from './mentor-directory';
+import { withoutRequestBlock } from './request-block';
 
 /** Firmaya yalnız kendi üniversitesindeki, dizinde ve firma sıralamasında görünür mentorlar döner. */
 export async function companyMentorRanking(
@@ -16,7 +17,12 @@ export async function companyMentorRanking(
   });
   if (!department) throw codedNotFound('RESOURCE_NOT_FOUND');
   const now = new Date();
-  const visible = visibleMentorWhere([department.faculty.universityId], companyUserId, {}, now);
+  const visible = {
+    AND: [
+      visibleMentorWhere([department.faculty.universityId], companyUserId, {}, now),
+      { user: withoutRequestBlock(companyUserId) },
+    ],
+  };
   const candidates = await db.mentorProfile.findMany({
     where: { ...visible, companyRankingVisible: true },
     select: { userId: true },

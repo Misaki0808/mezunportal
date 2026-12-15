@@ -1609,3 +1609,11 @@ Katılma bağlantısı onaydan görüşmenin bitişine kadar görünür. Bitiş 
 onaylı kalsa da ayrıntı görüşmenin bittiğini gösterir. Geri bildirim formu mevcut bir saatlik bekleme
 sonunda açılır. Yeni istek için aynı mentorun hâlâ talebe açık ve danışana uygun bir saati olması gerekir.
 Kapanan görüşmenin yeni istek eylemi telefonda alt gezinmenin üstünde durur.
+
+
+## 2026-12-15 · Kişiden kişiye isteklerde engel (kart 671)
+
+İki yöndeki engel mesajın yanı sıra profil, ilan, aday ve firma kaynaklı iletişim taleplerini, CV incelemesini,
+randevuyu ve referans tekliflerini kapsar. Yeni istek ve bildirim yazılmadan önce engel kontrolü, engelleme işlemiyle
+aynı kullanıcı satırı kilitlerinde sıralanır. Erişilemeyen hedefin genel sonucu kullanılır. Var olan taleplerin durum
+geçişleri için ayrıca ürün kararı gerekir.

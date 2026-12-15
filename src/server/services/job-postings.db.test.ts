@@ -1327,6 +1327,27 @@ describe('ilan üzerinden iletişim (D7)', () => {
     requestableFields: [],
   };
 
+  it('ilan eylemi yazarı tanıtmadan engeli uygular; kaldırılınca istek gider', async () => {
+    const w = await world();
+    const jobPostingId = await contactPosting(w);
+    const input = { jobPostingId, fields: ['EMAIL'] as const };
+    const block = { blockerId: w.academic, blockedId: w.student };
+    await db.messageBlock.create({ data: block });
+    const before = await db.inAppNotification.count({ where: { userId: w.academic } });
+    const intents = await db.notificationIntent.count({ where: { userId: w.academic } });
+    expect(await previewJobPostingContact(deps, w.student, { jobPostingId })).toEqual(generic);
+    await expect(
+      requestJobPostingContact(deps, w.student, { ...input, fields: [...input.fields] }),
+    ).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND' });
+    expect(await db.contactRequest.count({ where: { jobPostingId } })).toBe(0);
+    expect(await db.inAppNotification.count({ where: { userId: w.academic } })).toBe(before);
+    expect(await db.notificationIntent.count({ where: { userId: w.academic } })).toBe(intents);
+    await db.messageBlock.delete({ where: { blockerId_blockedId: block } });
+    await expect(
+      requestJobPostingContact(deps, w.student, { ...input, fields: [...input.fields] }),
+    ).resolves.toMatchObject({ status: 'PENDING' });
+  });
+
   it('önizleme ilan başlığı/kurum ve açık alanları verir; yazar adı/kimliği yoktur', async () => {
     const w = await world();
     const id = await contactPosting(w);
