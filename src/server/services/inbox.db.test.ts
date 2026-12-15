@@ -130,18 +130,19 @@ describe('uygulama içi kutu: okuma yetkisi ve sızıntı', () => {
 
     const pageA = await listMyInbox(deps, a);
     expect(pageA.groups.map((g) => [g.kind, g.count])).toEqual([['contact', 2]]);
-    expect(pageA.unread).toBe(2);
+    expect(pageA.unread).toBe(1); // rozet satır sayar: iki kayıt, tek satır
+
     const pageB = await listMyInbox(deps, b);
     expect(pageB.groups.map((g) => [g.kind, g.count])).toEqual([['jobMatchPosting', 3]]);
 
     const bIds = pageB.groups.flatMap((g) => g.ids);
     // A, B'nin kimliklerini bilse bile hiçbirini işaretleyemez.
     expect(await markInboxRead(deps, a, { ids: bIds })).toEqual({ marked: 0 });
-    expect(await countMyUnread(deps, b)).toBe(3);
+    expect(await countMyUnread(deps, b)).toBe(1);
     // "Hepsini okundu yap" yalnız çağıranı etkiler.
     expect(await markAllInboxRead(deps, a)).toEqual({ marked: 2 });
     expect(await countMyUnread(deps, a)).toBe(0);
-    expect(await countMyUnread(deps, b)).toBe(3);
+    expect(await countMyUnread(deps, b)).toBe(1);
   });
 
   it('karışık kimlik listesinde yalnız kendi kayıtları işaretlenir ve sayılır', async () => {
@@ -178,14 +179,14 @@ describe('uygulama içi kutu: okundu durumu ve gruplama', () => {
     await seed(user, 'jobMatchPosting', '2030-06-19', 3);
     await seed(user, 'contact', '2030-06-19', 1);
     const before = await listMyInbox(deps, user);
-    expect(before.unread).toBe(4);
+    expect(before.unread).toBe(2); // iki satır: üç ilan eşleşmesi tek, iletişim tek
     const jobs = before.groups.find((g) => g.kind === 'jobMatchPosting')!;
     expect(jobs).toMatchObject({ count: 3, unread: 3, href: '/ilanlar' });
 
     expect(await markInboxRead(deps, user, { ids: jobs.ids })).toEqual({ marked: 3 });
     expect(await markInboxRead(deps, user, { ids: jobs.ids })).toEqual({ marked: 0 });
     const after = await listMyInbox(deps, user);
-    expect(after.unread).toBe(1);
+    expect(after.unread).toBe(1); // ilan satırı okundu, iletişim satırı kaldı
     expect(after.groups.find((g) => g.kind === 'jobMatchPosting')).toMatchObject({
       count: 3,
       unread: 0,
@@ -197,9 +198,55 @@ describe('uygulama içi kutu: okundu durumu ve gruplama', () => {
     expect(readAt.readAt).toEqual(new Date('2030-06-20T09:00:00Z'));
   });
 
+  it('rozet kutudaki okunmamış SATIRI sayar: yirmi altı ilan eşleşmesi tek satır, tek rozettir (kart 664)', async () => {
+    const user = await createUser(db);
+    await seed(user, 'jobMatchPosting', '2030-06-19', 26);
+    expect(await countMyUnread(deps, user)).toBe(1);
+    expect((await listMyInbox(deps, user)).unread).toBe(1);
+    // Aynı tür başka günde ayrı satırdır; başka tür aynı günde ayrı satırdır.
+    await seed(user, 'jobMatchPosting', '2030-06-18', 4);
+    await seed(user, 'contact', '2030-06-19', 2);
+    expect(await countMyUnread(deps, user)).toBe(3);
+    // Okunmuş kayıt satırı rozetten düşürmez; ama satırdaki okunmamış kalmayınca düşer.
+    const first = (await listMyInbox(deps, user)).groups.find(
+      (group) => group.kind === 'jobMatchPosting' && group.day === '2030-06-19',
+    )!;
+    await markInboxRead(deps, user, { ids: first.ids.slice(0, 5) });
+    expect(await countMyUnread(deps, user)).toBe(3);
+    await markInboxRead(deps, user, { ids: first.ids });
+    expect(await countMyUnread(deps, user)).toBe(2);
+  });
+
+  it('rozet satırı İstanbul gününe göre sayar: gece yarısından önce ve sonra yazılan aynı tür iki satırdır', async () => {
+    const user = await createUser(db);
+    for (const [index, at] of ['2030-06-19T20:59:00Z', '2030-06-19T21:01:00Z'].entries())
+      await db.inAppNotification.create({
+        data: {
+          userId: user,
+          kind: 'contact',
+          refId: `g${index}`,
+          key: `g:${index}:${user}`,
+          createdAt: new Date(at),
+        },
+      });
+    expect(await countMyUnread(deps, user)).toBe(2);
+    expect((await listMyInbox(deps, user)).groups).toHaveLength(2);
+  });
+
+  it('listede görünmeyen (bilinmeyen) tür rozete girmez', async () => {
+    const user = await createUser(db);
+    await seed(user, 'gelecekte-gelen-tur', '2030-06-19', 2);
+    await seed(user, 'contact', '2030-06-19', 1);
+    expect(await countMyUnread(deps, user)).toBe(1);
+  });
+
   it('okunmamış sayısı üst sınırlıdır (rozet "99+")', async () => {
     const user = await createUser(db);
-    await seed(user, 'contact', '2030-06-19', INBOX_UNREAD_CAP + 5);
+    // Her biri ayrı gün = ayrı satır; üst sınır satır sayısına uygulanır.
+    for (let day = 0; day < INBOX_UNREAD_CAP + 5; day += 1) {
+      const date = new Date(Date.UTC(2030, 0, 1 + day)).toISOString().slice(0, 10);
+      await seed(user, 'contact', date, 1);
+    }
     expect(await countMyUnread(deps, user)).toBe(INBOX_UNREAD_CAP);
   });
 

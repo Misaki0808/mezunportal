@@ -1,4 +1,5 @@
 import 'server-only';
+import { notificationEnabled } from '@/contracts/notifications';
 import type { Prisma } from '@/generated/prisma/client';
 import { matchJobPosting } from '../rules/jobMatch';
 import { visibleJobPostingIds } from '../repositories/job-postings';
@@ -66,9 +67,20 @@ export async function stageJobMatches(tx: Prisma.TransactionClient, postingId: s
     data: [...recipients].map((userId) => ({ postingId, userId, createdAt: now })),
     skipDuplicates: true,
   });
+  // Eşleşme kaydı (pano ve aylık özet verisi) herkes için yazıldı; ama PUSH (kutu satırı + günlük e-posta) yalnız bu bildirimi
+  // açıkça açan öğrenciye gider. Varsayılan KAPALI: her yeni ilan geniş kitleye bildirim olmasın (kart 664).
+  const stored = new Map(
+    (
+      await tx.notificationPreference.findMany({
+        where: { type: 'JOB_MATCH', userId: { in: [...recipients] } },
+        select: { userId: true, enabled: true },
+      })
+    ).map((row) => [row.userId, row.enabled]),
+  );
   const day = istanbulDay(now);
   const notBefore = new Date(`${addDays(day, 1)}T00:05:00+03:00`);
   for (const userId of recipients) {
+    if (!notificationEnabled('JOB_MATCH', stored.get(userId))) continue;
     await stageNotification(tx, userId, { type: 'jobMatch', event: 'digest', day }, notBefore);
     // Kutuda her eşleşme kendi ilanına bağlanır; aynı günün eşleşmeleri listede "Sana uyan N yeni ilan" olarak toplanır.
     await stageInboxNotification(tx, userId, { kind: 'jobMatchPosting', refId: postingId }, now);

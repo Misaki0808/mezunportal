@@ -72,7 +72,8 @@ describe('bildirim kutusu eylemleri: kimlik ve yetki', () => {
 
   it('giriş yapmış kullanıcı yalnız kendi kutusunu görür; başkasının kimliklerini işaretleyemez', async () => {
     const mine = await getMyInbox();
-    expect(mine).toMatchObject({ ok: true, data: { unread: 2 } });
+    // Rozet satır sayar (kart 664): iki iletişim kaydı = bir satır = 1.
+    expect(mine).toMatchObject({ ok: true, data: { unread: 1 } });
     if (!mine.ok) throw new Error('beklenmedik');
     expect(mine.data.groups.map((g) => [g.kind, g.count])).toEqual([['contact', 2]]);
 
@@ -84,7 +85,7 @@ describe('bildirim kutusu eylemleri: kimlik ve yetki', () => {
     session.userId = alice;
     expect(await markInboxRead({ ids: bobIds })).toEqual({ ok: true, data: { marked: 0 } });
     session.userId = bob;
-    expect(await getMyInbox()).toMatchObject({ ok: true, data: { unread: 3 } });
+    expect(await getMyInbox()).toMatchObject({ ok: true, data: { unread: 1 } });
   });
 
   it('"hepsini okundu yap" yalnız oturum sahibini etkiler', async () => {
@@ -92,7 +93,7 @@ describe('bildirim kutusu eylemleri: kimlik ve yetki', () => {
     expect(await markAllInboxRead()).toEqual({ ok: true, data: { marked: 2 } });
     expect(await getMyInbox()).toMatchObject({ ok: true, data: { unread: 0 } });
     session.userId = bob;
-    expect(await getMyInbox()).toMatchObject({ ok: true, data: { unread: 3 } });
+    expect(await getMyInbox()).toMatchObject({ ok: true, data: { unread: 1 } });
   });
 });
 
@@ -106,7 +107,7 @@ describe('rozet sayısı rotası', () => {
     session.userId = bob;
     const response = await unreadCount();
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ unread: 3 });
+    expect(await response.json()).toEqual({ unread: 1 });
     expect(response.headers.get('cache-control')).toMatch(/private.*no-store/);
 
     session.userId = alice;
