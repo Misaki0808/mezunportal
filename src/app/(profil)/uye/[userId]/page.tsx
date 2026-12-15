@@ -33,6 +33,13 @@ export default async function MemberProfilePage({
     Boolean(
       entry?.ok && !entry.data.openRequestId && entry.data.appointment.reason === 'NO_OPEN_SLOT',
     );
+  const messageAction = canMessage ? (
+    <MessageLink
+      userId={userId}
+      name={result.data.displayName}
+      variant={messageFirst ? 'primary' : 'secondary'}
+    />
+  ) : null;
   // Karttaki kural: saati olmayan mentorda "Müsait" rozeti çizilmez.
   const shownAvailability =
     entry?.ok && !(entry.data.availability?.available && !entry.data.nextSlotAt)
@@ -72,27 +79,17 @@ export default async function MemberProfilePage({
         ) : undefined
       }
       actions={
-        entry?.ok || canMessage ? (
-          <div className="flex flex-col gap-3">
-            {entry?.ok && (
-              <MentorEntryPoints
-                userId={userId}
-                entry={entry.data}
-                cvAvailability={availability?.ok ? availability.data : null}
-                messageFirst={messageFirst}
-              />
-            )}
-            {canMessage && (
-              <div>
-                <MessageLink
-                  userId={userId}
-                  name={result.data.displayName}
-                  variant={messageFirst ? 'primary' : 'secondary'}
-                />
-              </div>
-            )}
-          </div>
-        ) : undefined
+        entry?.ok ? (
+          <MentorEntryPoints
+            userId={userId}
+            entry={entry.data}
+            cvAvailability={availability?.ok ? availability.data : null}
+            messageFirst={messageFirst}
+            messageAction={messageAction}
+          />
+        ) : (
+          messageAction
+        )
       }
     />
   );

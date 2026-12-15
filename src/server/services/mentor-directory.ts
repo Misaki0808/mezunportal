@@ -39,6 +39,7 @@ import { messageableAmong } from './messaging';
 import { listedMentorUser } from './mentor-listing';
 import { approvedCountsThisMonth, type ApprovedCounts } from './mentor-load';
 import { viewerUniversityIds } from './search';
+import { blockedRequestTargets, hasRequestBlock, withoutRequestBlock } from './request-block';
 
 /**
  * Mentor dizini (P1-09). Görünür mentor: etkin `MentorProfile`; silinmemiş ve askıda olmayan hesap; kendi bölümünde
@@ -103,6 +104,7 @@ export function visibleMentorWhere(
     ...(filter.meetingModes ? { meetingModes: { hasSome: filter.meetingModes } } : {}),
     user: {
       deletedAt: null,
+      ...(filter.onlyAvailable ? withoutRequestBlock(viewerId) : {}),
       ...notSuspended(now),
       ...(skill
         ? {
@@ -311,7 +313,10 @@ async function loadCards(
   const used = known.used ?? (await countsOf(deps)(deps.db, mentorIds, now));
   const photos = await photoSources(deps.db, mentorIds, { universities: universityIds }, now);
   // "Mesaj gönder" yalnız bakan kişinin gerçekten yazabildiği mentorda görünür (profildeki kararla aynı).
-  const messageable = await messageableAmong(deps.db, viewerId, mentorIds, now);
+  const [messageable, blockedTargets] = await Promise.all([
+    messageableAmong(deps.db, viewerId, mentorIds, now),
+    blockedRequestTargets(deps.db, viewerId, mentorIds),
+  ]);
   const openRequests = await openRequestsOf(deps.db, viewerId, mentorIds, now);
   const contactable = await contactableAmong(deps.db, mentorIds);
   const contactPending = await pendingContactTargets(deps.db, viewerId, mentorIds);
@@ -322,12 +327,13 @@ async function loadCards(
   // Yarışta görünürlüğü kaybeden (üyeliği kapanan vb.) mentor kartı düşer.
   return mentorIds.flatMap((id) => {
     const row = byId.get(id);
+    const canRequest = !blockedTargets.has(id);
     return row && row.user.memberships.length > 0
       ? [
           {
-            ...toCard(row, used.get(id) ?? 0, now, nextSlots.get(id) ?? null),
-            acceptsMessages: messageable.has(id),
-            acceptsContactRequests: contactable.has(id),
+            ...toCard(row, used.get(id) ?? 0, now, canRequest ? (nextSlots.get(id) ?? null) : null),
+            acceptsMessages: canRequest && messageable.has(id),
+            acceptsContactRequests: canRequest && contactable.has(id),
             contactRequestPending: contactPending.has(id),
             ...(openRequests.has(id) ? { openRequestId: openRequests.get(id)! } : {}),
             ...(ratings.has(id) ? { ratingSummary: ratings.get(id)! } : {}),
@@ -711,7 +717,7 @@ export async function getMentorEntryPoints(
       },
     },
   });
-  if (visibleMember === 0) {
+  if (visibleMember === 0 || (await hasRequestBlock(deps.db, actor.userId, targetId))) {
     return mentorEntryPointsSchema.parse({
       appointment: blocked('NOT_MENTOR'),
       cvReview: blocked('NOT_MENTOR'),

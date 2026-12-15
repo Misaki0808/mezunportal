@@ -822,6 +822,7 @@
     "entry": {
       "title": "Mentorla görüş",
       "contact": "İletişim iste",
+      "contactPurpose": "Mesajla uygulama içinde yazışırsın, iletişim isteğiyle e-posta veya telefon paylaşımı istersin.",
       "contactBlocked": "Bu kişiye şu anda iletişim talebi gönderemezsin.",
       "reasons": {
         "NOT_MENTOR": "Bu kişi mentor olarak listelenmiyor.",
@@ -4580,7 +4581,7 @@
       "title": "Mesaj ayarları",
       "description": "Kimin sana yazabileceğini sen belirlersin.",
       "requestsLabel": "Mesaj isteği al",
-      "requestsHint": "Kapalıyken kimse sana yeni mesaj isteği gönderemez ve “Mesaj gönder” düğmesi sana görünmez. Var olan sohbetlerin ve randevulu kişilerle yazışman sürer.",
+      "requestsHint": "Kapalıyken yeni mesaj isteği alamazsın. Profilinde ve mentor kartında “Mesaj gönder” görünmez. Var olan sohbetlerin ve randevulu kişilerle yazışman sürer.",
       "requestsSaved": "Ayarın kaydedildi.",
       "blockedTitle": "Engellediklerin",
       "blockedEmpty": "Kimseyi engellemedin.",

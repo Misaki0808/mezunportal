@@ -28,5 +28,6 @@ export type AlumniCard = {
   name: string;
   position: { company: string; title: string; sector: string | null } | null;
   graduationYear: number | null;
+  canRequestContact?: boolean;
 };
 export type AlumniPage = { items: AlumniCard[]; page: number; total: number; hasMore: boolean };

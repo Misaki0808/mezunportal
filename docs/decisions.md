@@ -1664,3 +1664,10 @@ takvim denemeleri sıfırlanır. İki tarafın güncel son aktarım kararı etki
 bağlantı veya takvim etkinliği bulunmamalı. Süpürme bağlantıyı kaydedip danışana mevcut
 bağlantı bildirimini gönderir. Danışan ayrıntıda otomatik hazırlık veya mentorun ekleyeceği
 bağlantı durumunu görür.
+
+## 2026-12-15 · Kişiden kişiye isteklerde engel (kart 671)
+
+İki yöndeki engel mesajın yanı sıra profil, ilan, aday ve firma kaynaklı iletişim taleplerini, CV incelemesini,
+randevuyu ve referans tekliflerini kapsar. Yeni istek ve bildirim yazılmadan önce engel kontrolü, engelleme işlemiyle
+aynı kullanıcı satırı kilitlerinde sıralanır. Erişilemeyen hedefin genel sonucu kullanılır. Var olan taleplerin durum
+geçişleri için ayrıca ürün kararı gerekir.

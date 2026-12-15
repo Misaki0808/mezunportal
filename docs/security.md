@@ -219,7 +219,8 @@ Kişisel ilandaki mesaj girişi yalnız aynı ilan kaynaklı D7 iletişim talebi
 Konuşma, mesaj ve incremental imleç erişimi yalnız iki katılımcıya açıktır; yabancı kimlikte aynı 404 döner. İstek kabul edilmeden
 ilk gönderen ikinci mesaj yazamaz; alıcı yanıtı kabul sayılır. Onaylı/gerçekleşmiş randevu istisnası sunucuda hesaplanır. Ret ve
 engel için tek genel erişilemezlik kodu kullanılır; istemci durumundan yetki çıkarılmaz. Engelleme iki yönde yazmayı durdurur.
-Ana sayfa mentor önerisi de iki yönden birinde engellenen kişiyi göstermez; dizin ve randevu kuralları değişmez.
+İki tarafın kullanıcı kilitleri altında denetlenen engel, yeni iletişim, CV inceleme, randevu ve referans isteklerini de genel erişilemezlik sonucuyla durdurur.
+Ana sayfa mentor önerisi engelli ikiliyi dışarıda bırakır. Dizin kartı ise kişiye yeni istek eylemi sunmaz.
 İstek/mesaj/şikâyet limitleri İstanbul takvim günüdür; aynı kullanıcı kilidi hesap silme ve yazmayı sıralar.
 Alıcı adı araması ortak üniversitede dakika başına üyeye 20 deneme verir. Etkin mentor dizini, açık mezun rehberi ve mevcut
 sohbet/randevu bağı dışında, görünür staj adayının adı yalnız yetkili arayanın onaylı aday iletişim talebinde zaten açılmışsa kullanılır.
