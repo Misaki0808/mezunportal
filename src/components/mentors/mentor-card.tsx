@@ -1,9 +1,10 @@
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 
-import type { MentorCard as MentorCardData } from '@/contracts/mentor-directory';
+import type { MeetingModeName, MentorCard as MentorCardData } from '@/contracts/mentor-directory';
 import { shortDayLabel, timeLabel } from '@/components/appointments/time';
 import { Avatar, Badge, buttonClasses, cn } from '@/components/ui';
+import { bookingHref } from '@/lib/booking-link';
 import { withReturnPath } from '@/lib/return-path';
 import { MentorAvailabilityBadge } from './mentor-availability-badge';
 
@@ -16,11 +17,14 @@ export function MentorCard({
   mentor,
   compact = false,
   returnTo,
+  mode,
 }: {
   mentor: MentorCardData;
   compact?: boolean;
   /** Kartın bulunduğu sayfa (yol + sorgu): "İletişim iste" sayfasının geri bağlantısı buraya döner (`?donus=`). */
   returnTo?: string;
+  /** Dizinde tek görüşme biçimi süzülüyorsa randevu formuna taşınır. */
+  mode?: MeetingModeName;
 }) {
   const t = useTranslations('mentors');
   const tags = useTranslations('profileTags');
@@ -179,7 +183,7 @@ export function MentorCard({
               {canBook && (
                 <Link
                   className={buttonClasses({})}
-                  href={`/randevu-al/${mentor.userId}`}
+                  href={bookingHref(mentor.userId, mentor.nextSlotAt, mode)}
                   aria-label={named('card.appointment')}
                 >
                   {t('card.appointment')}
@@ -210,7 +214,7 @@ export function MentorCard({
               {canBook && (
                 <Link
                   className={primary}
-                  href={`/randevu-al/${mentor.userId}`}
+                  href={bookingHref(mentor.userId, mentor.nextSlotAt, mode)}
                   aria-label={named('card.appointment')}
                 >
                   {t('card.appointment')}

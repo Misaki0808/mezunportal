@@ -552,7 +552,11 @@ function MentorDirectoryContent({
             <ul className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {results.items.map((mentor) => (
                 <li key={mentor.userId} className="min-w-0">
-                  <MentorCard mentor={mentor} returnTo={href(filter)} />
+                  <MentorCard
+                    mentor={mentor}
+                    returnTo={href(filter)}
+                    mode={filter.meetingModes?.length === 1 ? filter.meetingModes[0] : undefined}
+                  />
                 </li>
               ))}
             </ul>

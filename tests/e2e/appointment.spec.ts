@@ -74,7 +74,7 @@ test('randevu: mentor müsaitlik açar → öğrenci slot seçip talep eder → 
       .first();
     await expect(card.getByRole('link', { name: /^Randevu iste: / })).toHaveAttribute(
       'href',
-      `/randevu-al/${mentor.id}`,
+      new RegExp(`^/randevu-al/${mentor.id}\\?saat=`),
     );
     await card.getByRole('link', { name: 'Profili gör' }).click();
     await expect(s).toHaveURL(new RegExp(`/uye/${mentor.id}$`));
@@ -83,7 +83,7 @@ test('randevu: mentor müsaitlik açar → öğrenci slot seçip talep eder → 
       .getByRole('region', { name: 'Mentorla görüş' })
       .getByRole('link', { name: 'Randevu iste', exact: true })
       .click();
-    await expect(s).toHaveURL(new RegExp(`/randevu-al/${mentor.id}$`));
+    await expect(s).toHaveURL(new RegExp(`/randevu-al/${mentor.id}\\?saat=`));
     await waitForFormReady(s.getByRole('radio', { name: /saatini seç/ }).first());
     await expect(s.getByText(`${mentor.name} onaylayınca randevu kesinleşir.`)).toBeVisible();
     await expect(s.getByText('Saatler İstanbul saatidir.')).toBeVisible();

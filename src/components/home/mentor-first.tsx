@@ -1,8 +1,10 @@
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 
+import { shortDayLabel, timeLabel } from '@/components/appointments/time';
 import { Avatar, Card, buttonClasses } from '@/components/ui';
 import type { AppointmentView } from '@/contracts/appointment';
+import { bookingHref } from '@/lib/booking-link';
 
 import { homeDate } from './presentation';
 import { RetryError } from './retry-error';
@@ -137,7 +139,7 @@ export function MentorFirstCard({
                   </span>
                 </Link>
                 <Link
-                  href={`/randevu-al/${mentor.userId}`}
+                  href={bookingHref(mentor.userId, mentor.nextSlotAt)}
                   aria-label={ui('namedAction', {
                     action: card('appointment'),
                     target: mentor.displayName,
@@ -146,6 +148,15 @@ export function MentorFirstCard({
                 >
                   {card('appointment')}
                 </Link>
+                {/* Düğme bu saati formda seçili açar; kullanıcı önce burada görür. Ad sütununda kırılmasın diye kendi satırında. */}
+                {mentor.nextSlotAt && (
+                  <p className="-mt-1 w-full pl-14 text-sm text-fg">
+                    {card('nextSlot', {
+                      day: shortDayLabel(mentor.nextSlotAt),
+                      time: timeLabel(mentor.nextSlotAt),
+                    })}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
