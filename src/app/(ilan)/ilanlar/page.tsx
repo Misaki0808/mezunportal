@@ -6,6 +6,7 @@ import {
   parseJobFilters,
   savedPostingPage,
   savedPostingsHref,
+  submittedPostingId,
 } from '@/components/job-postings/model';
 import { ErrorState } from '@/components/ui';
 import { requireVerifiedMember } from '@/server/permissions';
@@ -29,12 +30,13 @@ export default async function PostingsPage({
     if (typeof value === 'string') params.set(key, value);
   const savedPage = savedPostingPage(params);
   if (savedPage !== undefined) {
-    const result = await listSavedJobPostings({ page: savedPage });
+    const focusId = submittedPostingId(raw.ilan);
+    const result = await listSavedJobPostings({ page: savedPage, ...(focusId && { focusId }) });
     if (!result.ok) return <ErrorState errorCode={result.errorCode} />;
-    const { total, pageSize } = result.data;
-    const last = lastPageIfPast(savedPage, total, pageSize);
+    const { page, total, pageSize } = result.data;
+    const last = lastPageIfPast(page, total, pageSize);
     if (last !== null) redirect(savedPostingsHref(last));
-    return <SavedPostingList page={result.data} />;
+    return <SavedPostingList page={result.data} focusId={focusId} />;
   }
   const [actor, options, sectors] = await Promise.all([
     requireVerifiedMember().then(

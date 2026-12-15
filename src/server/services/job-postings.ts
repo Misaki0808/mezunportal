@@ -578,29 +578,45 @@ export async function searchJobPostings(
   });
 }
 
-/** Yalnız oturum sahibinin, bugün de görebildiği ilanları. */
+/** Oturum sahibinin açık kayıtları ve kapanan ilanların sınırlı özeti. */
 export async function listSavedJobPostings(
   deps: JobPostingDeps,
   userId: string,
   input: ListSavedJobPostingsInput,
 ): Promise<SavedJobPostingPage> {
-  const { page } = listSavedJobPostingsSchema.parse(input);
+  const { page, focusId } = listSavedJobPostingsSchema.parse(input);
   const pageSize = JOB_POSTING_PAGE_SIZE_DEFAULT;
   return asMember(deps, userId, async (tx, actor, now) => {
     const today = istanbulDay(now);
-    const { rows, total } = await listSavedJobPostingRows(tx, {
+    const result = await listSavedJobPostingRows(tx, {
       userId,
       universityIds: await viewerUniversityIds(tx, actor),
       today,
       now,
       page,
       pageSize,
+      focusId,
     });
+    const hasSavedPostings =
+      result.total > 0 ||
+      (await tx.savedJobPosting.findFirst({ where: { userId }, select: { userId: true } })) !==
+        null;
     return savedJobPostingPageSchema.parse({
-      items: rows.map((row) => ({ ...toCard(row, today), saved: true })),
-      total,
-      page,
+      items: result.rows.map((row) =>
+        row.closedOn
+          ? {
+              id: row.id,
+              title: row.title,
+              organizationName: row.organizationName,
+              closed: true,
+              closedOn: row.closedOn,
+            }
+          : { ...toCard(row, today), closed: false, saved: true },
+      ),
+      total: result.total,
+      page: result.page,
       pageSize,
+      hasSavedPostings,
     });
   });
 }

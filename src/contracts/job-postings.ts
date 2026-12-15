@@ -454,15 +454,19 @@ export const jobPostingPageSchema = z
 export type JobPostingPage = z.infer<typeof jobPostingPageSchema>;
 
 export const listSavedJobPostingsSchema = z
-  .object({ page: searchJobPostingsSchema.shape.page })
+  .object({ page: searchJobPostingsSchema.shape.page, focusId: postingId.optional() })
   .strict();
 export type ListSavedJobPostingsInput = z.input<typeof listSavedJobPostingsSchema>;
-export const savedJobPostingPageSchema = jobPostingPageSchema.pick({
-  items: true,
-  total: true,
-  page: true,
-  pageSize: true,
-});
+const savedJobPostingSchema = z.discriminatedUnion('closed', [
+  jobPostingCardSchema.extend({ closed: z.literal(false), saved: z.literal(true) }),
+  jobPostingCardSchema
+    .pick({ id: true, title: true, organizationName: true })
+    .extend({ closed: z.literal(true), closedOn: z.string() }),
+]);
+export type SavedJobPosting = z.infer<typeof savedJobPostingSchema>;
+export const savedJobPostingPageSchema = jobPostingPageSchema
+  .pick({ total: true, page: true, pageSize: true })
+  .extend({ items: z.array(savedJobPostingSchema), hasSavedPostings: z.boolean() });
 export type SavedJobPostingPage = z.infer<typeof savedJobPostingPageSchema>;
 
 /**

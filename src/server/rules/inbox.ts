@@ -39,10 +39,12 @@ export const INBOX_KINDS = {
   [JOB_POSTING_INTEREST_INBOX_KIND]: {
     category: 'job',
     list: savedPostingsList,
-    item: (ref) =>
-      ref.startsWith('deadline:')
-        ? `/ilanlar/${encode(ref.slice('deadline:'.length))}`
-        : savedPostingsList,
+    item: (ref) => {
+      const [event, id] = ref.split(':');
+      if (id && event === 'deadline') return `/ilanlar/${encode(id)}`;
+      if (id && event === 'closed') return `${savedPostingsList}&ilan=${encode(id)}`;
+      return savedPostingsList;
+    },
   },
   jobPostingPublished: { category: 'job', list: '/ilanlarim' },
   jobPostingRejected: { category: 'job', list: '/ilanlarim' },
@@ -155,6 +157,15 @@ export function groupInbox(items: readonly InboxItemRow[]): InboxGroup[] {
       else if (kind === 'deadline') deadline.add(postingId);
     }
     for (const id of closed) deadline.delete(id);
-    return { ...group, href, jobPostingInterest: { closed: closed.size, deadline: deadline.size } };
+    const [closedId] = closed;
+    const destination =
+      closed.size === 1 && deadline.size === 0
+        ? inboxHref(group.kind, `closed:${closedId}`, 1)
+        : href;
+    return {
+      ...group,
+      href: destination,
+      jobPostingInterest: { closed: closed.size, deadline: deadline.size },
+    };
   });
 }

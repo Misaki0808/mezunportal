@@ -2142,11 +2142,80 @@ describe('ilanı kaydet', () => {
       total: 1,
     });
     await db.user.update({ where: { id: w.alumni }, data: { banned: true } });
-    expect((await listSavedJobPostings(deps, w.student, {})).items).toEqual([]);
+    expect(await listSavedJobPostings(deps, w.student, {})).toMatchObject({
+      items: [],
+      hasSavedPostings: true,
+    });
     expect(await setSavedJobPosting(deps, w.student, { postingId: id, saved: false })).toEqual({
       saved: false,
     });
     expect(await db.savedJobPosting.count({ where: { jobPostingId: id } })).toBe(0);
+  });
+
+  it('kaldırma yalnız kendi kaydını siler', async () => {
+    const w = await world();
+    const postingId = await published(w);
+    await setSavedJobPosting(deps, w.student, { postingId, saved: true });
+    await setSavedJobPosting(deps, w.otherStudent, { postingId, saved: true });
+    await setSavedJobPosting(deps, w.student, { postingId, saved: false });
+    const rows = await db.savedJobPosting.findMany({ where: { jobPostingId: postingId } });
+    expect(rows.map((row) => row.userId)).toEqual([w.otherStudent]);
+  });
+
+  it('kapalı kayıtlar sonda, bildirim hedefi kendi sayfasında ve yalnız özet alanlarıyla görünür', async () => {
+    const w = await world();
+    const open = await published(w);
+    const closed = await published(w);
+    const expired = await published(w, w.alumni, { deadlineOn: '2030-06-20' });
+    for (const postingId of [open, closed, expired]) {
+      await setSavedJobPosting(deps, w.student, { postingId, saved: true });
+    }
+    const midnight = '2030-06-20T21:00:00Z';
+    await closeJobPosting(at(midnight), w.alumni, { postingId: closed });
+    const late = at('2030-06-21T10:00:00Z');
+    const summary = (id: string) => ({
+      id,
+      closed: true,
+      title: 'Veri analisti stajyeri',
+      organizationName: 'Örnek Teknoloji',
+      closedOn: '2030-06-21',
+    });
+    const saved = await listSavedJobPostings(late, w.student, {});
+    expect(saved.items[0]).toMatchObject({ id: open, closed: false });
+    expect(saved.items.slice(1)).toEqual(
+      expect.arrayContaining([summary(closed), summary(expired)]),
+    );
+    await expireJobPostings({ ...late, db: dbForJobIds([expired]) });
+    expect(await listSavedJobPostings(late, w.student, {})).toEqual(saved);
+    expect(await code(getJobPosting(late, w.student, { id: closed }))).toBe('RESOURCE_NOT_FOUND');
+    expect(await listSavedJobPostings(late, w.otherStudent, { focusId: closed })).toMatchObject({
+      items: [],
+      hasSavedPostings: false,
+      page: 1,
+    });
+
+    const openPosting = await db.jobPosting.findUniqueOrThrow({ where: { id: open } });
+    const extraOpen = Array.from({ length: saved.pageSize - 1 }, (_, index) => ({
+      ...openPosting,
+      id: `${open}-${index}`,
+    }));
+    await db.jobPosting.createMany({ data: extraOpen });
+    await db.jobPostingDepartment.createMany({
+      data: extraOpen.map(({ id }) => ({ postingId: id, departmentId: w.inst.deptA1 })),
+    });
+    await db.savedJobPosting.createMany({
+      data: extraOpen.map(({ id }) => ({
+        userId: w.student,
+        jobPostingId: id,
+        createdAt: new Date(NOW.getTime() - 60_000),
+      })),
+    });
+    const first = await listSavedJobPostings(late, w.student, {});
+    expect(first.items).toHaveLength(saved.pageSize);
+    expect(first.items.every((posting) => !posting.closed)).toBe(true);
+    const target = await listSavedJobPostings(late, w.student, { focusId: closed });
+    expect(target).toMatchObject({ page: 2, total: saved.pageSize + 2 });
+    expect(target.items).toEqual(saved.items.slice(1));
   });
 });
 

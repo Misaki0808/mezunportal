@@ -11,10 +11,12 @@ export function SavePostingButton({
   postingId,
   title,
   initialSaved,
+  removeOnly = false,
 }: {
   postingId: string;
   title: string;
   initialSaved: boolean;
+  removeOnly?: boolean;
 }) {
   const t = useTranslations('jobs');
   const hydrated = useHydrated();
@@ -31,13 +33,13 @@ export function SavePostingButton({
     >
       <Button
         className="min-h-11 px-2 sm:px-3"
-        variant={saved ? 'secondary' : 'ghost'}
-        aria-label={t('savePosting', { title })}
-        aria-pressed={saved}
+        variant={saved || removeOnly ? 'secondary' : 'ghost'}
+        aria-label={t(removeOnly ? 'removeSavedPosting' : 'savePosting', { title })}
+        aria-pressed={removeOnly ? undefined : saved}
         aria-describedby={action.error ? errorId : undefined}
-        loading={action.busy}
+        loading={action.busy || (removeOnly && !saved)}
         onClick={() => {
-          const next = !saved;
+          const next = !removeOnly && !saved;
           void action.run(
             () => {
               setState({ initial: initialSaved, saved: next });
@@ -53,7 +55,7 @@ export function SavePostingButton({
           );
         }}
       >
-        {t(saved ? 'postingSaved' : 'save')}
+        {t(removeOnly ? 'removeSaved' : saved ? 'postingSaved' : 'save')}
       </Button>
       {action.error && (
         <p id={errorId} role="alert" className="max-w-28 break-words text-sm text-danger">

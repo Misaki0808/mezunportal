@@ -1640,7 +1640,8 @@ Kaydetme, kişiye özel bir liste ve açık ilgi işareti sağlar. İlanı kayde
 gönderen üye, son başvuruya iki İstanbul günü kala ve ilan kapandığında ya da süresi dolduğunda kutuda bildirim
 görür. Bu ilgi açıkça belirtildiği için “Kaydettiğin ilanlar” tercihi varsayılan açıktır. Genel ilan eşleşmesi
 tercihi ayrı kalır. Beş dakikalık görev olayları tekrar etmeyecek şekilde kaydeder. İki olay türü aynı İstanbul
-gününde tek satırda görünür. Kapanıştan sonra Kaydettiklerim yalnız hâlâ görüntülenebilen ilanları gösterir.
+gününde tek satırda görünür. Kaydettiklerim, görünürlük kapsamındaki kapanmış ilanların başlığını, kurumunu ve kapanış
+tarihini açık ilanların altında gösterir. Üye bu karttan kaydını kaldırabilir. Tekil kapanış bildirimi ilgili kayıtlı kartı açar.
 
 ## 2026-12-15 · Site varsayılan olarak koyu açılır (kart 662)
 

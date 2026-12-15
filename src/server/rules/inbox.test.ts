@@ -215,6 +215,12 @@ it('aynı ilanın hatırlatması ve kapanışı aynı gün tek satırda son duru
   expect(group).toHaveLength(1);
   expect(group[0]).toMatchObject({
     ids: ['a', 'b', 'c'],
+    href: '/ilanlar?kaydedilen=1',
     jobPostingInterest: { deadline: 1, closed: 1 },
   });
+  const [closed] = groupInbox([
+    { id: 'a', kind: 'jobPostingInterest', refId: 'closed:p1', createdAt: at, readAt: null },
+    { id: 'b', kind: 'jobPostingInterest', refId: 'deadline:p1', createdAt: at, readAt: null },
+  ]);
+  expect(closed?.href).toBe('/ilanlar?kaydedilen=1&ilan=p1');
 });

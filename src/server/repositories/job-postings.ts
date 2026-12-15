@@ -62,6 +62,12 @@ function visiblePostingWhere(today: string, now: Date): Prisma.Sql[] {
   return [
     Prisma.sql`i."status" = 'PUBLISHED'`,
     Prisma.sql`i."deadlineOn" >= ${today}::date`,
+    ...eligiblePostingWhere(now),
+  ];
+}
+
+function eligiblePostingWhere(now: Date): Prisma.Sql[] {
+  return [
     // P2-14 (performans): ilişkili EXISTS/skaler alt sorgular yerine KÜME üyeliği. Anlamları aynıdır; fark, planlayıcının her ilan için
     // iç içe döngü kurmak yerine bir kez karma (hash) yarı birleştirme yapabilmesidir (1.000 yayında ilanda 1,2 sn → onlarca ms).
     Prisma.sql`i."authorId" IN (SELECT u."id" FROM "User" u WHERE u."deletedAt" IS NULL
@@ -334,23 +340,55 @@ export async function listSavedJobPostingRows(
     now: Date;
     page: number;
     pageSize: number;
+    focusId?: string;
   },
-): Promise<{ rows: JobPostingRow[]; total: number }> {
-  const { userId, universityIds, today, now, page, pageSize } = input;
-  if (!universityIds.length) return { rows: [], total: 0 };
+): Promise<{ rows: (JobPostingRow & { closedOn: string | null })[]; total: number; page: number }> {
+  const { userId, universityIds, today, now, page, pageSize, focusId } = input;
+  if (!universityIds.length) return { rows: [], total: 0, page };
   const from = Prisma.sql`${FROM} JOIN "SavedJobPosting" s
     ON s."jobPostingId" = i."id" AND s."userId" = ${userId}`;
-  const where = Prisma.join(visible(universityIds, today, now), ' AND ');
-  const rows = await db.$queryRaw<(JobPostingRow & { total: bigint })[]>`
-    SELECT ${CARD_COLUMNS}, count(*) OVER () AS "total" ${from}
-    WHERE ${where} ORDER BY s."createdAt" DESC, s."jobPostingId" ASC
-    LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
-  if (rows[0]) return { rows, total: Number(rows[0].total) };
-  if (page === 1) return { rows: [], total: 0 };
+  const where = Prisma.join(
+    [
+      Prisma.sql`f."universityId" = ANY(${[...universityIds]}::text[])`,
+      Prisma.sql`i."status" IN ('PUBLISHED', 'CLOSED', 'EXPIRED') AND i."publishedAt" IS NOT NULL`,
+      ...eligiblePostingWhere(now),
+    ],
+    ' AND ',
+  );
+  const order = Prisma.sql`"closedOn" IS NOT NULL, "createdAt" DESC, "id" ASC`;
+  // İşçi henüz EXPIRED yazmadıysa ilan İstanbul'da son başvuru gününün bitiminde kapanmış sayılır.
+  const closedOn = Prisma.sql`CASE
+    WHEN i."endedAt" IS NOT NULL THEN to_char(i."endedAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD')
+    WHEN i."deadlineOn" < ${today}::date THEN to_char(i."deadlineOn" + 1, 'YYYY-MM-DD')
+  END`;
+  const pageNumber = focusId
+    ? Prisma.sql`COALESCE((
+        SELECT ("position" - 1) / ${pageSize} + 1
+        FROM (SELECT "id", "closedOn", row_number() OVER (ORDER BY ${order}) AS "position"
+              FROM eligible) ranked
+        WHERE "id" = ${focusId} AND "closedOn" IS NOT NULL
+      ), ${page}::bigint)`
+    : Prisma.sql`${page}::bigint`;
+  const rows = await db.$queryRaw<
+    (JobPostingRow & { closedOn: string | null; total: bigint; page: bigint })[]
+  >`
+    WITH eligible AS (
+      SELECT i."id", s."createdAt", ${closedOn} AS "closedOn" ${from} WHERE ${where}
+    ), location AS (SELECT ${pageNumber} AS "page"),
+    hits AS (
+      SELECT eligible.*, count(*) OVER () AS "total"
+      FROM eligible ORDER BY ${order}
+      LIMIT ${pageSize} OFFSET (((SELECT "page" FROM location) - 1) * ${pageSize})
+    )
+    SELECT ${CARD_COLUMNS}, hits."closedOn", hits."total", location."page"
+    FROM hits JOIN "JobPosting" i ON i."id" = hits."id" CROSS JOIN location
+    ORDER BY hits."closedOn" IS NOT NULL, hits."createdAt" DESC, hits."id" ASC`;
+  if (rows[0]) return { rows, total: Number(rows[0].total), page: Number(rows[0].page) };
+  if (page === 1) return { rows: [], total: 0, page };
   const count = await db.$queryRaw<
     { total: bigint }[]
   >`SELECT count(*) AS "total" ${from} WHERE ${where}`;
-  return { rows: [], total: Number(count[0]?.total ?? 0) };
+  return { rows: [], total: Number(count[0]?.total ?? 0), page };
 }
 
 /** Bir ilanı okuyucu görünürlüğüyle getirir (kapsam dışı, yayında olmayan ya da süresi dolmuş → `null`; varlık sızmaz). */
