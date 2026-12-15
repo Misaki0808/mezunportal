@@ -64,7 +64,8 @@ const group = (overrides: Partial<InboxGroupView> = {}): InboxGroupView => {
 const page = (groups: InboxGroupView[], extra: Partial<InboxPage> = {}): InboxPage => ({
   groups,
   nextCursor: null,
-  unread: groups.reduce((sum, item) => sum + item.unread, 0),
+  // Rozet okunmamış SATIR sayar (kart 664), kayıt değil.
+  unread: groups.filter((item) => item.unread > 0).length,
   ...extra,
 });
 const show = (initial: InboxPage) =>
@@ -173,6 +174,21 @@ describe('InboxList: okundu işaretleme', () => {
     expect(screen.queryByText('Okunmadı')).toBeNull();
     await waitFor(() => expect(announced).toHaveBeenCalled());
     window.removeEventListener(INBOX_CHANGED_EVENT, announced);
+  });
+
+  it('çok kayıtlı satırı açmak rozeti kayıt sayısı kadar değil, bir satır düşürür (kart 664)', async () => {
+    const { user } = show(
+      page([
+        group({ count: 26, unread: 26, ids: ['a'], href: '/ilanlar' }),
+        group({ kind: 'contact', category: 'contact', href: '/b' }),
+      ]),
+    );
+    const markAll = () => screen.getByRole('button', { name: 'Hepsini okundu yap' });
+    await user.click(screen.getByRole('link', { name: /Profiline uyan 26 yeni ilan/ }));
+    // 26 kayıt düşseydi sayı sıfıra inip "Hepsini okundu yap" pasifleşirdi; satır sayımıyla bir satır kalır.
+    expect(markAll()).toBeEnabled();
+    await user.click(screen.getByRole('link', { name: /iletişim talebi/ }));
+    expect(markAll()).toBeDisabled();
   });
 
   it('son okunmamış satıra dokununca "Hepsini okundu yap" pasifleşir; başka okunmamış varken açık kalır', async () => {

@@ -3,6 +3,7 @@ import type { PrismaClient } from '@/generated/prisma/client';
 import {
   NOTIFICATION_CATALOG,
   NOTIFICATION_TYPES,
+  notificationEnabled,
   setNotificationPreferencesSchema,
   type NotificationPreferences,
   type SetNotificationPreferencesInput,
@@ -27,7 +28,7 @@ export async function getNotificationPreferences(
     items: NOTIFICATION_TYPES.map((type) => ({
       type,
       mandatory: NOTIFICATION_CATALOG[type].mandatory,
-      enabled: NOTIFICATION_CATALOG[type].mandatory || (values.get(type) ?? true),
+      enabled: notificationEnabled(type, values.get(type)),
     })),
   };
 }
@@ -195,7 +196,7 @@ export async function decideNotification(
     where: { userId_type: { userId: message.recipientUserId, type } },
     select: { enabled: true },
   });
-  return (preference?.enabled ?? true)
+  return notificationEnabled(type, preference?.enabled)
     ? SEND
     : { send: false, errorCode: 'EMAIL_PREFERENCE_DISABLED' };
 }

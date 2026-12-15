@@ -2,6 +2,7 @@ import 'server-only';
 import type { PrismaClient } from '@/generated/prisma/client';
 import { getDb } from '../db';
 import { getAuthEnv } from '@/lib/env';
+import { notificationEnabled } from '@/contracts/notifications';
 import messages from '../../../messages/tr.json';
 import { enqueueEmail } from './email';
 import { addDays, istanbulDay } from '../rules/jobPosting';
@@ -114,7 +115,8 @@ export async function sendNotificationIntent(
         where: { userId_type: { userId: row.userId, type: 'JOB_MATCH' } },
         select: { enabled: true },
       });
-      if (preference?.enabled === false) return;
+      // Kayıt yoksa türün varsayılanı geçerlidir: ilan özeti varsayılan KAPALIDIR (kart 664).
+      if (!notificationEnabled('JOB_MATCH', preference?.enabled)) return;
       const matches = await tx.jobMatch.findMany({
         where: {
           userId: row.userId,

@@ -2673,7 +2673,7 @@
   },
   "notifications": {
     "title": "Bildirim tercihlerin",
-    "description": "Hangi e-postaları almak istediğini seç. Hesap güvenliği iletileri her zaman gönderilir.",
+    "description": "Hangi bildirimleri almak istediğini seç. Hesap güvenliği iletileri her zaman gönderilir.",
     "back": "Hesap ayarları",
     "accountTitle": "Bildirim tercihleri",
     "accountDescription": "Almak istediğin e-postaları seç.",
@@ -2683,6 +2683,13 @@
     "saved": "Bildirim tercihlerin kaydedildi.",
     "unsaved": "Kaydedilmemiş değişikliklerin var.",
     "loading": "Tercihler yükleniyor.",
+    "groups": {
+      "mentoring": "Mentorluk ve görüşmeler",
+      "messages": "Mesajlar ve iletişim",
+      "jobs": "İlanlar ve staj",
+      "profile": "Profilin ve paylaşımların",
+      "security": "Güvenlik"
+    },
     "types": {
       "ACCOUNT_SECURITY": {
         "label": "Hesap ve güvenlik",
@@ -2725,7 +2732,7 @@
         "description": "Havuz soruna gelen uygulama içi cevap bildirimleri ve eski SSS e-postaları."
       },
       "JOB_POSTING": {
-        "label": "İlanlar",
+        "label": "Verdiğin ilanlar",
         "description": "İlanının onay, ret ya da süre dolumu sonucu."
       },
       "CV_REVIEW": {
@@ -2737,8 +2744,8 @@
         "description": "Referans ve kabul sürecindeki kararlar."
       },
       "JOB_MATCH": {
-        "label": "İlan eşleşmeleri",
-        "description": "Profiline uyan ilanların özeti."
+        "label": "Sana uyan yeni ilanlar",
+        "description": "Profil etiketlerine uyan yeni ilanlar için bildirim kutunda satır ve günde en çok bir e-posta. Kendiliğinden kapalı gelir; istersen aç."
       },
       "APPLICATION_WINDOW": {
         "label": "Başvuru dönemi hatırlatmaları",
@@ -2844,7 +2851,7 @@
       "profile": "Profiline git"
     },
     "inboxLink": "Bildirim kutun",
-    "inboxNote": "Bildirim kutundaki kayıtlar bu tercihlerden etkilenmez; yalnız e-postaları seçersin."
+    "inboxNote": "Kutudaki kayıtlar (randevu, iletişim, referans…) seni doğrudan ilgilendirir ve gelmeye devam eder. Mesaj istekleri, havuz cevapları ve yeni ilanlar için yukarıdaki anahtar kutuyu da kapatır."
   },
   "feedback": {
     "emailSubject": "Görüşmeni değerlendir",

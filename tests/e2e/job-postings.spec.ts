@@ -83,6 +83,15 @@ test('mezun ilan verir, yönetici yayımlar ve öğrenci bulur', async ({ browse
   });
   // Bildirim kutusu sayısı belirli olsun: önceki koşulardan kalan kayıtlar rozeti kaydırmasın.
   await db.inAppNotification.deleteMany({ where: { userId: seededStudent.id } });
+  // "Sana uyan yeni ilanlar" varsayılan KAPALIDIR (kart 664): bu akış bildirimi açmış öğrenciyi sınar; kayıt sonda geri alınır.
+  const hadMatchPreference = await db.notificationPreference.findUnique({
+    where: { userId_type: { userId: seededStudent.id, type: 'JOB_MATCH' } },
+  });
+  await db.notificationPreference.upsert({
+    where: { userId_type: { userId: seededStudent.id, type: 'JOB_MATCH' } },
+    create: { userId: seededStudent.id, type: 'JOB_MATCH', enabled: true },
+    update: { enabled: true },
+  });
   try {
     await db.user.update({
       where: { id: originalWriter.id },
@@ -274,6 +283,15 @@ test('mezun ilan verir, yönetici yayımlar ve öğrenci bulur', async ({ browse
     });
     if (!hadTag)
       await db.profileTag.deleteMany({ where: { profileId: profile.id, tagId: tag.id } });
+    if (!hadMatchPreference)
+      await db.notificationPreference.deleteMany({
+        where: { userId: seededStudent.id, type: 'JOB_MATCH' },
+      });
+    else
+      await db.notificationPreference.update({
+        where: { userId_type: { userId: seededStudent.id, type: 'JOB_MATCH' } },
+        data: { enabled: hadMatchPreference.enabled },
+      });
     await db.user.update({ where: { id: originalWriter.id }, data: { name: originalWriter.name } });
     postingId ??= (await db.jobPosting.findFirst({ where: { title }, select: { id: true } }))?.id;
     if (postingId) {

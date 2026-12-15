@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { NOTIFICATION_CATALOG, NOTIFICATION_TYPES } from '@/contracts/notifications';
 import { renderWithToasts } from '@/test/render';
 import { NotificationPreferencesForm } from './preferences-form';
 
@@ -27,6 +28,29 @@ describe('bildirim tercih ekranı', () => {
     await act(async () => gate.reject(new Error('ağ')));
     expect(toggle).not.toBeChecked();
     expect(await screen.findByText(/Beklenmeyen bir sorun/)).toBeVisible();
+  });
+  it('türler anlamlı gruplarda toplanır; ilan eşleşmesi kapalı gelir (kart 664)', () => {
+    const all = {
+      items: NOTIFICATION_TYPES.map((type) => ({
+        type,
+        enabled: NOTIFICATION_CATALOG[type].defaultEnabled,
+        mandatory: NOTIFICATION_CATALOG[type].mandatory,
+      })),
+    };
+    renderWithToasts(<NotificationPreferencesForm initial={all} save={vi.fn()} />);
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent);
+    expect(headings).toEqual([
+      'Mentorluk ve görüşmeler',
+      'Mesajlar ve iletişim',
+      'İlanlar ve staj',
+      'Profilin ve paylaşımların',
+      'Güvenlik',
+    ]);
+    const jobs = within(screen.getByRole('region', { name: 'İlanlar ve staj' }));
+    expect(jobs.getByRole('switch', { name: /Sana uyan yeni ilanlar/ })).not.toBeChecked();
+    expect(jobs.getByRole('switch', { name: /Verdiğin ilanlar/ })).toBeChecked();
+    // Her tür tek bir grupta, tam bir kez görünür.
+    expect(screen.getAllByRole('switch')).toHaveLength(NOTIFICATION_TYPES.length);
   });
   it('güvenlik bildirimi kapatılamaz ve nedeni görünür', () => {
     renderWithToasts(<NotificationPreferencesForm initial={initial} save={vi.fn()} />);

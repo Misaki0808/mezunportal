@@ -83,9 +83,9 @@ test.describe('bildirim kutusu', () => {
     try {
       await loginAs(page, 'student');
       await page.goto('/ilanlar');
-      // Rozet: 4 okunmamış (üç ilan eşleşmesi + bir iletişim talebi).
-      await expect(bell(page, 'Bildirimler, 4 okunmamış')).toBeVisible();
-      await bell(page, 'Bildirimler, 4 okunmamış').click();
+      // Rozet kutudaki okunmamış SATIRI sayar (kart 664): üç ilan eşleşmesi tek satır + bir iletişim talebi = 2.
+      await expect(bell(page, 'Bildirimler, 2 okunmamış')).toBeVisible();
+      await bell(page, 'Bildirimler, 2 okunmamış').click();
       await page.waitForURL('**/bildirimler');
       await expect(page.getByRole('heading', { level: 1, name: 'Bildirimler' })).toBeVisible();
 
@@ -101,10 +101,10 @@ test.describe('bildirim kutusu', () => {
       // Okunmamışlar metinle belli: ilan satırı ve iletişim satırı; okunmuş satırlarda yok.
       await expect(page.getByText('Okunmadı')).toHaveCount(2);
 
-      // İletişim satırına dokun: ilgili sayfaya gider, bildirim okundu olur, rozet 3'e düşer (sayfa yenilemeden).
+      // İletişim satırına dokun: ilgili sayfaya gider, bildirim okundu olur, rozet 1'e düşer (sayfa yenilemeden).
       await page.getByRole('link', { name: /Sana bir iletişim talebi geldi\./ }).click();
       await page.waitForURL('**/hesap/iletisim');
-      await expect(bell(page, 'Bildirimler, 3 okunmamış')).toBeVisible();
+      await expect(bell(page, 'Bildirimler, 1 okunmamış')).toBeVisible();
       await page.goBack();
       await expect(page.getByRole('heading', { level: 1, name: 'Bildirimler' })).toBeVisible();
 
@@ -121,6 +121,33 @@ test.describe('bildirim kutusu', () => {
       );
     } finally {
       await context.close();
+    }
+  });
+
+  test('rozet ham kayıt değil satır sayar: yirmi altı ilan kaydı + bir iletişim talebi zilde 2 görünür (390)', async ({
+    browser,
+  }) => {
+    const student = await userId('student');
+    await reset(student);
+    await put(student, [
+      ...Array.from({ length: 26 }, () => ({ kind: 'jobMatchPosting', createdAt: at(0, 9) })),
+      { kind: 'contact', createdAt: at(0, 10) },
+    ]);
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    try {
+      await loginAs(page, 'student');
+      await page.goto('/ilanlar');
+      await expect(bell(page, 'Bildirimler, 2 okunmamış')).toBeVisible();
+      await bell(page, 'Bildirimler, 2 okunmamış').click();
+      await page.waitForURL('**/bildirimler');
+      await expect(
+        page.getByRole('link', { name: /Profiline uyan 26 yeni ilan var\./ }),
+      ).toHaveCount(1);
+      await expect(page.getByText('Okunmadı')).toHaveCount(2);
+    } finally {
+      await context.close();
+      await reset(student);
     }
   });
 
@@ -276,7 +303,7 @@ test('inceleme: 390/1440 açık-koyu dolu ve boş bildirim kutusu', async ({ bro
         await loginAs(page, 'student');
         await page.goto('/bildirimler');
         await expect(page.getByRole('link', { name: /Profiline uyan 3 yeni ilan/ })).toBeVisible();
-        await expect(bell(page, 'Bildirimler, 4 okunmamış')).toBeVisible();
+        await expect(bell(page, 'Bildirimler, 2 okunmamış')).toBeVisible();
         expect(await noOverflow(page)).toBe(true);
         await page.screenshot({
           path: testInfo.outputPath(`dolu-${width}-${colorScheme}.png`),

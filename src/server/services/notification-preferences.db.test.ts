@@ -12,7 +12,7 @@ import {
 const db = createTestPrisma();
 afterAll(() => db.$disconnect());
 describe('bildirim tercihi', () => {
-  it('varsayılan açık; kapalı tür gönderilmez, zorunlu hesap bildirimi kapatılamaz', async () => {
+  it('varsayılan açık (ilan eşleşmesi hariç); kapalı tür gönderilmez, zorunlu hesap bildirimi kapatılamaz', async () => {
     const user = await db.user.create({
       data: { name: 'Sahte Üye', email: `${randomUUID()}@example.invalid` },
     });
@@ -24,9 +24,12 @@ describe('bildirim tercihi', () => {
       idempotencyKey: randomUUID(),
       recipientUserId: user.id,
     };
+    // Kayıt yokken yalnız "Sana uyan yeni ilanlar" kapalıdır (kart 664); gerisi açık.
     expect(
-      (await getNotificationPreferences(db, user.id)).items.every((item) => item.enabled),
-    ).toBe(true);
+      (await getNotificationPreferences(db, user.id)).items
+        .filter((item) => !item.enabled)
+        .map((item) => item.type),
+    ).toEqual(['JOB_MATCH']);
     expect(await maySendNotification(db, msg)).toBe(true);
     await setNotificationPreferences(db, user.id, {
       items: [{ type: 'CONTACT_REQUEST', enabled: false }],
@@ -45,6 +48,23 @@ describe('bildirim tercihi', () => {
     await expect(maySendNotification(db, { ...msg, template: 'bilinmeyen' })).rejects.toThrow(
       'NOTIFICATION_TEMPLATE_UNKNOWN',
     );
+    // Kişi ilan eşleşmesini açınca kayıtlı seçim varsayılanın önüne geçer; kapatınca yine kapalıdır.
+    await setNotificationPreferences(db, user.id, {
+      items: [{ type: 'JOB_MATCH', enabled: true }],
+    });
+    expect(
+      (await getNotificationPreferences(db, user.id)).items.find(
+        (item) => item.type === 'JOB_MATCH',
+      )?.enabled,
+    ).toBe(true);
+    await setNotificationPreferences(db, user.id, {
+      items: [{ type: 'JOB_MATCH', enabled: false }],
+    });
+    expect(
+      (await getNotificationPreferences(db, user.id)).items.find(
+        (item) => item.type === 'JOB_MATCH',
+      )?.enabled,
+    ).toBe(false);
     expect(await maySendNotification(db, { ...msg, to: 'eski@example.invalid' })).toBe(false);
     // Adres değişti: kullanıcı bildirimi KAPATMADI, alıcı artık o adreste değil (sebep kodu tercih değil).
     expect(await decideNotification(db, { ...msg, to: 'eski@example.invalid' })).toEqual({
