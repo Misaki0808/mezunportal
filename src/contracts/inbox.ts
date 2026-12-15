@@ -48,6 +48,7 @@ export const INBOX_KIND_IDS = [
   'cvReviewAnswered',
   'cvReviewExpired',
   'applicationWindowReminder',
+  'googleCalendarDisconnected',
 ] as const;
 export type InboxKindId = (typeof INBOX_KIND_IDS)[number];
 
@@ -78,7 +79,7 @@ export const inboxPageSchema = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .nullable(),
-    /** Okunmamış toplam (üst sınır `INBOX_UNREAD_CAP`). */
+    /** Okunmamış SATIR (gün + tür grubu) sayısı, zil rozeti (üst sınır `INBOX_UNREAD_CAP`). */
     unread: z.number().int().min(0),
   })
   .strict();

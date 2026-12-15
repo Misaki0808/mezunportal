@@ -80,6 +80,7 @@ export function AppointmentDetail({
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const [link, setLink] = useState('');
   const [linkError, setLinkError] = useState<ErrorCode>();
+  const linkRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<ErrorCode>();
   const [notice, setNotice] = useState(false);
   const [pending, setPending] = useState<string>();
@@ -93,6 +94,9 @@ export function AppointmentDetail({
   useEffect(() => {
     if (error) errorRef.current?.focus();
   }, [error]);
+  useEffect(() => {
+    if (linkError) linkRef.current?.focus();
+  }, [linkError]);
   const a = appointment;
   const meetingEnded = a.status === 'CONFIRMED' && a.endsAt < a.checkedAt;
   const canJoin = !meetingEnded;
@@ -368,6 +372,7 @@ export function AppointmentDetail({
                 {(control) => (
                   <Input
                     {...control}
+                    ref={linkRef}
                     type="url"
                     inputMode="url"
                     autoCapitalize="none"
@@ -376,13 +381,24 @@ export function AppointmentDetail({
                   />
                 )}
               </Field>
-              <Button loading={pending === 'link'} onClick={saveLink}>
-                {t('linkSave')}
-              </Button>
+              <ActionBar className="bg-bg py-3 lg:contents">
+                <Button
+                  size="lg"
+                  className="w-full"
+                  loading={pending === 'link'}
+                  onClick={saveLink}
+                >
+                  {t('linkSave')}
+                </Button>
+              </ActionBar>
             </>
           ) : (
             <p className="text-base text-fg-muted">
-              {a.linkNeeded ? t('linkWaiting') : t('meetNone')}
+              {a.linkNeeded && a.role === 'MENTEE'
+                ? t('linkWaiting')
+                : !a.linkNeeded && a.startsAt > a.checkedAt && !calendarEventCreated
+                  ? t('linkPreparing')
+                  : t('meetNone')}
             </p>
           )}
         </section>

@@ -26,7 +26,7 @@ beforeEach(() => {
     return { emailLogId: row.id };
   });
 });
-async function fixture() {
+async function fixture(options: { optIn?: boolean } = {}) {
   const inst = await createInstitution(db),
     userId = await createUser(db),
     authorId = await createUser(db);
@@ -44,6 +44,9 @@ async function fixture() {
     status: 'VERIFIED',
     entryYear: 2024,
   });
+  // İlan özeti varsayılan KAPALIDIR (kart 664): bu dosyanın testleri açık öğrenciyi sınar; varsayılan ayrı testtedir.
+  if (options.optIn !== false)
+    await db.notificationPreference.create({ data: { userId, type: 'JOB_MATCH', enabled: true } });
   const posting = await db.jobPosting.create({
     data: {
       authorId,
@@ -85,6 +88,17 @@ describe('ilan özeti gerçek PostgreSQL', () => {
     expect(input.text).not.toContain(f.userId);
     expect(input.text).not.toContain(f.postingId);
   });
+  it('tercih kaydı yoksa varsayılan kapalıdır: özet kuyruğa girmez, günlük hak harcanmaz; açınca gider', async () => {
+    const f = await fixture({ optIn: false });
+    await sendNotificationIntent(db, f.row);
+    expect(mocks.enqueue).not.toHaveBeenCalled();
+    expect(await db.jobMatchDigest.count({ where: { userId: f.userId } })).toBe(0);
+    await db.notificationPreference.create({
+      data: { userId: f.userId, type: 'JOB_MATCH', enabled: true },
+    });
+    await sendNotificationIntent(db, f.row);
+    expect(mocks.enqueue).toHaveBeenCalledTimes(1);
+  });
   it('aynı günün ikinci ilanı aynı niyet ve günlük özete sığar', async () => {
     const f = await fixture();
     await sendNotificationIntent(db, f.row);
@@ -124,8 +138,9 @@ describe('ilan özeti gerçek PostgreSQL', () => {
   });
   it('kapalı tercih kuyruğu durdurur; teslim anında kapanan ilan da reddedilir', async () => {
     const f = await fixture();
-    await db.notificationPreference.create({
-      data: { userId: f.userId, type: 'JOB_MATCH', enabled: false },
+    await db.notificationPreference.update({
+      where: { userId_type: { userId: f.userId, type: 'JOB_MATCH' } },
+      data: { enabled: false },
     });
     await sendNotificationIntent(db, f.row);
     expect(mocks.enqueue).not.toHaveBeenCalled();
@@ -144,6 +159,19 @@ describe('ilan özeti gerçek PostgreSQL', () => {
     expect(await decideNotification(db, message)).toEqual({
       send: false,
       errorCode: 'JOB_MATCH_STALE',
+    });
+  });
+  it('teslim anında kayıt yoksa varsayılan kapalıdır: kuyruktaki özet gitmez (kart 664)', async () => {
+    const f = await fixture();
+    await sendNotificationIntent(db, f.row);
+    const message = mocks.enqueue.mock.calls[0]![0];
+    expect(await maySendNotification(db, message)).toBe(true);
+    await db.notificationPreference.delete({
+      where: { userId_type: { userId: f.userId, type: 'JOB_MATCH' } },
+    });
+    expect(await decideNotification(db, message)).toEqual({
+      send: false,
+      errorCode: 'EMAIL_PREFERENCE_DISABLED',
     });
   });
   it('askıya alınan yazarın ilanı özet kuyruğuna ve teslimine giremez', async () => {

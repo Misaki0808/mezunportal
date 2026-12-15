@@ -297,8 +297,8 @@ kaçırılır. CV için 24 saatlik mevcut bekleme temizliği devam eder; süreyi
 
 **Uygulama içi bildirim kutusu (`/bildirimler`).** E-posta niyeti (`NotificationIntent`) gönderilince silinir; kutu için ayrı, kalıcı
 `InAppNotification` tablosu vardır ve `stageNotification` ile AYNI işlemde yazılır (aynı olay tek kayıt). Büyük gün grupları kesilmez; okundu işaretleme istek başına kimlik sınırına uygun parçalarda yürütülür. Kutu e-posta tercihinden, kotadan ve
-gönderim sonucundan bağımsızdır; kayıt yalnız tür ve ilgili kayıt kimliğini taşır, metin ve bağlantı `server/rules/inbox` kataloğundan kurulur
-(kişisel veri yok). Liste aynı tür + aynı İstanbul gününü tek satırda toplar ve güne göre sayfalanır; rozet sayısı kabukta sunucudan gelir,
+gönderim sonucundan bağımsızdır (istisna: açık seçim isteyen `JOB_MATCH`, mesaj isteği ve havuz cevabı satırları tercihe bağlıdır; `JOB_MATCH` varsayılan KAPALIDIR, `NOTIFICATION_CATALOG.defaultEnabled`); kayıt yalnız tür ve ilgili kayıt kimliğini taşır, metin ve bağlantı `server/rules/inbox` kataloğundan kurulur
+(kişisel veri yok). Liste aynı tür + aynı İstanbul gününü tek satırda toplar ve güne göre sayfalanır; rozet kutudaki okunmamış SATIR (gün + tür) sayısıdır, ham kayıt sayısı değil; kabukta sunucudan gelir,
 gezinmede küçük bir GET ile tazelenir (canlı bağlantı yok).
 
 ### Kullanım metrikleri
@@ -388,10 +388,13 @@ Dış servislerin nasıl bağlanacağı ve projedeki servislerin sözleşmesi.
 - **Hata yolu:** randevu onaylı kalır; `calendar.retry` sınırlı dener; olmazsa mentora “linki elle
   ekle” bildirimi. Yurt dışı rızası olmayan kullanıcıda takvim çağrısı yapılmaz, mentor kendi
   linkini girer.
+- Yenileme jetonu reddedilir veya çözülemezse etkin sistem yöneticilerine kopuş başına bir uygulama
+  içi uyarı gider. Yeniden bağlanınca iki tarafın aktarım rızası geçerli olan, gelecekteki onaylı
+  çevrimiçi görüşmelerden daha önce başarısız olmuş bağlantısız kayıtlar tekrar denenir.
 - **Env:** `CALENDAR_PROVIDER` (`google` | `fake` | boş), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
   Etkinlik platform hesabının birincil takviminde (`primary`) açılır; kimlik `idempotencyKey`'den türer
-  (çift etkinlik olmaz). Bağlı değilse ya da yetki geri alınmışsa `CALENDAR_NOT_CONNECTED`: yeniden
-  denenmez, mentor linki elle ekler. Bağlama rehberi: `docs/engineering.md` "Yerel ortam".
+  (çift etkinlik olmaz). `CALENDAR_NOT_CONNECTED` durumunda yönetici yeniden bağlayana kadar mentor
+  linki elle ekleyebilir. Bağlama rehberi: `docs/engineering.md` "Yerel ortam".
 
 ### 4. E-posta
 
