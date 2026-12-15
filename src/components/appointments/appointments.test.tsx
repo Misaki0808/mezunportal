@@ -1310,6 +1310,29 @@ describe('randevu detayı', () => {
     expect(screen.getByText('Bağlantı henüz yok.')).toBeInTheDocument();
   });
 
+  it('etkinlik oluşturulmuşsa danışana bağlantı hazırlanıyor metni gösterilmez', () => {
+    renderUi(
+      <AppointmentDetail
+        appointment={view(
+          {
+            status: 'CONFIRMED',
+            role: 'MENTEE',
+            linkNeeded: false,
+            meetUrl: null,
+            expiresAt: null,
+            checkedAt: new Date('2026-11-12T06:55:00Z'),
+          },
+          { canConfirm: false, canDecline: false },
+        )}
+        actions={detailActions()}
+        calendarEventCreated
+      />,
+    );
+
+    expect(screen.getByText('Bağlantı henüz yok.')).toBeInTheDocument();
+    expect(screen.queryByText(/Bağlantı hazırlanıyor/)).not.toBeInTheDocument();
+  });
+
   it.each([
     { mode: 'ONLINE', calendarEventCreated: true, visible: true },
     { mode: 'ONLINE', calendarEventCreated: false, visible: false },
