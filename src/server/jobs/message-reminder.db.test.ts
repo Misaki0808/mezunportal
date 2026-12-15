@@ -27,6 +27,8 @@ import {
 import { createEmailService, type QueuedEmail } from './email-core';
 import { createEmailOutbox } from './email-outbox';
 import { decorateEmail } from './email-presentation';
+import { detachOldEmailLogs } from '../services/email-log-cleanup';
+import { dueReminders, MESSAGE_REMINDER_TEMPLATE } from '../services/message-reminder';
 import { remindUnreadMessages } from './message-reminder-task';
 
 const APP_URL = 'https://portal.example.invalid';
@@ -424,5 +426,107 @@ describe('okunmamış mesaj hatırlatması', () => {
     await startConversation(db, a, { targetUserId: b, body: 'Yeni istek' }, ago(60_000));
     await remindUnreadMessages(db);
     expect(jobsFor(b)).toHaveLength(0);
+  });
+});
+
+describe('gönderim kaydının alıcı bağı koptuktan sonra (6 ay, kart 677)', () => {
+  const DAY = 24 * HOUR;
+  /** İlk hatırlatma gönderilir, sonra kaydı 6 aydan eskiye taşınır ve alıcı bağı günlük işle koparılır. */
+  async function remindedLongAgo() {
+    const facts = await unread();
+    await remindUnreadMessages(db);
+    await deliverFor(facts.b);
+    const first = (await logs(facts.b))[0]!;
+    await age(first.id, 213 * DAY);
+    return { ...facts, first };
+  }
+
+  it('6 ay sonra gelen yeni mesaj yeniden hatırlatılır: anahtar eski ilk hatırlatmayla çakışmaz, tek iş açılır, e-posta gider', async () => {
+    const { a, b, conversationId, first } = await remindedLongAgo();
+    await markConversationRead(db, b, { conversationId, upTo: 2 });
+    await sendMessage(db, a, { conversationId, body: 'Yeni okunmamış mesaj' }, ago(2 * HOUR));
+    const now = new Date();
+    expect(
+      (await dueReminders(db, now, { after: '', take: 100 })).find((item) => item.userId === b)
+        ?.latestLogId,
+    ).toBe(first.id);
+
+    expect(await detachOldEmailLogs(db, now)).toBeGreaterThanOrEqual(1);
+    expect(
+      (await db.emailLog.findUniqueOrThrow({ where: { id: first.id } })).recipientUserId,
+    ).toBeNull();
+    expect(
+      (await dueReminders(db, now, { after: '', take: 100 })).find((item) => item.userId === b)
+        ?.latestLogId,
+    ).toBeNull();
+
+    jobs = [];
+    queue.enqueue.mockClear();
+    await remindUnreadMessages(db, now);
+    const asked = (queue.enqueue.mock.calls.map(([input]) => input) as QueuedEmail[]).find(
+      (message) => message.recipientUserId === b,
+    );
+    expect(asked?.idempotencyKey).not.toBe(first.idempotencyKey);
+    expect(jobsFor(b)).toHaveLength(1);
+    await deliverFor(b);
+    expect(await sentTo(b)).toHaveLength(2);
+    expect(
+      (await db.emailLog.findMany({ where: { recipientUserId: b } })).map((row) => row.status),
+    ).toEqual(['SENT']);
+  });
+
+  it('bağı kopmuş geçmiş eski bir mesaj için tekrar hatırlatma üretmez ve her turda aday sayılmaz', async () => {
+    const { b, conversationId } = await remindedLongAgo();
+    // Kişinin okunmamış tek mesajı 6 aydan eski; ilk hatırlatma da o mesaj içindi.
+    await db.message.updateMany({ where: { conversationId }, data: { createdAt: ago(215 * DAY) } });
+    const now = new Date();
+    await detachOldEmailLogs(db, now);
+    expect(
+      (await dueReminders(db, now, { after: '', take: 100 })).map((item) => item.userId),
+    ).not.toContain(b);
+    jobs = [];
+    await remindUnreadMessages(db, now);
+    expect(jobsFor(b)).toHaveLength(0);
+  });
+
+  it('ikinci hatırlatma da eskirse zincir yine kopar ama anahtar benzersiz kalır (art arda iki 6 ay)', async () => {
+    const { a, b, conversationId, first } = await remindedLongAgo();
+    await markConversationRead(db, b, { conversationId, upTo: 2 });
+    await sendMessage(db, a, { conversationId, body: 'İkinci tur' }, ago(2 * HOUR));
+    const now = new Date();
+    await detachOldEmailLogs(db, now);
+    jobs = [];
+    await remindUnreadMessages(db, now);
+    await deliverFor(b);
+    const [second] = await logs(b);
+    expect(second!.idempotencyKey).not.toBe(first.idempotencyKey);
+    await age(second!.id, 213 * DAY);
+    await markConversationRead(db, b, { conversationId, upTo: 3 });
+    await sendMessage(db, a, { conversationId, body: 'Üçüncü tur' }, ago(2 * HOUR));
+    await detachOldEmailLogs(db, now);
+    jobs = [];
+    await remindUnreadMessages(db, now);
+    expect(jobsFor(b)).toHaveLength(1);
+    expect(jobsFor(b)[0]!.idempotencyKey).not.toBe(second!.idempotencyKey);
+    expect(jobsFor(b)[0]!.idempotencyKey).not.toBe(first.idempotencyKey);
+  });
+
+  it('gönderim anında son kayıt yoksa yalnız son 6 ayın mesajı sayılır', async () => {
+    const { b, conversationId } = await remindedLongAgo();
+    await db.message.updateMany({ where: { conversationId }, data: { createdAt: ago(215 * DAY) } });
+    const now = new Date();
+    await detachOldEmailLogs(db, now);
+    const queued = {
+      to: await emailOf(b),
+      subject: 'Okunmamış mesajın var',
+      text: 'Okunmamış mesajın var.',
+      template: MESSAGE_REMINDER_TEMPLATE,
+      idempotencyKey: `message-reminder:${b}:first-1`,
+      recipientUserId: b,
+    };
+    expect(await decideNotification(db, queued, now)).toEqual({
+      send: false,
+      errorCode: 'MESSAGE_REMINDER_STALE',
+    });
   });
 });

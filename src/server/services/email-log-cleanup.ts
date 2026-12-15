@@ -18,6 +18,11 @@ function monthsBefore(now: Date, months: number): Date {
   return date;
 }
 
+/** Bu andan eski gönderim kayıtlarının alıcı bağı kopmuştur (ya da bir sonraki koşuda kopar). */
+export function emailLogRetentionCutoff(now: Date): Date {
+  return monthsBefore(now, EMAIL_LOG_RETENTION_MONTHS);
+}
+
 /**
  * Oluşturulalı 6 ayı geçen gönderim kayıtlarını alıcı hesabından ayırır (`recipientUserId → null`). Satır SİLİNMEZ:
  * `idempotencyKey` aynı e-postanın ikinci kez gönderilmesini engeller (örneğin görüşme geri bildirimi taraması yanıtlanmamış
@@ -33,7 +38,7 @@ export async function detachOldEmailLogs(
   const maxBatches = limits.maxBatches ?? MAX_BATCHES;
   const where = {
     recipientUserId: { not: null },
-    createdAt: { lt: monthsBefore(now, EMAIL_LOG_RETENTION_MONTHS) },
+    createdAt: { lt: emailLogRetentionCutoff(now) },
   };
   let total = 0;
   for (let batch = 0; batch < maxBatches; batch += 1) {

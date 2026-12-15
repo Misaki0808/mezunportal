@@ -257,7 +257,8 @@ Bir saati geçen okunmamış mesaj için `messages.remind` işi (10 dakikada bir
 kuyruğa alır (`src/server/services/message-reminder.ts`); yeniden hatırlatma yalnız son hatırlatmadan sonra yeni okunmamış mesaj
 geldiyse gider. E-posta mesaj içeriği ve gönderen adı taşımaz. Kuyruktayken mesaj okunur, silinir ya da sohbet uygunluğunu
 yitirirse gönderilmez; "Mesaj hatırlatmaları" tercihi kapatır. 24 saat sınırı gönderim anında alıcı başına sırayla denetlenir;
-hiç taşıma denemesi olmadan iptal edilen kayıt hatırlatma sayılmaz.
+hiç taşıma denemesi olmadan iptal edilen kayıt hatırlatma sayılmaz. Gönderim kaydının alıcı bağı 6 ay sonra koparıldığı için hiç
+hatırlatılmamış kişi yalnız son 6 ayın mesajı için sayılır (geçmişi kopmuş kişiye eski mesaj için yeniden hatırlatma gitmez).
 İstek/mesaj/şikâyet günlük hakları İstanbul takvim gününde yenilenir. Yetki ve durum denetimi işlem içinde kullanıcı/ikili kilidiyle tekrar yapılır.
 
 Yönetici sohbeti açamaz; yalnız kapsamındaki şikâyet edilmiş tek mesajı inceler. Mesaj silme, açık şikâyet kopyası istisnası ve hesap silme
