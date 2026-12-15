@@ -297,8 +297,8 @@ kaçırılır. CV için 24 saatlik mevcut bekleme temizliği devam eder; süreyi
 
 **Uygulama içi bildirim kutusu (`/bildirimler`).** E-posta niyeti (`NotificationIntent`) gönderilince silinir; kutu için ayrı, kalıcı
 `InAppNotification` tablosu vardır ve `stageNotification` ile AYNI işlemde yazılır (aynı olay tek kayıt). Büyük gün grupları kesilmez; okundu işaretleme istek başına kimlik sınırına uygun parçalarda yürütülür. Kutu e-posta tercihinden, kotadan ve
-gönderim sonucundan bağımsızdır; kayıt yalnız tür ve ilgili kayıt kimliğini taşır, metin ve bağlantı `server/rules/inbox` kataloğundan kurulur
-(kişisel veri yok). Liste aynı tür + aynı İstanbul gününü tek satırda toplar ve güne göre sayfalanır; rozet sayısı kabukta sunucudan gelir,
+gönderim sonucundan bağımsızdır (istisna: açık seçim isteyen `JOB_MATCH`, mesaj isteği ve havuz cevabı satırları tercihe bağlıdır; `JOB_MATCH` varsayılan KAPALIDIR, `NOTIFICATION_CATALOG.defaultEnabled`); kayıt yalnız tür ve ilgili kayıt kimliğini taşır, metin ve bağlantı `server/rules/inbox` kataloğundan kurulur
+(kişisel veri yok). Liste aynı tür + aynı İstanbul gününü tek satırda toplar ve güne göre sayfalanır; rozet kutudaki okunmamış SATIR (gün + tür) sayısıdır, ham kayıt sayısı değil; kabukta sunucudan gelir,
 gezinmede küçük bir GET ile tazelenir (canlı bağlantı yok).
 
 ### Kullanım metrikleri

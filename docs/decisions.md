@@ -1610,6 +1610,30 @@ onaylı kalsa da ayrıntı görüşmenin bittiğini gösterir. Geri bildirim for
 sonunda açılır. Yeni istek için aynı mentorun hâlâ talebe açık ve danışana uygun bir saati olması gerekir.
 Kapanan görüşmenin yeni istek eylemi telefonda alt gezinmenin üstünde durur.
 
+## 2026-12-15 · Bildirimler yalnız ilgili olanı söyler; yeni ilan bildirimi varsayılan kapalı (kart 664)
+
+Kullanıcı: “her ilanın bildirimi gelirse ohoooo.” Bildirim türleri tek tek tarandı. Geniş kitleye giden tek tür, yeni ilanın
+profil etiketine uyan her öğrenciye bildirim kutusu satırı ve günlük e-posta üretmesiydi (`JOB_MATCH`). Gerisi kişinin kendi
+işlemine bağlıdır (randevu, iletişim, referans, kendi ilanının sonucu).
+
+- `JOB_MATCH` (“Sana uyan yeni ilanlar”) **kayıt yokken kapalıdır**; kişi açarsa bugünkü davranış sürer (profil etiketi uyan ilanda
+  kutuda gün başına tek toplu satır, günde en çok bir e-posta). Varsayılan `NOTIFICATION_CATALOG` içinde türün yanında durur
+  (`defaultEnabled`); okuma, yazma ve gönderim tek `notificationEnabled` yardımcısından geçer.
+- Kayıtlı tercihlere dokunulmaz, veri taşıma yoktur: tercih satırı olan herkesin seçimi aynen geçerlidir. Kayıt tutmayan
+  mevcut kullanıcı ilan bildirimini bir daha almaz (amaç budur); “eşleşme” kaydı (`JobMatch`: ana sayfa “Sana uygun ilanlar”
+  ve aylık özet verisi) herkes için yazılmaya devam eder, yalnız bildirim itilmez.
+- Aylık özet (`MONTHLY_DIGEST`) bu kapıya bağlanmadı: ayda tek ileti, en çok üç ilan ve kendi aboneliği var; `JOB_MATCH`'i açıkça
+  kapatan kişi özetinde ilan görmez (eski davranış).
+- Bu uygulamada ilan kaydetme/takip yoktur; “ilgilendiği ilan” bugün kişinin kendi ilanı ve iletişim talebi açtığı ilandır.
+  Kaydetme eklenmedi. İletişim talebi açılan ilanın kapanması/süresi dolması için bildirim de eklenmedi (ayrı küçük kart).
+- Tercih ekranı beş gruba ayrıldı (Mentorluk ve görüşmeler / Mesajlar ve iletişim / İlanlar ve staj / Profilin ve paylaşımların
+  / Güvenlik). Her tür tam bir grupta olmak zorundadır (bekçi testi); güvenlik bildirimi kapatılamaz kalır.
+- Zil (rozet) sayısı artık kutuda görünen okunmamış **satırı** sayar (aynı gün + aynı tür tek satır), ham kaydı değil: yirmi altı
+  ilan kaydı tek rozettir. Üst sınır (`99+`) satır sayısına uygulanır.
+- Tercih formu yalnız **değiştirilen** anahtarları kaydeder (kart 676, #315 incelemesi). Eskiden bütün türler giderdi; kaydı
+  olmayan kişi yalnız “İletişim talepleri”ni kapatınca dokunmadığı “Sana uyan yeni ilanlar” da kapalı olarak yazılıyor ve aylık
+  özetten ilanları düşürüyordu. Dokunulmayan tür kayıtsız kalır, varsayılanıyla yürür. Değişiklik yoksa sunucuya gidilmez.
+
 ## 2026-12-15 · Site varsayılan olarak koyu açılır (kart 662)
 
 Kullanıcı kararı: “sayfa default olarak dark mode olsun.” Tema çerezi yokken (ilk ziyaret, çıkış yapmış ziyaretçi, yeni
