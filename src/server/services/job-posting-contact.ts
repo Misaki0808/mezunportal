@@ -17,6 +17,7 @@ import { codedNotFound, codedValidation } from '@/lib/errors';
 import { requestableFieldsOf, sendContactRequest } from './contactRequest';
 import { resolveContactAuthor, type JobPostingDeps } from './job-postings';
 import { RATE_LIMITS, consumeRateLimit } from './rateLimit';
+import { hasRequestBlock } from './request-block';
 
 /**
  * İlan üzerinden iletişim talebi (D7; docs/faz2-plan.md P2-04). Okuyucu YAZAR kimliğini hiçbir aşamada görmez: girdi ilan
@@ -40,7 +41,12 @@ export async function previewJobPostingContact(
   const target = await resolveContactAuthor(deps, userId, parsed.jobPostingId);
   // Olumsuz durumlarda da aynı sorgu akışını uygula (süre farkı kaba azaltılır; sabit süre garantisi değildir).
   const fields = await requestableFieldsOf(deps.db, target?.authorId ?? userId, nowOf(deps));
-  if (!target || target.authorId === userId || fields.length === 0)
+  if (
+    !target ||
+    target.authorId === userId ||
+    fields.length === 0 ||
+    (await hasRequestBlock(deps.db, userId, target.authorId))
+  )
     return JOB_POSTING_CONTACT_NOT_REQUESTABLE;
   return jobPostingContactPreviewSchema.parse({
     canRequest: true,

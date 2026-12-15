@@ -37,3 +37,20 @@ it('sunucu, geçiş servisinden gelen yazar kimliğini istemci bileşenine geçi
   expect(result.props.posting.id).toBe('ilan');
   expect(result.props.posting.matchTags).toEqual([{ slug: 'software', label: null }]);
 });
+
+it('dönüş bilgisi sekmeyi, geçerli süzgeçleri ve sayfayı taşır', async () => {
+  const result = await DetailPage({
+    params: Promise.resolve({ id: 'ilan' }),
+    searchParams: Promise.resolve({
+      tur: 'disaridan',
+      kind: 'INTERNSHIP',
+      q: 'İstanbul stajı',
+      page: '3',
+      donus: '//ornek.invalid',
+      departmentId: ['bir', 'iki'],
+    }),
+  });
+  expect(result.props.listQuery).toBe(
+    '?q=%C4%B0stanbul+staj%C4%B1&kind=INTERNSHIP&tur=disaridan&page=3',
+  );
+});

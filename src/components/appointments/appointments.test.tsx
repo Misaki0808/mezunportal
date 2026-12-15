@@ -1236,7 +1236,9 @@ describe('randevu detayı', () => {
       screen.getByRole('textbox', { name: /Görüşme bağlantısı/ }),
       'http://meet.example.com/abc',
     );
-    await user.click(screen.getByRole('button', { name: 'Bağlantıyı kaydet' }));
+    const addLink = screen.getByRole('button', { name: 'Bağlantıyı ekle' });
+    expect(addLink.closest('[data-action-bar]')).toBeInTheDocument();
+    await user.click(addLink);
     expect(actions.setMeetLink).not.toHaveBeenCalled();
     expect(screen.getByText(/https ile başlamalı/)).toBeInTheDocument();
     await user.clear(screen.getByRole('textbox', { name: /Görüşme bağlantısı/ }));
@@ -1244,7 +1246,8 @@ describe('randevu detayı', () => {
       screen.getByRole('textbox', { name: /Görüşme bağlantısı/ }),
       'https://meet.example.com/abc',
     );
-    await user.click(screen.getByRole('button', { name: 'Bağlantıyı kaydet' }));
+    expect(screen.getByRole('textbox', { name: /Görüşme bağlantısı/ })).toHaveFocus();
+    await user.click(addLink);
     expect(actions.setMeetLink).toHaveBeenCalledWith({
       appointmentId: 'a1',
       url: 'https://meet.example.com/abc',
@@ -1276,7 +1279,37 @@ describe('randevu detayı', () => {
         actions={detailActions()}
       />,
     );
-    expect(screen.getByText('Mentor görüşme bağlantısını ekleyecek.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Bağlantıyı mentorun ekleyecek; eklenince sana bildirim gelir.'),
+    ).toBeInTheDocument();
+    rerender(
+      <AppointmentDetail
+        appointment={view(
+          {
+            status: 'CONFIRMED',
+            role: 'MENTEE',
+            linkNeeded: false,
+            expiresAt: null,
+            checkedAt: new Date('2026-11-12T06:55:00Z'),
+          },
+          { canConfirm: false, canDecline: false },
+        )}
+        actions={detailActions()}
+      />,
+    );
+    expect(
+      screen.getByText('Bağlantı hazırlanıyor, onaydan sonra birkaç dakika içinde burada olur.'),
+    ).toBeInTheDocument();
+    rerender(
+      <AppointmentDetail
+        appointment={view(
+          { status: 'CONFIRMED', role: 'MENTEE', linkNeeded: false, expiresAt: null },
+          { canConfirm: false, canDecline: false },
+        )}
+        actions={detailActions()}
+      />,
+    );
+    expect(screen.getByText('Bağlantı henüz yok.')).toBeInTheDocument();
   });
 
   it.each([

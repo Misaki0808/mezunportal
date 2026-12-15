@@ -395,8 +395,9 @@ yeniden kurulur). Adaptörler `src/server/external/calendar/`.
    `CALENDAR_PROVIDER=google`; uygulamayı yeniden başlat.
 6. **Bağla:** sistem yöneticisi olarak `/yonetim/google` → **Google Takvim'i bağla** → platform Gmail'iyle izin ver. Başarıda sayfa "Bağlı"
    gösterir; işlem kaydına `INTEGRATION_CONNECT` düşer. Kesmek için aynı sayfada **Bağlantıyı kes** (jeton Google'da da iptal edilir).
-7. **Sınır:** bağlantı kurulmadan ya da yetki geri alınınca randevu yine onaylanır, mentor Meet bağlantısını elle ekler; bağlanmadan önce onaylanmış
-   randevulara sonradan otomatik bağlantı eklenmez.
+7. **Kesinti ve yeniden deneme:** randevu onaylı kalır ve mentor bağlantıyı elle ekleyebilir.
+   Yönetici bağladıktan sonra iki tarafın güncel aktarım rızası varsa, gelecekteki onaylı çevrimiçi
+   randevulardan başarısız olmuş ve bağlantısız kalanlar sonraki süpürmede tekrar denenir.
 
 **Puan motoru grubu** (`getPointsEnv()`, isteğe bağlı): `FOUNDING_MEMBER_UNTIL` (`YYYY-MM-DD`, İstanbul günü, o gün dahil)
 kurucu üye etiketinin (K-10) pilot bitişidir; BOŞSA pilot açıktır ve etiket verilmeye devam eder. Bitişten sonra yayınlanan

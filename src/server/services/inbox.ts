@@ -1,6 +1,7 @@
 import 'server-only';
 
 import {
+  INBOX_KIND_IDS,
   INBOX_UNREAD_CAP,
   inboxPageSchema,
   markInboxReadInputSchema,
@@ -11,21 +12,27 @@ import type { PrismaClient } from '@/generated/prisma/client';
 import { groupInbox } from '../rules/inbox';
 import { istanbulDay } from '../rules/jobPosting';
 
-type Deps = { db: Pick<PrismaClient, 'inAppNotification'>; now?: () => Date };
+type Deps = { db: Pick<PrismaClient, 'inAppNotification' | '$queryRaw'>; now?: () => Date };
 
 /** Sayfa hedefi; günün bütünlüğü için tek günün kayıtları gerektiğinde bu sayıyı aşar. */
 const PAGE_ITEMS = 100;
 const dayStart = (day: string) => new Date(`${day}T00:00:00+03:00`);
 const nextDay = (day: string) => new Date(dayStart(day).getTime() + 86_400_000);
 
-/** Okunmamış sayısı (üst sınırlı): her sayfa yüklemesinde çalışır, dizinli ve ucuzdur. */
+/**
+ * Rozet (zil) sayısı, üst sınırlı: kutuda görünen okunmamış SATIR sayısı. Satır = aynı İstanbul günü + aynı tür (`groupInbox`),
+ * yani on ilan eşleşmesi tek satır ve tek rozettir; ham kayıt sayısı değil (kullanıcı zilde 26 görüp şikâyet etti, kart 664).
+ * Gün sınırı `istanbul-day` ile aynıdır (UTC+3); listede görünmeyen (bilinmeyen) tür sayılmaz. Her sayfa yüklemesinde çalışır.
+ */
 export async function countMyUnread(deps: Deps, userId: string): Promise<number> {
-  const rows = await deps.db.inAppNotification.findMany({
-    where: { userId, readAt: null },
-    select: { id: true },
-    take: INBOX_UNREAD_CAP,
-  });
-  return rows.length;
+  const rows = await deps.db.$queryRaw<{ count: number }[]>`
+    SELECT COUNT(*)::int AS count FROM (
+      SELECT 1 FROM "InAppNotification"
+      WHERE "userId" = ${userId} AND "readAt" IS NULL AND "kind" = ANY(${[...INBOX_KIND_IDS]}::text[])
+      GROUP BY "kind", (("createdAt" + INTERVAL '3 hours')::date)
+      LIMIT ${INBOX_UNREAD_CAP}
+    ) AS unread_rows`;
+  return rows[0]?.count ?? 0;
 }
 
 /**

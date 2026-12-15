@@ -169,8 +169,8 @@ it('"İncele" bağlantıları ilan başlığıyla adlanır; görünen metin ayn�
   );
   const first = screen.getByRole('link', { name: 'İncele: Yazılım stajyeri' });
   const second = screen.getByRole('link', { name: 'İncele: Veri analizi stajyeri' });
-  expect(first).toHaveAttribute('href', '/ilanlar/job-1');
-  expect(second).toHaveAttribute('href', '/ilanlar/job-2');
+  expect(first).toHaveAttribute('href', '/ilanlar/job-1?tur=kisisel');
+  expect(second).toHaveAttribute('href', '/ilanlar/job-2?tur=kisisel');
   expect(first).toHaveTextContent(/^İncele/);
 });
 it('ilan paylaşamayan üyeye (1-2-3. sınıf) paylaşma sunulmaz, nedeni ve yolu söylenir; süzgeçler ve sonraki sayfa URL taşır', () => {
@@ -394,11 +394,18 @@ it('ilan iletişimi yalnız ilan kimliği ve seçilen alanlarla gönderilir', as
     <PostingContactForm postingId="ilan-123" requestableFields={['EMAIL']} send={send} />,
   );
   fireEvent.click(screen.getByRole('checkbox', { name: 'E-posta' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Talep gönder' }));
+  const submit = screen.getByRole('button', { name: 'Talep gönder' });
+  const bar = submit.closest('[data-action-bar]') as HTMLElement;
+  fireEvent.click(submit);
   await waitFor(() =>
     expect(send).toHaveBeenCalledWith({ jobPostingId: 'ilan-123', fields: ['EMAIL'], message: '' }),
   );
-  expect((await screen.findAllByText(/Talebin gönderildi/)).length).toBeGreaterThan(0);
+  expect(await within(bar).findByText('Onay bekliyor')).toHaveAttribute('role', 'status');
+  expect(within(bar).getByRole('link', { name: 'Taleplerim' })).toHaveAttribute(
+    'href',
+    '/hesap/iletisim?box=OUTGOING',
+  );
+  expect(within(bar).queryByRole('button', { name: 'Talep gönder' })).not.toBeInTheDocument();
 });
 it('ilan iletişiminde alan seçimi yoksa hata seçeneğe bağlanır ve odak korunur', async () => {
   const { PostingContactForm } = await import('./contact');

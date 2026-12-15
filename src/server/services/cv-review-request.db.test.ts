@@ -224,3 +224,23 @@ describe('CV inceleme', () => {
     );
   });
 });
+
+it('CV incelemesi iki yönlü engelde genel uygunluk sonucuna düşer ve dosyayı paylaşmaz', async () => {
+  const h = await setup();
+  const input = { mentorId: h.mentor, note: 'Özgeçmişime bakabilir misin?' };
+  const block = { blockerId: h.student, blockedId: h.mentor };
+  await db.messageBlock.create({ data: block });
+  expect(await getAvailability(h.deps, h.student, h.mentor)).toEqual({
+    available: false,
+    reason: 'NOT_MENTOR',
+  });
+  await expect(createRequest(h.deps, h.student, input)).rejects.toMatchObject({
+    code: 'CV_REVIEW_UNAVAILABLE',
+  });
+  expect(await db.cvReviewRequest.count({ where: { cvUploadId: h.cv.id } })).toBe(0);
+  expect(await db.notificationIntent.count({ where: { userId: h.mentor } })).toBe(0);
+  expect(await db.inAppNotification.count({ where: { userId: h.mentor } })).toBe(0);
+  expect(h.notices).toEqual([]);
+  await db.messageBlock.delete({ where: { blockerId_blockedId: block } });
+  await expect(createRequest(h.deps, h.student, input)).resolves.toMatchObject({ status: 'OPEN' });
+});

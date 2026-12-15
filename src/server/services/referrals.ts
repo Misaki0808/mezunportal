@@ -21,6 +21,7 @@ import { createPermissions } from '../permissions/guards';
 import type { Actor } from '../permissions/actor';
 import { visibleJobPostingIds } from '../repositories/job-postings';
 import { requireConsent } from './privacy';
+import { blockedRequestTargets, hasRequestBlock, withoutRequestBlock } from './request-block';
 import { stageNotification } from './notification-intent';
 import { covers, loadAnyAdmin, readAsAdmin, idCursorWhere, toPage } from './admin-access';
 import { recordAdminAction } from './audit';
@@ -70,7 +71,11 @@ async function eligibleStudents(tx: Tx, actor: Actor, now: Date, studentId?: str
       verificationStatus: 'VERIFIED',
       endedAt: null,
       department: { faculty: { universityId: { in: universityIds } } },
-      user: { deletedAt: null, OR: [{ banned: false }, { banExpires: { lte: now } }] },
+      user: {
+        deletedAt: null,
+        OR: [{ banned: false }, { banExpires: { lte: now } }],
+        ...withoutRequestBlock(actor.userId),
+      },
     },
     select: {
       userId: true,
@@ -222,6 +227,7 @@ export async function proposeReferralAcceptance(
     const row = await lockedClaim(tx, parsed.referralId, userId);
     await participant(tx, userId, 'STUDENT', now);
     if (row.studentId !== userId) throw codedNotFound('RESOURCE_NOT_FOUND');
+    if (await hasRequestBlock(tx, userId, row.alumnusId)) throw codedNotFound('RESOURCE_NOT_FOUND');
     if (row.status !== 'APPROVED') throw codedConflict('REFERRAL_INVALID_STATE');
     const status = 'ACCEPTED_PROPOSED' as const;
     await tx.referralClaim.update({
@@ -392,7 +398,19 @@ export async function listMyReferrals(
       take: parsed.limit + 1,
       select: REFERRAL_SELECT,
     });
-    return referralPageSchema.parse(toPage(rows, parsed.limit));
+    const page = toPage(rows, parsed.limit);
+    const approved = page.items
+      .filter((row) => row.student.id === userId && row.status === 'APPROVED')
+      .map((row) => row.alumnus.id);
+    const blocked = await blockedRequestTargets(tx, userId, approved);
+    return referralPageSchema.parse({
+      ...page,
+      items: page.items.map((row) =>
+        row.student.id === userId && blocked.has(row.alumnus.id)
+          ? { ...row, canProposeAcceptance: false }
+          : row,
+      ),
+    });
   }, TX_OPTIONS);
 }
 

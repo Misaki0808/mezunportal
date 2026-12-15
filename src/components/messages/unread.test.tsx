@@ -2,7 +2,7 @@
 import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/render';
-import { useMessageUnreadCount } from './unread';
+import { refreshMessageUnreadCount, useMessageUnreadCount } from './unread';
 const navigation = vi.hoisted(() => ({ path: '/mesajlar' }));
 vi.mock('next/navigation', () => ({ usePathname: () => navigation.path }));
 const fetchMock = vi.fn();
@@ -72,4 +72,12 @@ it('sayfa gizlenirken bekleyen sayaç isteğini iptal eder, geri dönünce yenil
   const next: AbortSignal = fetchMock.mock.calls[1]![1].signal;
   unmount();
   expect(next.aborted).toBe(true);
+});
+
+it('sohbette okundu bildirimi 60 saniye beklemeden rozeti yeniler', async () => {
+  renderUi(<Probe />);
+  fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ unread: 0 }) });
+  await act(async () => refreshMessageUnreadCount());
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('status')).toHaveTextContent('0');
 });

@@ -91,6 +91,7 @@ export const referralViewSchema = z
     jobPostingId: z.string().nullable(),
     note: z.string().nullable(),
     acceptanceNote: z.string().nullable(),
+    canProposeAcceptance: z.boolean().optional(),
     /** Öğrenci reddinde gerekçe yoktur; yönetici ret gerekçesi yalnız taraflara gösterilir. */
     decisionReason: z.string().nullable(),
     acceptanceReason: z.string().nullable(),

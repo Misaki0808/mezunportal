@@ -95,6 +95,7 @@ export function ComposeForm({
   return (
     <Card>
       <form
+        noValidate
         data-hydrated={hydrated ? 'true' : undefined}
         className="flex flex-col gap-4"
         onSubmit={(event) => {

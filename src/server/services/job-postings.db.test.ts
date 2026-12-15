@@ -645,7 +645,7 @@ describe('yazar: taslak', () => {
     const w = await world();
     const a = await draft(w, w.alumni);
     const b = await submitted(w);
-    await draft(w, w.academic);
+    const other = await draft(w, w.academic);
     const all = await listMyJobPostings(deps, w.alumni, {});
     expect(all.items.map((i) => i.id).sort()).toEqual([a.id, b].sort());
     expect(
@@ -656,7 +656,12 @@ describe('yazar: taslak', () => {
     expect(page.nextCursor).not.toBeNull();
     const next = await listMyJobPostings(deps, w.alumni, { limit: 1, cursor: page.nextCursor! });
     expect(next.items).toHaveLength(1);
-    expect(next.items[0]!.id).not.toBe(page.items[0]!.id);
+    const older = next.items[0]!.id;
+    expect(older).not.toBe(page.items[0]!.id);
+    const focused = await listMyJobPostings(deps, w.alumni, { limit: 1, focusId: older });
+    expect(focused.items.map((i) => i.id)).toEqual([older, page.items[0]!.id]);
+    expect(focused.nextCursor).toBe(page.nextCursor);
+    expect(await listMyJobPostings(deps, w.alumni, { limit: 1, focusId: other.id })).toEqual(page);
   });
 });
 
@@ -1326,6 +1331,27 @@ describe('ilan üzerinden iletişim (D7)', () => {
     organizationName: null,
     requestableFields: [],
   };
+
+  it('ilan eylemi yazarı tanıtmadan engeli uygular; kaldırılınca istek gider', async () => {
+    const w = await world();
+    const jobPostingId = await contactPosting(w);
+    const input = { jobPostingId, fields: ['EMAIL'] as const };
+    const block = { blockerId: w.academic, blockedId: w.student };
+    await db.messageBlock.create({ data: block });
+    const before = await db.inAppNotification.count({ where: { userId: w.academic } });
+    const intents = await db.notificationIntent.count({ where: { userId: w.academic } });
+    expect(await previewJobPostingContact(deps, w.student, { jobPostingId })).toEqual(generic);
+    await expect(
+      requestJobPostingContact(deps, w.student, { ...input, fields: [...input.fields] }),
+    ).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND' });
+    expect(await db.contactRequest.count({ where: { jobPostingId } })).toBe(0);
+    expect(await db.inAppNotification.count({ where: { userId: w.academic } })).toBe(before);
+    expect(await db.notificationIntent.count({ where: { userId: w.academic } })).toBe(intents);
+    await db.messageBlock.delete({ where: { blockerId_blockedId: block } });
+    await expect(
+      requestJobPostingContact(deps, w.student, { ...input, fields: [...input.fields] }),
+    ).resolves.toMatchObject({ status: 'PENDING' });
+  });
 
   it('önizleme ilan başlığı/kurum ve açık alanları verir; yazar adı/kimliği yoktur', async () => {
     const w = await world();
@@ -2349,6 +2375,10 @@ describe('ilan eşleşmeleri', () => {
     });
     const profile = await db.profile.create({ data: { userId: w.student } });
     await db.profileTag.create({ data: { profileId: profile.id, tagId: tag.id } });
+    // İlan bildirimi varsayılan kapalıdır (kart 664): bu test bildirimi açan öğrenciyi sınar.
+    await db.notificationPreference.create({
+      data: { userId: w.student, type: 'JOB_MATCH', enabled: true },
+    });
     const id = await submitted(w, w.alumni, { tagIds: [tag.id], targetGrades: [] });
     expect(await db.jobMatch.count({ where: { postingId: id } })).toBe(0);
     await reviewJobPosting(deps, w.moderator, { postingId: id, decision: 'PUBLISH' });
@@ -2403,6 +2433,52 @@ describe('ilan eşleşmeleri', () => {
     expect(
       await db.notificationIntent.count({ where: { userId: w.student, kind: 'jobMatch' } }),
     ).toBe(0);
+  });
+  it('bildirim yalnız isteyen öğrenciye ve yalnız etiketi uyan ilanda gider; varsayılan kapalı (kart 664)', async () => {
+    const w = await world();
+    const mine = await db.tag.create({
+      data: { kind: 'INTEREST', slug: `ilgi-${w.student}`, curated: true },
+    });
+    const other = await db.tag.create({
+      data: { kind: 'INTEREST', slug: `baska-${w.student}`, curated: true },
+    });
+    const profile = await db.profile.create({ data: { userId: w.student } });
+    await db.profileTag.create({ data: { profileId: profile.id, tagId: mine.id } });
+    const rows = () =>
+      db.inAppNotification.findMany({
+        where: { userId: w.student, kind: 'jobMatchPosting' },
+        select: { refId: true },
+      });
+    const intents = () =>
+      db.notificationIntent.count({ where: { userId: w.student, kind: 'jobMatch' } });
+    const publish = (tagIds: string[]) => published(w, w.alumni, { tagIds, targetGrades: [] });
+
+    // Varsayılan (kayıt yok): eşleşme kaydı pano ve aylık özet için yazılır, bildirim (kutu satırı + e-posta niyeti) yazılmaz.
+    const first = await publish([mine.id]);
+    expect(await db.jobMatch.count({ where: { postingId: first, userId: w.student } })).toBe(1);
+    expect(await rows()).toEqual([]);
+    expect(await intents()).toBe(0);
+
+    // İsteyen öğrenci: etiketi uymayan ilan bildirim üretmez, uyan üretir.
+    await db.notificationPreference.create({
+      data: { userId: w.student, type: 'JOB_MATCH', enabled: true },
+    });
+    const unrelated = await publish([other.id]);
+    expect(await db.jobMatch.count({ where: { postingId: unrelated } })).toBe(0);
+    expect(await rows()).toEqual([]);
+    expect(await intents()).toBe(0);
+    const second = await publish([mine.id]);
+    expect(await rows()).toEqual([{ refId: second }]);
+    expect(await intents()).toBe(1);
+
+    // Sonradan kapatınca yine yazılmaz; eski satır silinmez.
+    await db.notificationPreference.update({
+      where: { userId_type: { userId: w.student, type: 'JOB_MATCH' } },
+      data: { enabled: false },
+    });
+    await publish([mine.id]);
+    expect(await rows()).toEqual([{ refId: second }]);
+    expect(await intents()).toBe(1);
   });
   it('yayın anında askıdaki yazar eşleşme ve bildirim üretmez; sonradan askıda görünür eşleşme kalmaz', async () => {
     const w = await world();

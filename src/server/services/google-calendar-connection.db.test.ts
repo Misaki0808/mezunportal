@@ -397,7 +397,7 @@ describe('adaptörün jeton deposu', () => {
       },
     );
     expect(await store.loadRefreshToken()).toBe(REFRESH);
-    await store.markRejected();
+    await store.markRejected(REFRESH);
     expect(await store.loadRefreshToken()).toBeNull();
     expect(await db.integrationConnection.findFirstOrThrow()).toMatchObject({
       status: 'NEEDS_RECONNECT',
@@ -427,10 +427,68 @@ describe('adaptörün jeton deposu', () => {
       status: 'NEEDS_RECONNECT',
       lastErrorCode: 'GOOGLE_TOKEN_UNREADABLE',
     });
+    expect(
+      await db.inAppNotification.count({
+        where: { userId: admin, kind: 'googleCalendarDisconnected' },
+      }),
+    ).toBe(1);
+    expect(await rotated.loadRefreshToken()).toBeNull();
+    expect(
+      await db.inAppNotification.count({
+        where: { userId: admin, kind: 'googleCalendarDisconnected' },
+      }),
+    ).toBe(1);
     for (const spy of spies) {
       expect(JSON.stringify(spy.mock.calls)).not.toContain(REFRESH);
       spy.mockRestore();
     }
+  });
+
+  it('eşzamanlı red bir kez bildirir; eski jetonun reddi yeni bağlantıyı bozmaz, yeni kopuş bildirilir', async () => {
+    await clearConnection();
+    const admin = await systemAdmin();
+    const other = await systemAdmin();
+    const suspended = await systemAdmin();
+    await db.user.update({ where: { id: suspended }, data: { banned: true } });
+    const department = await otherUser('deptAdmin');
+    const store = createGoogleTokenStore(db, SECRET);
+    async function connectAsAdmin(refreshToken: string) {
+      const flow = begun(admin);
+      const credentials = json(200, {
+        refresh_token: refreshToken,
+        access_token: ACCESS,
+        scope: GOOGLE_CALENDAR_SCOPE,
+      });
+      return completeGoogleAuthorization(
+        deps({ fetchImpl: fetchMock([credentials, labelReply()]).impl }),
+        admin,
+        { code: 'kod', error: null, ...flow },
+      );
+    }
+    const notifications = () =>
+      db.inAppNotification.findMany({
+        where: {
+          userId: { in: [admin, other, suspended, department] },
+          kind: 'googleCalendarDisconnected',
+        },
+        select: { userId: true, refId: true },
+      });
+
+    expect(await connectAsAdmin(REFRESH)).toBe('connected');
+    await Promise.all([store.markRejected(REFRESH), store.markRejected(REFRESH)]);
+    const initial = await notifications();
+    expect(initial.map((notice) => notice.userId).sort()).toEqual([admin, other].sort());
+    expect(new Set(initial.map((notice) => notice.refId)).size).toBe(1);
+
+    const newToken = 'sentetik-yeni-yenileme-jetonu';
+    expect(await connectAsAdmin(newToken)).toBe('connected');
+    await store.markRejected(REFRESH);
+    expect(await store.isConnected()).toBe(true);
+    expect(await notifications()).toHaveLength(2);
+    await store.markRejected(newToken);
+    const all = await notifications();
+    expect(all).toHaveLength(4);
+    expect(new Set(all.map((notice) => notice.refId)).size).toBe(2);
   });
 });
 

@@ -37,7 +37,7 @@ export type GoogleCalendarDeps = {
   /** Ayrı süreçteki önbellek de bağlantı kesilince eski erişim jetonunu kullanamaz. */
   isConnected?: () => Promise<boolean>;
   /** Yenileme jetonu Google tarafından reddedildi (`invalid_grant`): bağlantı "yeniden bağla" durumuna alınır. */
-  onTokenRejected: () => Promise<void>;
+  onTokenRejected: (refreshToken: string) => Promise<void>;
   fetchImpl?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -126,7 +126,11 @@ export function createGoogleCalendar(deps: GoogleCalendarDeps): CalendarPort {
       const body = (await response.json().catch(() => null)) as { error?: string } | null;
       if (response.status === 400 && body?.error === 'invalid_grant') {
         cached = null;
-        await deps.onTokenRejected().catch(() => undefined);
+        try {
+          await deps.onTokenRejected(refreshToken);
+        } catch {
+          throw new CalendarError('CALENDAR_UNAVAILABLE', true);
+        }
         throw new CalendarError('CALENDAR_NOT_CONNECTED', false);
       }
       // Yanlış istemci kimliği/sırrı gibi kalıcı yapılandırma hataları yeniden denemekle düzelmez.

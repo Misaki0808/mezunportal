@@ -38,7 +38,9 @@ async function cleanup() {
     where: {
       key: {
         in: [aId, bId].flatMap((id) =>
-          ['message-send', 'message-request', 'message-report'].map((kind) => `app:${kind}:${id}`),
+          ['message-send', 'message-request', 'message-report', 'message-recipient-search'].map(
+            (kind) => `app:${kind}:${id}`,
+          ),
         ),
       },
     },
@@ -65,6 +67,215 @@ async function screenshot(page: Page, name: string) {
     }
   }
 }
+async function evidence(page: Page, name: string, project: string) {
+  const evidenceDir = process.env.MESSAGE_PICKER_EVIDENCE_DIR;
+  if (!evidenceDir) return;
+  const original = page.viewportSize()!;
+  const folder = join(evidenceDir, project);
+  mkdirSync(folder, { recursive: true });
+  try {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 720 : 900 });
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+        await page.screenshot({ path: join(folder, `${name}-${width}-${colorScheme}.png`) });
+      }
+    }
+  } finally {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.setViewportSize(original);
+  }
+}
+
+test('663 · artıdan kişi seçimi, istek ve dört saniye içinde mesaj', async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 390, height: 720 });
+  const peerContext = await browser.newContext({ baseURL, viewport: { width: 390, height: 720 } });
+  try {
+    const peer = await peerContext.newPage();
+    await loginAs(page, 'academic');
+    await loginAs(peer, 'departmentAdmin');
+    await db.mentorProfile.upsert({
+      where: { userId: bId },
+      create: {
+        userId: bId,
+        isActive: true,
+        monthlyCapacity: 4,
+        sessionMinutes: 20,
+        meetingModes: ['ONLINE'],
+      },
+      update: { isActive: true },
+    });
+    const { name } = await db.user.findUniqueOrThrow({
+      where: { id: bId },
+      select: { name: true },
+    });
+    await Promise.all([page.goto('/mesajlar'), peer.goto('/mesajlar')]);
+    await expect(page.getByRole('heading', { name: 'Henüz mesajın yok' })).toBeVisible();
+    const inbox = await peer.request.get('/api/mesajlar');
+    expect(inbox.status()).toBe(200);
+    const empty = await peer.request.get('/api/mesajlar', {
+      headers: { 'If-None-Match': inbox.headers().etag! },
+    });
+    expect(empty.status()).toBe(304);
+    expect(await empty.text()).toBe('');
+    const plus = page
+      .locator('header')
+      .filter({ has: page.getByRole('heading', { name: 'Mesajlar', exact: true }) })
+      .getByRole('link', { name: 'Yeni mesaj', exact: true });
+    await expect(plus).toBeInViewport({ ratio: 1 });
+    expect((await plus.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await evidence(page, '01-mesajlar-bos', info.project.name);
+    await plus.click();
+    const search = page.getByRole('searchbox', { name: 'Kime yazmak istiyorsun?' });
+    await waitForFormReady(search);
+    await search.fill(name);
+    const recipient = page.getByRole('link', { name, exact: true });
+    await expect(recipient).toHaveAttribute('href', `/mesajlar/yeni?kime=${bId}`);
+    await evidence(page, '02-kisi-sec', info.project.name);
+    await recipient.click();
+    await expect(page.getByText(/İlk mesajın istek olarak gider/)).toBeVisible();
+    await waitForHydratedForm(page, 'İsteği gönder');
+    await page.getByRole('button', { name: 'İsteği gönder', exact: true }).click();
+    const requestBody = page.getByRole('textbox', { name: /Mesajın/ });
+    await expect(requestBody).toBeFocused();
+    await expect(requestBody).toHaveAttribute('aria-invalid', 'true');
+    await requestBody.fill('Bir şey danışabilir miyim?');
+    await page.getByRole('button', { name: 'İsteği gönder', exact: true }).click();
+    await expect(page).toHaveURL(/\/mesajlar\/[^/?]+$/, { timeout: 20_000 });
+    const conversation = await db.conversation.findUniqueOrThrow({ where: { pairKey: key } });
+    await expect(thread(page).getByText('İsteğin gönderildi', { exact: true })).toBeVisible();
+
+    // The inbox was opened before the request and receives it without a navigation or reload.
+    await expect(peer.getByText('Bir şey danışabilir miyim?', { exact: true })).toBeVisible({
+      timeout: 8_000,
+    });
+    await evidence(peer, '03-mesajlar-dolu', info.project.name);
+    await peer.getByRole('button', { name: 'Kabul et', exact: true }).click();
+    await expect(peer).toHaveURL(new RegExp(`/mesajlar/${conversation.id}$`));
+    expect(
+      (
+        await db.inAppNotification.findUniqueOrThrow({
+          where: { key: `messageRequest:${conversation.id}:${bId}` },
+        })
+      ).readAt,
+    ).not.toBeNull();
+    const composer = thread(page).getByRole('textbox', { name: 'Mesajın' });
+    await expect(composer).toBeVisible({ timeout: 8_000 });
+    await Promise.all([
+      waitForFormReady(composer),
+      waitForFormReady(thread(peer).getByRole('textbox', { name: 'Mesajın' })),
+    ]);
+
+    const message = 'Bu hafta özgeçmişimi inceler misin?';
+    await composer.fill(message);
+    const send = thread(page).getByRole('button', { name: 'Gönder', exact: true });
+    await send.evaluate((button) =>
+      button.addEventListener(
+        'click',
+        () => {
+          document.documentElement.dataset.testSentAt = String(Date.now());
+        },
+        { once: true, capture: true },
+      ),
+    );
+    // Measure the actual click event to DOM insertion, excluding the driver's actionability waits.
+    const arrival = peer.waitForFunction(
+      (text) =>
+        Array.from(document.querySelectorAll('[role="log"] p')).some(
+          (node) => node.textContent === text,
+        )
+          ? Date.now()
+          : false,
+      message,
+      { timeout: 8_000 },
+    );
+    const unreadRefresh = peer.waitForResponse(
+      (response) => response.url().endsWith('/api/mesajlar/okunmamis') && response.ok(),
+      { timeout: 8_000 },
+    );
+    await send.click();
+    const sentAt = await page.evaluate(() => Number(document.documentElement.dataset.testSentAt));
+    const elapsed = (await (await arrival).jsonValue()) - sentAt;
+    await info.attach('663-poll-ms', { body: String(elapsed), contentType: 'text/plain' });
+    expect(sentAt).toBeGreaterThan(0);
+    expect(elapsed).toBeLessThanOrEqual(4_000);
+    await expect(thread(peer).getByText(message, { exact: true })).toBeInViewport();
+    expect(await (await unreadRefresh).json()).toEqual({ unread: 0 });
+
+    await composer.fill('Bir de staj başvurusu hakkında sorum var.');
+    await thread(page).getByRole('button', { name: 'Gönder', exact: true }).click();
+    await expect(
+      thread(peer).getByText('Bir de staj başvurusu hakkında sorum var.', { exact: true }),
+    ).toBeVisible({ timeout: 4_000 });
+    const peerComposer = thread(peer).getByRole('textbox', { name: 'Mesajın' });
+    await peerComposer.fill('Elbette, hangi gün uygunsun?');
+    await thread(peer).getByRole('button', { name: 'Gönder', exact: true }).click();
+    await expect(
+      thread(page).getByText('Elbette, hangi gün uygunsun?', { exact: true }),
+    ).toBeVisible({ timeout: 5_000 });
+    await evidence(page, '04-sohbet', info.project.name);
+
+    const log = thread(page).getByRole('log');
+    const { messageCount } = await db.conversation.findUniqueOrThrow({
+      where: { id: conversation.id },
+    });
+    const history = Array.from({ length: 18 }, (_, index) => ({
+      conversationId: conversation.id,
+      senderId: bId,
+      position: messageCount + index + 1,
+      body: `Önceki mesaj ${index + 1}. ` + 'Görüşme ayrıntısı. '.repeat(15),
+    }));
+    await db.$transaction([
+      db.message.createMany({ data: history }),
+      db.conversation.update({
+        where: { id: conversation.id },
+        data: { messageCount: messageCount + history.length, lastMessageAt: new Date() },
+      }),
+    ]);
+    await expect(log.getByText(/^Önceki mesaj 18/)).toBeInViewport({ timeout: 5_000 });
+    await log.evaluate((node) => node.scrollTo(0, 0));
+    await expect.poll(() => log.evaluate((node) => node.scrollTop)).toBe(0);
+    await peerComposer.fill('Eski mesajları okurken gelen yanıt');
+    await thread(peer).getByRole('button', { name: 'Gönder', exact: true }).click();
+    const jump = thread(page).getByRole('button', { name: 'Yeni mesajlar' });
+    await expect(jump).toBeVisible({ timeout: 5_000 });
+    expect(await log.evaluate((node) => node.scrollTop)).toBe(0);
+    await jump.click();
+    await expect(
+      log.getByText('Eski mesajları okurken gelen yanıt', { exact: true }),
+    ).toBeInViewport();
+
+    await page.setViewportSize({ width: 390, height: 900 });
+    await composer.focus();
+    await page.setViewportSize({ width: 390, height: 500 });
+    await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'open');
+    await expect(composer).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 360, height: 720 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      360,
+    );
+
+    await page.goto(`/mesajlar/yeni?kime=${bId}`);
+    await expect(page).toHaveURL(new RegExp(`/mesajlar/${conversation.id}$`));
+    await page.goto('/mesajlar/yeni');
+    await waitForFormReady(search);
+    await search.fill(name);
+    await expect(recipient).toHaveAttribute('href', `/mesajlar/${conversation.id}`);
+    await recipient.click();
+    await expect(page).toHaveURL(new RegExp(`/mesajlar/${conversation.id}$`));
+  } finally {
+    await peerContext.close();
+  }
+});
+
 async function request(page: Page, body = '592 ilk mesaj isteği') {
   await loginAs(page, 'academic');
   await page.goto(`/mesajlar/yeni?kime=${bId}`);

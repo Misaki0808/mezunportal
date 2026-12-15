@@ -77,11 +77,19 @@ function conditions(q: SeekerQuery, extra: Prisma.Sql[] = []): Prisma.Sql {
     ORDER BY c."createdAt" DESC, c."granted" ASC, c."id" DESC
     LIMIT 1
   ) IS TRUE`);
-  if (!q.keepOpenRequests)
-    where.push(Prisma.sql`NOT EXISTS (
-      SELECT 1 FROM "ContactRequest" r
-      WHERE r."requesterId" = ${q.viewerId} AND r."targetId" = p."userId" AND r."source" = 'SEEKER_PROFILE' AND r."status" IN ('PENDING', 'APPROVED')
-    )`);
+  if (!q.keepOpenRequests) {
+    where.push(
+      Prisma.sql`NOT EXISTS (
+        SELECT 1 FROM "ContactRequest" r
+        WHERE r."requesterId" = ${q.viewerId} AND r."targetId" = p."userId" AND r."source" = 'SEEKER_PROFILE' AND r."status" IN ('PENDING', 'APPROVED')
+      )`,
+      Prisma.sql`NOT EXISTS (
+        SELECT 1 FROM "MessageBlock" b
+        WHERE (b."blockerId" = ${q.viewerId} AND b."blockedId" = p."userId")
+           OR (b."blockedId" = ${q.viewerId} AND b."blockerId" = p."userId")
+      )`,
+    );
+  }
   if (q.termYear !== undefined) where.push(Prisma.sql`p."seekingTermYear" = ${q.termYear}`);
   if (q.termSeason !== undefined)
     where.push(Prisma.sql`p."seekingTermSeason" = ${q.termSeason}::"TermSeason"`);
@@ -135,6 +143,26 @@ export async function searchSeekerRows(
     SELECT ${COLUMNS} ${FROM} ${join} WHERE ${where}
     ORDER BY p."seekerRef" ASC LIMIT ${page.limit} OFFSET ${page.offset}`;
   return { rows, total };
+}
+
+/** Adı bu kişiye onaylı aday talebinde zaten açılmış, görünürlüğü halen geçerli adaylar. */
+export async function visibleNamedSeekerIds(
+  db: Client,
+  q: SeekerQuery,
+  candidateIds: readonly string[],
+): Promise<string[]> {
+  if (q.universityIds.length === 0 || candidateIds.length === 0) return [];
+  const where = conditions({ ...q, keepOpenRequests: true }, [
+    Prisma.sql`p."userId" = ANY(${[...candidateIds]}::text[])`,
+    Prisma.sql`EXISTS (
+      SELECT 1 FROM "ContactRequest" r
+      WHERE r."requesterId" = ${q.viewerId} AND r."targetId" = p."userId"
+        AND r."source" = 'SEEKER_PROFILE' AND r."status" = 'APPROVED'
+    )`,
+  ]);
+  const rows = await db.$queryRaw<{ userId: string }[]>`
+    SELECT p."userId" ${FROM} ${membershipJoin(q)} WHERE ${where}`;
+  return rows.map((row) => row.userId);
 }
 
 /** Opak kimlikten TEK aday; görünürlük koşulları aramayla aynıdır (kapsam dışı/kapalı/rızasız ⇒ `null`). */

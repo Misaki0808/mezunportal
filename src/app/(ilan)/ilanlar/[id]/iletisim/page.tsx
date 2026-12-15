@@ -1,10 +1,18 @@
+import { postingReturnQuery, type PostingSearchParams } from '@/components/job-postings/model';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { PostingContactForm } from '@/components/job-postings/contact';
 import { BackLink, EmptyState, ErrorState, PageHeader } from '@/components/ui';
 import { previewJobPostingContact, requestJobPostingContact } from '@/server/actions/job-postings';
 export const dynamic = 'force-dynamic';
-export default async function PostingContactPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PostingContactPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<PostingSearchParams>;
+}) {
+  const listQuery = postingReturnQuery(await searchParams);
   const { id } = await params;
   const t = await getTranslations('jobs');
   const result = await previewJobPostingContact({ jobPostingId: id });
@@ -18,7 +26,7 @@ export default async function PostingContactPage({ params }: { params: Promise<{
           title={t('contactUnavailable')}
           action={
             <Link
-              href="/ilanlar"
+              href={`/ilanlar${listQuery}`}
               className="press-control inline-flex min-h-11 items-center justify-center rounded-control border border-border-control bg-bg px-4 font-medium text-fg"
             >
               {t('back')}
@@ -29,7 +37,7 @@ export default async function PostingContactPage({ params }: { params: Promise<{
     );
   return (
     <div className="w-full max-w-2xl">
-      <BackLink href={`/ilanlar/${encodeURIComponent(id)}`}>{t('back')}</BackLink>
+      <BackLink href={`/ilanlar/${encodeURIComponent(id)}${listQuery}`}>{t('back')}</BackLink>
       <PageHeader
         className="mb-6"
         eyebrow={result.data.organizationName}

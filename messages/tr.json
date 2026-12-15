@@ -475,6 +475,7 @@
       "MESSAGE_REQUEST_PENDING": "Bu kişiye gönderdiğin mesaj isteği henüz yanıtlanmadı. Yanıt gelene kadar yeni mesaj yazamazsın.",
       "MESSAGE_REQUEST_NOT_PENDING": "Bu mesaj isteği artık beklemiyor.",
       "MESSAGE_REQUEST_LIMIT": "Bugün için mesaj isteği sınırına ulaştın, yarın tekrar dene.",
+      "MESSAGE_CONNECTION_FAILED": "Bağlantı kurulamadı, tekrar dene.",
       "MESSAGE_DAILY_LIMIT": "Bugün için mesaj sınırına ulaştın, yarın tekrar dene.",
       "MESSAGE_SELF": "Kendine mesaj gönderemezsin.",
       "REPORT_ALREADY_OPEN": "Bu içerik için daha önce şikâyet gönderdin.",
@@ -821,6 +822,7 @@
     "entry": {
       "title": "Mentorla görüş",
       "contact": "İletişim iste",
+      "contactPurpose": "Mesajla uygulama içinde yazışırsın, iletişim isteğiyle e-posta veya telefon paylaşımı istersin.",
       "contactBlocked": "Bu kişiye şu anda iletişim talebi gönderemezsin.",
       "reasons": {
         "NOT_MENTOR": "Bu kişi mentor olarak listelenmiyor.",
@@ -1867,6 +1869,7 @@
       "sent": "Talebin gönderildi. Yanıtı Gönderilen kutusundan izleyebilirsin.",
       "sentToast": "Talebin gönderildi.",
       "sendDone": "Taleplerime git",
+      "myRequests": "Taleplerim",
       "notePlaceholder": "Örneğin, staj deneyimin hakkında danışmak istiyorum.",
       "requestableHelp": "Bir alan zaten üyelere açıksa veya sahibi paylaşımı kapattıysa o alan için talep gönderilemez.",
       "unavailableFields": "{fields} paylaşılmadı veya bu bilgi henüz eklenmemiş.",
@@ -2702,7 +2705,7 @@
   },
   "notifications": {
     "title": "Bildirim tercihlerin",
-    "description": "Hangi e-postaları almak istediğini seç. Hesap güvenliği iletileri her zaman gönderilir.",
+    "description": "Hangi bildirimleri almak istediğini seç. Hesap güvenliği iletileri her zaman gönderilir.",
     "back": "Hesap ayarları",
     "accountTitle": "Bildirim tercihleri",
     "accountDescription": "Almak istediğin e-postaları seç.",
@@ -2712,6 +2715,13 @@
     "saved": "Bildirim tercihlerin kaydedildi.",
     "unsaved": "Kaydedilmemiş değişikliklerin var.",
     "loading": "Tercihler yükleniyor.",
+    "groups": {
+      "mentoring": "Mentorluk ve görüşmeler",
+      "messages": "Mesajlar ve iletişim",
+      "jobs": "İlanlar ve staj",
+      "profile": "Profilin ve paylaşımların",
+      "security": "Güvenlik"
+    },
     "types": {
       "ACCOUNT_SECURITY": {
         "label": "Hesap ve güvenlik",
@@ -2754,7 +2764,7 @@
         "description": "Havuz soruna gelen uygulama içi cevap bildirimleri ve eski SSS e-postaları."
       },
       "JOB_POSTING": {
-        "label": "İlanlar",
+        "label": "Verdiğin ilanlar",
         "description": "İlanının onay, ret ya da süre dolumu sonucu."
       },
       "CV_REVIEW": {
@@ -2766,8 +2776,8 @@
         "description": "Referans ve kabul sürecindeki kararlar."
       },
       "JOB_MATCH": {
-        "label": "İlan eşleşmeleri",
-        "description": "Profiline uyan ilanların özeti."
+        "label": "Sana uyan yeni ilanlar",
+        "description": "Profil etiketlerine uyan yeni ilanlar için bildirim kutunda satır ve günde en çok bir e-posta. Kendiliğinden kapalı gelir; istersen aç."
       },
       "APPLICATION_WINDOW": {
         "label": "Başvuru dönemi hatırlatmaları",
@@ -2873,7 +2883,7 @@
       "profile": "Profiline git"
     },
     "inboxLink": "Bildirim kutun",
-    "inboxNote": "Bildirim kutundaki kayıtlar bu tercihlerden etkilenmez; yalnız e-postaları seçersin."
+    "inboxNote": "Kutudaki kayıtlar (randevu, iletişim, referans…) seni doğrudan ilgilendirir ve gelmeye devam eder. Mesaj istekleri, havuz cevapları ve yeni ilanlar için yukarıdaki anahtar kutuyu da kapatır."
   },
   "feedback": {
     "emailSubject": "Görüşmeni değerlendir",
@@ -3244,11 +3254,12 @@
       "waitingForFeedback": "Yanıtın kaydedildi. Karşı tarafın yanıtı bekleniyor.",
       "requestAgain": "Yeni randevu iste",
       "meetNone": "Bağlantı henüz yok.",
+      "linkPreparing": "Bağlantı hazırlanıyor, onaydan sonra birkaç dakika içinde burada olur.",
       "linkNeeded": "Çevrimiçi görüşme bağlantısı oluşturulamadı. Bağlantıyı kendin ekleyebilirsin.",
-      "linkWaiting": "Mentor görüşme bağlantısını ekleyecek.",
+      "linkWaiting": "Bağlantıyı mentorun ekleyecek; eklenince sana bildirim gelir.",
       "linkLabel": "Görüşme bağlantısı",
       "linkHint": "https ile başlayan bir adres (örn. Meet, Zoom, Teams).",
-      "linkSave": "Bağlantıyı kaydet",
+      "linkSave": "Bağlantıyı ekle",
       "confirm": "Onayla",
       "decline": "Reddet",
       "cancel": "Randevuyu iptal et",
@@ -4481,6 +4492,10 @@
       "applicationWindowReminder": {
         "one": "Takip ettiğin bir başvuru dönemi başladı.",
         "many": "Takip ettiğin {count} başvuru dönemi başladı."
+      },
+      "googleCalendarDisconnected": {
+        "one": "Google Takvim bağlantısı koptu, Meet bağlantıları üretilemiyor. Yeniden bağla.",
+        "many": "Google Takvim bağlantısı {count} kez koptu. Meet bağlantıları için bağlantıyı kontrol et."
       }
     }
   },
@@ -4494,7 +4509,19 @@
     "back": "Mesajlara dön",
     "empty": {
       "title": "Henüz mesajın yok",
-      "description": "Bir profilden ya da mentor kartından “Mesaj gönder”e basarak yazışma başlatabilirsin."
+      "description": "Bir kişi seçerek ilk mesajını gönderebilirsin."
+    },
+    "recipients": {
+      "title": "Yeni mesaj",
+      "label": "Kime yazmak istiyorsun?",
+      "hint": "Adından veya soyadından en az iki karakter yaz.",
+      "placeholder": "Ad veya soyad",
+      "searching": "Kişiler aranıyor…",
+      "emptyTitle": "Eşleşen kişi bulunamadı",
+      "emptyDescription": "Aradığın kişi listede yoksa profilinden ya da mentor kartından yazabilirsin.",
+      "error": "Kişiler aranamadı.",
+      "retry": "Tekrar dene",
+      "results": "Yazabileceğin kişiler"
     },
     "pick": {
       "title": "Bir sohbet seç",
@@ -4523,7 +4550,7 @@
       "incomingTitle": "{name} sana mesaj isteği gönderdi",
       "incomingDescription": "Kabul edersen yazışabilirsiniz. Reddedersen ona haber verilmez.",
       "waitingTitle": "İsteğin gönderildi",
-      "waitingDescription": "Mesaj isteğini gönderdin. Sohbet açıldığında buradan yazabilirsin.",
+      "waitingDescription": "Kabul edilirse buradan yazabilirsin.",
       "unavailable": "Bu kişiye artık mesaj yazılamıyor.",
       "deleted": "Bu mesaj silindi",
       "removed": "Silinmiş kullanıcı · mesaj kaldırıldı",
@@ -4533,7 +4560,10 @@
       "send": "Gönder",
       "counter": "{count} / {max}",
       "refreshFailed": "Yeni mesajlar alınamadı. Birazdan tekrar denenecek.",
-      "newer": "Yeni mesajlar var",
+      "newer": "Yeni mesajlar",
+      "sending": "Gönderiliyor…",
+      "sendFailed": "Gönderilemedi.",
+      "retry": "Tekrar dene",
       "menu": "Mesaj işlemleri",
       "delete": "Mesajı sil",
       "deleteTitle": "Mesaj silinsin mi?",
@@ -4557,7 +4587,7 @@
     "compose": {
       "title": "Mesaj gönder",
       "to": "Alıcı: {name}",
-      "requestDescription": "İlk mesajın bir istek olarak gider. {name} kabul edene kadar yalnız bu mesaj görünür (en çok {max} karakter).",
+      "requestDescription": "İlk mesajın istek olarak gider. {name} kabul edince yazışırsınız. İlk mesaj en çok {max} karakter olabilir.",
       "directDescription": "{name} ile aranızda randevu var; istek göndermeden yazabilirsin.",
       "bodyLabel": "Mesajın",
       "sendRequest": "İsteği gönder",
@@ -4580,7 +4610,7 @@
       "title": "Mesaj ayarları",
       "description": "Kimin sana yazabileceğini sen belirlersin.",
       "requestsLabel": "Mesaj isteği al",
-      "requestsHint": "Kapalıyken kimse sana yeni mesaj isteği gönderemez ve “Mesaj gönder” düğmesi sana görünmez. Var olan sohbetlerin ve randevulu kişilerle yazışman sürer.",
+      "requestsHint": "Kapalıyken yeni mesaj isteği alamazsın. Profilinde ve mentor kartında “Mesaj gönder” görünmez. Var olan sohbetlerin ve randevulu kişilerle yazışman sürer.",
       "requestsSaved": "Ayarın kaydedildi.",
       "blockedTitle": "Engellediklerin",
       "blockedEmpty": "Kimseyi engellemedin.",

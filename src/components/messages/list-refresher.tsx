@@ -1,48 +1,56 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
-/**
- * Sohbet listesinin periyodik yenilemesi (kart 582): yalnız sayfa görünürken sunucu çıktısını tazeler, sekme gizliyken durur,
- * görünür olunca hemen yeniler. Canlı bağlantı (websocket/SSE) yoktur. Açık sohbetin mesajları kendi hafif GET'iyle gelir.
- */
-export function ListRefresher({
-  intervalMs,
+import {
+  conversationListSchema,
+  type ConversationList as ConversationListData,
+} from '@/contracts/messaging';
+
+import { ConversationList, type ConversationListActions } from './conversation-list';
+import { useVisiblePolling } from './use-visible-polling';
+
+export function RefreshingConversationList({
+  initial,
+  actions,
+  activeId,
   desktopOnly = false,
 }: {
-  intervalMs: number;
+  initial: ConversationListData;
+  actions: ConversationListActions;
+  activeId?: string;
   desktopOnly?: boolean;
 }) {
-  const router = useRouter();
-  useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const media = desktopOnly ? window.matchMedia('(min-width: 64rem)') : null;
-    const visible = () => document.visibilityState === 'visible' && (!media || media.matches);
-    const start = () => {
-      if (timer === undefined)
-        timer = setInterval(() => {
-          if (visible()) router.refresh();
-        }, intervalMs);
-    };
-    const stop = () => {
-      if (timer !== undefined) clearInterval(timer);
-      timer = undefined;
-    };
-    const onVisibility = () => {
-      if (visible()) {
-        router.refresh();
-        start();
-      } else stop();
-    };
-    if (visible()) start();
-    document.addEventListener('visibilitychange', onVisibility);
-    media?.addEventListener('change', onVisibility);
-    return () => {
-      stop();
-      document.removeEventListener('visibilitychange', onVisibility);
-      media?.removeEventListener('change', onVisibility);
-    };
-  }, [router, intervalMs, desktopOnly]);
-  return null;
+  const [snapshot, setSnapshot] = useState<{
+    initial: ConversationListData;
+    list: ConversationListData;
+  }>();
+  const cache = useRef<{ initial: ConversationListData; etag: string | null }>(null);
+  const refresh = useCallback(async () => {
+    try {
+      const etag = cache.current?.initial === initial ? cache.current.etag : null;
+      const response = await fetch('/api/mesajlar', {
+        cache: 'no-store',
+        headers: etag ? { 'If-None-Match': etag } : undefined,
+      });
+      if (response.status === 304) return true;
+      if (response.ok) {
+        const list = conversationListSchema.parse(await response.json());
+        cache.current = { initial, etag: response.headers.get('etag') };
+        setSnapshot({ initial, list });
+      }
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }, [initial]);
+  useVisiblePolling(refresh, { desktopOnly, intervalMs: activeId ? 15_000 : undefined });
+
+  return (
+    <ConversationList
+      list={snapshot?.initial === initial ? snapshot.list : initial}
+      activeId={activeId}
+      actions={actions}
+    />
+  );
 }

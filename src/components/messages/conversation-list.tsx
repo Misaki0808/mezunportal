@@ -6,7 +6,16 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { Avatar, Badge, Button, Card, EmptyState, cn, useAction } from '@/components/ui';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  buttonClasses,
+  cn,
+  useAction,
+} from '@/components/ui';
 import type {
   ConversationList as ConversationListData,
   ConversationSummary,
@@ -161,7 +170,15 @@ export function ConversationList({
   if (list.requests.length === 0 && list.chats.length === 0) {
     return (
       <Card>
-        <EmptyState title={t('empty.title')} description={t('empty.description')} />
+        <EmptyState
+          title={t('empty.title')}
+          description={t('empty.description')}
+          action={
+            <Link href="/mesajlar/yeni" className={buttonClasses({ variant: 'primary' })}>
+              {t('recipients.title')}
+            </Link>
+          }
+        />
       </Card>
     );
   }

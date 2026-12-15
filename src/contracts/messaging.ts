@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { ErrorCode } from '@/lib/errors';
-import { idTextSchema } from '@/lib/id-text';
+import { hasControlCharacter, idTextSchema } from '@/lib/id-text';
 import { normalizeUserText, userTextLength, userTextSchema } from '@/lib/user-text';
 
 /**
@@ -29,8 +29,8 @@ export const MESSAGE_REQUEST_COOLDOWN_DAYS = 30;
 /** Kişi başı İstanbul takvim gününde en çok yeni istek ve mesaj (`RateLimit`). */
 export const MESSAGE_REQUEST_DAILY_LIMIT = 10;
 export const MESSAGE_DAILY_LIMIT = 300;
-/** Açık sohbetin yenileme aralığı (ms): 10–15 sn; yalnız sayfa görünürken. */
-export const MESSAGE_POLL_INTERVAL_MS = 12_000;
+/** Açık sohbet ve gelen kutusu yalnız görünür sekmede yenilenir. */
+export const MESSAGE_POLL_INTERVAL_MS = 3_000;
 /** Gezinmedeki okunmamış sayısının yenileme aralığı (ms). */
 export const MESSAGE_UNREAD_POLL_INTERVAL_MS = 60_000;
 /** Okunmamış rozeti üst sınırı; fazlası "99+" olarak gösterilir. */
@@ -60,7 +60,16 @@ export const startConversationSchema = z
   .strict();
 export type StartConversationInput = z.infer<typeof startConversationSchema>;
 
-export const sendMessageSchema = z.object({ conversationId: idSchema, body: bodySchema }).strict();
+export const sendMessageSchema = z
+  .object({
+    conversationId: idSchema,
+    body: bodySchema,
+    clientMessageId: z
+      .string()
+      .regex(/^[a-f0-9]{32}$/, { error: INVALID })
+      .optional(),
+  })
+  .strict();
 export type SendMessageInput = z.infer<typeof sendMessageSchema>;
 
 export const respondMessageRequestSchema = z
@@ -209,6 +218,24 @@ export const messageTargetViewSchema = z.object({
   conversationId: z.string().nullable(),
 });
 export type MessageTargetView = z.infer<typeof messageTargetViewSchema>;
+
+export const MESSAGE_RECIPIENT_QUERY_MAX = 80;
+export const messageRecipientQuerySchema = userTextSchema(
+  2,
+  MESSAGE_RECIPIENT_QUERY_MAX,
+  INVALID,
+).refine((value) => !hasControlCharacter(value), { error: INVALID });
+export const messageRecipientSearchSchema = z
+  .object({ query: messageRecipientQuerySchema })
+  .strict();
+export const messageRecipientSchema = z.object({
+  userId: z.string(),
+  name: z.string(),
+  photoSrc: z.string().optional(),
+  conversationId: z.string().nullable(),
+});
+export const messageRecipientsSchema = z.array(messageRecipientSchema);
+export type MessageRecipient = z.infer<typeof messageRecipientSchema>;
 
 export const startConversationOutputSchema = z.object({
   conversationId: z.string(),

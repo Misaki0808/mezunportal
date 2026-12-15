@@ -1,7 +1,8 @@
-import { unstable_rethrow } from 'next/navigation';
+import { redirect, unstable_rethrow } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 
 import { ComposeForm } from '@/components/messages/compose-form';
+import { RecipientPicker } from '@/components/messages/recipient-picker';
 import { BackLink, ErrorState, PageHeader } from '@/components/ui';
 import { getMessageTarget, startConversation } from '@/server/actions/messaging';
 
@@ -13,6 +14,18 @@ export default async function NewMessagePage({
   searchParams: Promise<{ kime?: string | string[] }>;
 }) {
   const { kime } = await searchParams;
+  const t = await getTranslations('messaging');
+  if (kime === undefined) {
+    return (
+      <div className="flex max-w-xl flex-col gap-5">
+        <BackLink href="/mesajlar" flush>
+          {t('back')}
+        </BackLink>
+        <PageHeader title={t('recipients.title')} />
+        <RecipientPicker />
+      </div>
+    );
+  }
   const targetUserId = typeof kime === 'string' ? kime : '';
   const result = await getMessageTarget({ targetUserId }).catch((error: unknown) => {
     unstable_rethrow(error);
@@ -23,7 +36,8 @@ export default async function NewMessagePage({
   const target = result.ok
     ? result.data
     : ({ mode: 'UNAVAILABLE', target: null, conversationId: null } as const);
-  const t = await getTranslations('messaging');
+  if (target.mode === 'EXISTING' && target.conversationId)
+    redirect(`/mesajlar/${encodeURIComponent(target.conversationId)}`);
   return (
     <div className="flex max-w-xl flex-col gap-6">
       <BackLink href="/mesajlar" flush>

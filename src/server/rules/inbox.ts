@@ -60,6 +60,7 @@ export const INBOX_KINDS = {
   cvReviewAnswered: { category: 'cv', list: '/hesap/cv-inceleme' },
   cvReviewExpired: { category: 'cv', list: '/hesap/cv-inceleme' },
   applicationWindowReminder: { category: 'calendar', list: '/basvuru-takvimi' },
+  googleCalendarDisconnected: { category: 'calendar', list: '/yonetim/google' },
 } as const satisfies Record<InboxKindId, KindDefinition>;
 
 export type InboxKind = InboxKindId;

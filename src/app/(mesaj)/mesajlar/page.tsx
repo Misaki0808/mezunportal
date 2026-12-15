@@ -2,10 +2,9 @@ import { unstable_rethrow } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 
-import { ConversationList } from '@/components/messages/conversation-list';
-import { ListRefresher } from '@/components/messages/list-refresher';
+import { RefreshingConversationList } from '@/components/messages/list-refresher';
 import { Card, EmptyState, ErrorState, PageHeader, buttonClasses } from '@/components/ui';
-import { MESSAGE_POLL_INTERVAL_MS } from '@/contracts/messaging';
+import { SlidersIcon } from '@/components/ui/icons';
 import { listConversations, respondMessageRequest } from '@/server/actions/messaging';
 
 export const dynamic = 'force-dynamic';
@@ -22,16 +21,31 @@ export default async function MessagesPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t('title')}
-        description={t('description')}
+        className="max-lg:flex-row max-lg:items-center max-lg:justify-between"
         actions={
-          <Link href="/mesajlar/ayarlar" className={buttonClasses({ variant: 'secondary' })}>
-            {t('settingsLink')}
-          </Link>
+          <>
+            <Link href="/mesajlar/yeni" className={buttonClasses({ variant: 'secondary' })}>
+              <span aria-hidden="true" className="text-xl leading-none">
+                +
+              </span>
+              {t('recipients.title')}
+            </Link>
+            <Link
+              href="/mesajlar/ayarlar"
+              aria-label={t('settingsLink')}
+              title={t('settingsLink')}
+              className="press-row inline-flex size-11 items-center justify-center rounded-control border border-border-control bg-bg text-fg hover:bg-surface-strong"
+            >
+              <SlidersIcon />
+            </Link>
+          </>
         }
       />
-      <ListRefresher intervalMs={MESSAGE_POLL_INTERVAL_MS} />
       <div className="lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
-        <ConversationList list={result.data} actions={{ respond: respondMessageRequest }} />
+        <RefreshingConversationList
+          initial={result.data}
+          actions={{ respond: respondMessageRequest }}
+        />
         <Card className="hidden lg:block">
           <EmptyState title={t('pick.title')} description={t('pick.description')} />
         </Card>

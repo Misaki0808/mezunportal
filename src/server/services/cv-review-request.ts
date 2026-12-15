@@ -10,6 +10,7 @@ import type { StorageAdapter } from '../external/storage';
 import { createPermissions } from '../permissions/guards';
 import { emitEvent, subjectFromActor } from './event';
 import { requireConsent } from './privacy';
+import { hasRequestBlock } from './request-block';
 import { stageNotification } from './notification-intent';
 import { visibleMentorWhere } from './mentor-directory';
 import { viewerUniversityIds } from './search';
@@ -99,6 +100,8 @@ async function availability(
   )
     throw codedForbidden('AUTH_FORBIDDEN');
   if (userId === mentorId) return { available: false, reason: 'SELF' };
+  if (await hasRequestBlock(tx, userId, mentorId))
+    return { available: false, reason: 'NOT_MENTOR' };
   const universities = await viewerUniversityIds(tx, person);
   const mentor = await tx.mentorProfile.findFirst({
     where: { ...visibleMentorWhere(universities, userId, {}, now), userId: mentorId },

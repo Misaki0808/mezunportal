@@ -1415,7 +1415,12 @@ Yalnız iki tarafın da gerçekleşti dediği (COMPLETED) görüşmeler mentor o
 ## 2026-11-29 · İstekle açılan ve periyodik yenilenen mesajlaşma
 
 Kaynak: hocanın 28 Kas “İlla canlı chat akmasına gerek yok” önerisi, kullanıcının “5 de okey” onayı ve PM 582/592 kararları.
-Websocket/anlık sohbet kapsam dışı kalır; görünür sekmede 12 saniye, okunmamış sayısında 60 saniye periyodik GET kapsam içidir.
+Websocket ve SSE kapsam dışı kalır. 15 Ara kullanıcı kararı (663) ile görünür sekmede açık sohbet ve gelen kutusu 12 saniyeden 3 saniyeye indi.
+Değişmeyen yanıtta gövde gönderilmez. Bir sohbet açıkken masaüstü yan liste 15 saniyede bir yenilenir. Başarısız yoklama aralığı
+30 saniyeye kadar katlanır ve başarıda normal aralığa döner. Gezinme rozeti 60 saniyelik yenilemenin yanı sıra sohbet okunduğunda hemen güncellenir.
+Mesajlar’da “Yeni mesaj” araması ortak üniversitede halihazırda görünür mentorları, rehberi açık mezunları ve mevcut sohbet/randevu
+taraflarını bulur. Staj adayının adı ancak arayanın onaylı aday iletişim talebinde zaten açıksa ve güncel aday görünürlüğü geçerliyse döner.
+Üye başına dakikada 20 arama, engel ve mesaj isteği kuralları uygulanır.
 Doğrulanmış etkin üyeler bölüm sınırı olmadan ilk 500 karakterlik istek gönderebilir; kabul veya alıcının yanıtı sohbeti açar.
 Onaylı/gerçekleşmiş randevu ikilisi doğrudan yazışır. Retten sonra 30 gün tekrar isteği yoktur; ret/engel tek genel erişilemezlik kodudur.
 Engel iki yönde yazmayı durdurur ve engelleyende sohbeti gizler. Tek mesaj 2000 karakter; yalnız HTTPS bağlantısı, dosya ve düzenleme yoktur.
@@ -1616,3 +1621,60 @@ Katılma bağlantısı onaydan görüşmenin bitişine kadar görünür. Bitiş 
 onaylı kalsa da ayrıntı görüşmenin bittiğini gösterir. Geri bildirim formu mevcut bir saatlik bekleme
 sonunda açılır. Yeni istek için aynı mentorun hâlâ talebe açık ve danışana uygun bir saati olması gerekir.
 Kapanan görüşmenin yeni istek eylemi telefonda alt gezinmenin üstünde durur.
+
+## 2026-12-15 · Bildirimler yalnız ilgili olanı söyler; yeni ilan bildirimi varsayılan kapalı (kart 664)
+
+Kullanıcı: “her ilanın bildirimi gelirse ohoooo.” Bildirim türleri tek tek tarandı. Geniş kitleye giden tek tür, yeni ilanın
+profil etiketine uyan her öğrenciye bildirim kutusu satırı ve günlük e-posta üretmesiydi (`JOB_MATCH`). Gerisi kişinin kendi
+işlemine bağlıdır (randevu, iletişim, referans, kendi ilanının sonucu).
+
+- `JOB_MATCH` (“Sana uyan yeni ilanlar”) **kayıt yokken kapalıdır**; kişi açarsa bugünkü davranış sürer (profil etiketi uyan ilanda
+  kutuda gün başına tek toplu satır, günde en çok bir e-posta). Varsayılan `NOTIFICATION_CATALOG` içinde türün yanında durur
+  (`defaultEnabled`); okuma, yazma ve gönderim tek `notificationEnabled` yardımcısından geçer.
+- Kayıtlı tercihlere dokunulmaz, veri taşıma yoktur: tercih satırı olan herkesin seçimi aynen geçerlidir. Kayıt tutmayan
+  mevcut kullanıcı ilan bildirimini bir daha almaz (amaç budur); “eşleşme” kaydı (`JobMatch`: ana sayfa “Sana uygun ilanlar”
+  ve aylık özet verisi) herkes için yazılmaya devam eder, yalnız bildirim itilmez.
+- Aylık özet (`MONTHLY_DIGEST`) bu kapıya bağlanmadı: ayda tek ileti, en çok üç ilan ve kendi aboneliği var; `JOB_MATCH`'i açıkça
+  kapatan kişi özetinde ilan görmez (eski davranış).
+- Bu uygulamada ilan kaydetme/takip yoktur; “ilgilendiği ilan” bugün kişinin kendi ilanı ve iletişim talebi açtığı ilandır.
+  Kaydetme eklenmedi. İletişim talebi açılan ilanın kapanması/süresi dolması için bildirim de eklenmedi (ayrı küçük kart).
+- Tercih ekranı beş gruba ayrıldı (Mentorluk ve görüşmeler / Mesajlar ve iletişim / İlanlar ve staj / Profilin ve paylaşımların
+  / Güvenlik). Her tür tam bir grupta olmak zorundadır (bekçi testi); güvenlik bildirimi kapatılamaz kalır.
+- Zil (rozet) sayısı artık kutuda görünen okunmamış **satırı** sayar (aynı gün + aynı tür tek satır), ham kaydı değil: yirmi altı
+  ilan kaydı tek rozettir. Üst sınır (`99+`) satır sayısına uygulanır.
+- Tercih formu yalnız **değiştirilen** anahtarları kaydeder (kart 676, #315 incelemesi). Eskiden bütün türler giderdi; kaydı
+  olmayan kişi yalnız “İletişim talepleri”ni kapatınca dokunmadığı “Sana uyan yeni ilanlar” da kapalı olarak yazılıyor ve aylık
+  özetten ilanları düşürüyordu. Dokunulmayan tür kayıtsız kalır, varsayılanıyla yürür. Değişiklik yoksa sunucuya gidilmez.
+
+## 2026-12-15 · Site varsayılan olarak koyu açılır (kart 662)
+
+Kullanıcı kararı: “sayfa default olarak dark mode olsun.” Tema çerezi yokken (ilk ziyaret, çıkış yapmış ziyaretçi, yeni
+kullanıcı) ya da çerez bozukken site cihaz ayarına bakmadan koyu açılır; kart 383'teki “varsayılan Sistem” kararının yerini alır.
+
+- Yalnız varsayılan değişti: Açık ve Sistem seçimi çerezde kalır ve saygı görür, geçiş düğmesi ve `/hesap` seçimi aynıdır.
+  Çerezsiz kişide `/hesap` “Koyu”yu seçili gösterir. Çerez yalnız kişi seçince yazılır; yeni çerez ya da veri yok.
+- İlk boyama doğru kalır: sunucu çerezsizken de `data-theme="dark"` yazar, tarayıcı çubuğu rengi (`theme-color`) ve ana ekrana
+  eklenen uygulamanın açılış ekranı (`manifest`) koyu renkle gelir. Kök hata ekranı çerez okunana kadar koyu başlar.
+- Bırakılan yol: varsayılan Sistem kalıp yalnız cihazı koyu olanlara koyu açmak (önceki davranış); kullanıcı cihaz ayarından
+  bağımsız koyu istediği için seçilmedi. Mevcut kullanıcıların kayıtlı çerezine dokunulmaz.
+- Test bağlamı `system` çerezi taşır (`tests/e2e/fixture.ts`): açık/koyu ekranı cihaz temasıyla ölçen spec'ler eskisi gibi
+  çalışır, çerezsiz varsayılanı `theme-toggle.spec.ts` ayrıca sınar. E-posta şablonları bu karara bağlı değildir.
+
+## 2026-12-15 · Google Takvim kopuş uyarısı ve yeniden deneme (kart 668)
+
+Yenileme jetonu reddedilince ya da çözülemeyince etkin bağlantı yeniden bağlanma durumuna alınır.
+Durum değişikliği ve sistem yöneticilerinin uygulama içi uyarısı aynı işlemdedir. Böylece tekrar
+eden hatalar aynı kopuşu çoğaltmaz ve bildirim bağlantı paneline açılır.
+
+Sistem yöneticisi yeniden bağladığında yalnız gelecekteki onaylı çevrimiçi görüşmelerin başarısız
+takvim denemeleri sıfırlanır. İki tarafın güncel son aktarım kararı etkin olmalı ve görüşmede
+bağlantı veya takvim etkinliği bulunmamalı. Süpürme bağlantıyı kaydedip danışana mevcut
+bağlantı bildirimini gönderir. Danışan ayrıntıda otomatik hazırlık veya mentorun ekleyeceği
+bağlantı durumunu görür.
+
+## 2026-12-15 · Kişiden kişiye isteklerde engel (kart 671)
+
+İki yöndeki engel mesajın yanı sıra profil, ilan, aday ve firma kaynaklı iletişim taleplerini, CV incelemesini,
+randevuyu ve referans tekliflerini kapsar. Yeni istek ve bildirim yazılmadan önce engel kontrolü, engelleme işlemiyle
+aynı kullanıcı satırı kilitlerinde sıralanır. Erişilemeyen hedefin genel sonucu kullanılır. Var olan taleplerin durum
+geçişleri için ayrıca ürün kararı gerekir.

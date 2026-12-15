@@ -23,6 +23,7 @@ import { contactRequestOrigin } from './contact-request-history';
 import { emitEvent } from './event';
 import { stageNotification } from './notification-intent';
 import { RATE_LIMITS, consumeRateLimit } from './rateLimit';
+import { hasRequestBlock, lockRequestParticipants } from './request-block';
 
 /**
  * İletişim talebi servisi (P1-03; D7). Yetki eylem katmanında: göndermek doğrulanmış üyelik ister;
@@ -56,21 +57,20 @@ export async function sendContactRequest(
   if (input.targetUserId === requesterId) throw codedValidation('CONTACT_REQUEST_SELF');
   await consumeRateLimit(db, RATE_LIMITS.contactRequest, requesterId, now);
 
-  const target = await db.user.findUnique({
-    where: { id: input.targetUserId },
-    select: { id: true, deletedAt: true, banned: true, banExpires: true },
-  });
-  if (!target || accountStatusOf(target, now) !== 'ACTIVE')
-    throw codedNotFound('RESOURCE_NOT_FOUND');
-
-  // Yalnız “onaylı talebe açık” alanlar istenebilir: PRIVATE kimseye açılmaz, MEMBERS zaten görünür.
-  const levels = (await loadVisibilityLevels(db, [target.id])).get(target.id) ?? new Map();
-  if (input.fields.some((field) => effectiveLevel(field, levels) !== 'ON_APPROVED_REQUEST')) {
-    throw codedValidation('CONTACT_FIELD_NOT_REQUESTABLE');
-  }
-
   try {
     const created = await db.$transaction(async (tx) => {
+      await lockRequestParticipants(tx, requesterId, input.targetUserId);
+      if (await hasRequestBlock(tx, requesterId, input.targetUserId))
+        throw codedNotFound('RESOURCE_NOT_FOUND');
+      const target = await tx.user.findUnique({
+        where: { id: input.targetUserId },
+        select: { id: true, deletedAt: true, banned: true, banExpires: true },
+      });
+      if (!target || accountStatusOf(target, now) !== 'ACTIVE')
+        throw codedNotFound('RESOURCE_NOT_FOUND');
+      const levels = (await loadVisibilityLevels(tx, [target.id])).get(target.id) ?? new Map();
+      if (input.fields.some((field) => effectiveLevel(field, levels) !== 'ON_APPROVED_REQUEST'))
+        throw codedValidation('CONTACT_FIELD_NOT_REQUESTABLE');
       const row = await tx.contactRequest.create({
         data: {
           requesterId,
@@ -128,6 +128,7 @@ export async function previewContactTarget(
     (await loadVisibilityLevels(db, [input.targetUserId])).get(input.targetUserId) ?? new Map();
   if (input.targetUserId === requesterId || !target || accountStatusOf(target, now) !== 'ACTIVE')
     return CONTACT_TARGET_NOT_REQUESTABLE;
+  if (await hasRequestBlock(db, requesterId, target.id)) return CONTACT_TARGET_NOT_REQUESTABLE;
   const requestableFields = CONTACT_FIELDS.filter(
     (field) => effectiveLevel(field, levels) === 'ON_APPROVED_REQUEST',
   );

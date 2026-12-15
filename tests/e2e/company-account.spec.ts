@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect as baseExpect } from './fixture';
 import { loginAs, requiredConsentBoxes } from './login';
+import { capturePostingEvidence, measureCompanyTheme } from './posting-evidence';
 import { waitForHydratedForm } from './hydration';
 import { startEmailWorker, stopEmailWorker } from './email-worker';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -181,13 +182,14 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
       ),
     });
     const experienceIds: string[] = [];
+    const organizationName = `Sentetik deneyim kurumu ${randomUUID()}`;
     for (const isAnonymous of [false, true]) {
       const experience = await db.experience.create({
         data: {
           authorId: author.id,
           departmentIdAtWrite: departmentId,
           type: 'CERTIFICATE',
-          organizationName: 'Sentetik deneyim kurumu',
+          organizationName,
           whatLearned: 'Ekip çalışması öğrendim.',
           advice: 'Önceden hazırlan.',
           termYear: 2025,
@@ -222,7 +224,7 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
     expect(experienceBody).not.toContain(author.id);
     expect(experienceBody).not.toContain(author.name);
     expect(experienceBody).not.toContain(author.email);
-    await expect(page.getByText('Sentetik deneyim kurumu')).toHaveCount(2);
+    await expect(page.getByRole('heading', { name: organizationName, exact: true })).toHaveCount(2);
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const response = await page.goto('/firma/adaylar');
@@ -246,8 +248,21 @@ test('firma başvurusu ve yönetici kararı, üye erişiminden ayrı çalışır
       where: { targetId: author.id, requesterCompanyId: { not: null } },
     });
     expect(request.source).toBe('SEEKER_PROFILE');
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/firma/ilanlarim/yeni');
     await waitForHydratedForm(page, 'İlan ver');
+    const back = page.getByRole('main').getByRole('link', { name: 'İlanlarım' });
+    expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const publish = page.locator('[data-action-bar]').getByRole('button', { name: 'İlan ver' });
+    await expect(publish).toBeInViewport({ ratio: 1 });
+    const publishBounds = (await publish.boundingBox())!;
+    expect(publishBounds.height).toBeGreaterThanOrEqual(44);
+    expect(844 - (publishBounds.y + publishBounds.height)).toBeLessThanOrEqual(24);
+    await capturePostingEvidence(page, testInfo, 'firma-ilan-formu');
+    const contrast = await measureCompanyTheme(page, testInfo);
+    for (const sample of contrast ?? []) {
+      expect(sample.ratio, `${sample.colorScheme} · ${sample.area}`).toBeGreaterThanOrEqual(4.5);
+    }
     await page.getByLabel('Pozisyon adı').fill('Sentetik staj pozisyonu');
     await page.getByLabel('Konum').fill('İstanbul');
     await page

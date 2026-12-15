@@ -247,7 +247,10 @@ Onaylanmış ya da gerçekleşmiş randevu ikilisi istek almaya kapalı olsa da 
 30 gün beklenir; ret ve engel gönderene ayrı ayrı açıklanmaz. Alıcı istek almayı kapatabilir; engel iki yönde yazmayı kapatır ve
 engelleyende sohbeti gizler. Mevcut telefon/e-posta talep–onay yolu korunur.
 
-Açık sohbet yalnız görünür sekmede 12 saniyede bir GET ile yeni konumları alır; gezinme okunmamış sayısı 60 saniyede bir yenilenir.
+Açık sohbet ve gelen kutusu görünür sekmede 3 saniyede bir GET ile yenilenir. Değişmeyen yanıt gövdesizdir.
+Sohbet yalnız yeni konumları ve silme bildirimlerini alır; açık sohbette masaüstü yan liste 15 saniyede bir yenilenir.
+Yenileme başarısız olursa bekleme 30 saniyeye kadar katlanır, başarılı olursa olağan aralığa döner. Gezinme okunmamış sayısı periyodik olarak ve sohbet okunduğunda yenilenir.
+Adla alıcı arama mevcut görünürlük, ortak üniversite, profil fotoğrafı rızası ve mesaj isteği kurallarını uygular.
 Mesaj imleci konuşmaya ait sıra konumudur; sorgu indeksli ve sınırlıdır. Silme bildirimleri ayrı, sınırlı bir tarih/sıra imleciyle
 ilerler; önceki yüklenen mesajları da temizler. Silme saati aynı konuşmada commit sırasıyla ilerler; eski başlayan bir işlem
 imlecin gerisinde kalmaz. Moderasyon ve hesap silme satırları aynı sırayla kilitler: Message, ardından MessageReport;
@@ -297,8 +300,8 @@ kaçırılır. CV için 24 saatlik mevcut bekleme temizliği devam eder; süreyi
 
 **Uygulama içi bildirim kutusu (`/bildirimler`).** E-posta niyeti (`NotificationIntent`) gönderilince silinir; kutu için ayrı, kalıcı
 `InAppNotification` tablosu vardır ve `stageNotification` ile AYNI işlemde yazılır (aynı olay tek kayıt). Büyük gün grupları kesilmez; okundu işaretleme istek başına kimlik sınırına uygun parçalarda yürütülür. Kutu e-posta tercihinden, kotadan ve
-gönderim sonucundan bağımsızdır; kayıt yalnız tür ve ilgili kayıt kimliğini taşır, metin ve bağlantı `server/rules/inbox` kataloğundan kurulur
-(kişisel veri yok). Liste aynı tür + aynı İstanbul gününü tek satırda toplar ve güne göre sayfalanır; rozet sayısı kabukta sunucudan gelir,
+gönderim sonucundan bağımsızdır (istisna: açık seçim isteyen `JOB_MATCH`, mesaj isteği ve havuz cevabı satırları tercihe bağlıdır; `JOB_MATCH` varsayılan KAPALIDIR, `NOTIFICATION_CATALOG.defaultEnabled`); kayıt yalnız tür ve ilgili kayıt kimliğini taşır, metin ve bağlantı `server/rules/inbox` kataloğundan kurulur
+(kişisel veri yok). Liste aynı tür + aynı İstanbul gününü tek satırda toplar ve güne göre sayfalanır; rozet kutudaki okunmamış SATIR (gün + tür) sayısıdır, ham kayıt sayısı değil; kabukta sunucudan gelir,
 gezinmede küçük bir GET ile tazelenir (canlı bağlantı yok).
 
 ### Kullanım metrikleri
@@ -388,10 +391,13 @@ Dış servislerin nasıl bağlanacağı ve projedeki servislerin sözleşmesi.
 - **Hata yolu:** randevu onaylı kalır; `calendar.retry` sınırlı dener; olmazsa mentora “linki elle
   ekle” bildirimi. Yurt dışı rızası olmayan kullanıcıda takvim çağrısı yapılmaz, mentor kendi
   linkini girer.
+- Yenileme jetonu reddedilir veya çözülemezse etkin sistem yöneticilerine kopuş başına bir uygulama
+  içi uyarı gider. Yeniden bağlanınca iki tarafın aktarım rızası geçerli olan, gelecekteki onaylı
+  çevrimiçi görüşmelerden daha önce başarısız olmuş bağlantısız kayıtlar tekrar denenir.
 - **Env:** `CALENDAR_PROVIDER` (`google` | `fake` | boş), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
   Etkinlik platform hesabının birincil takviminde (`primary`) açılır; kimlik `idempotencyKey`'den türer
-  (çift etkinlik olmaz). Bağlı değilse ya da yetki geri alınmışsa `CALENDAR_NOT_CONNECTED`: yeniden
-  denenmez, mentor linki elle ekler. Bağlama rehberi: `docs/engineering.md` "Yerel ortam".
+  (çift etkinlik olmaz). `CALENDAR_NOT_CONNECTED` durumunda yönetici yeniden bağlayana kadar mentor
+  linki elle ekleyebilir. Bağlama rehberi: `docs/engineering.md` "Yerel ortam".
 
 ### 4. E-posta
 

@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DEFAULT_THEME,
   THEME_COOKIE,
   THEME_COOKIE_MAX_AGE_SECONDS,
   parseTheme,
   readThemeFromCookieHeader,
   themeCookieString,
 } from './theme';
+
+describe('varsayılan tema', () => {
+  it('çerezsiz ziyaretçi için koyudur (kullanıcı kararı, 15 Aralık)', () => {
+    expect(DEFAULT_THEME).toBe('dark');
+    expect(parseTheme(undefined)).toBe('dark');
+    expect(readThemeFromCookieHeader(undefined)).toBe('dark');
+  });
+});
 
 describe('parseTheme', () => {
   it.each(['system', 'light', 'dark'] as const)('geçerli değer %s aynen döner', (value) => {
@@ -25,8 +34,8 @@ describe('parseTheme', () => {
     '1',
     'dark;x',
     'system ',
-  ])('geçersiz çerez (%j) sistem olur', (value) => {
-    expect(parseTheme(value)).toBe('system');
+  ])('geçersiz çerez (%j) varsayılan koyu olur', (value) => {
+    expect(parseTheme(value)).toBe('dark');
   });
 });
 
@@ -37,12 +46,17 @@ describe('readThemeFromCookieHeader', () => {
     expect(readThemeFromCookieHeader('b=2;theme=system')).toBe('system');
   });
 
-  it('çerez yok ya da bozuk ise sistem; benzer ada kanmaz', () => {
-    expect(readThemeFromCookieHeader('')).toBe('system');
-    expect(readThemeFromCookieHeader(null)).toBe('system');
-    expect(readThemeFromCookieHeader('theme=mor')).toBe('system');
-    expect(readThemeFromCookieHeader('mytheme=dark; themes=dark')).toBe('system');
-    expect(readThemeFromCookieHeader('theme')).toBe('system');
+  it('çerez yok ya da bozuk ise koyu; benzer ada kanmaz', () => {
+    expect(readThemeFromCookieHeader('')).toBe('dark');
+    expect(readThemeFromCookieHeader(null)).toBe('dark');
+    expect(readThemeFromCookieHeader('theme=mor')).toBe('dark');
+    expect(readThemeFromCookieHeader('mytheme=light; themes=light')).toBe('dark');
+    expect(readThemeFromCookieHeader('theme')).toBe('dark');
+  });
+
+  it('açıkça seçilen açık ve sistem korunur', () => {
+    expect(readThemeFromCookieHeader('theme=light')).toBe('light');
+    expect(readThemeFromCookieHeader('a=1; theme=system')).toBe('system');
   });
 });
 

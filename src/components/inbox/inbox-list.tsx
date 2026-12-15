@@ -85,13 +85,14 @@ export function InboxList({ initial, today }: { initial: InboxPage; today: strin
     setGroups((current) =>
       current.map((item) => (item.key === group.key ? { ...item, unread: 0 } : item)),
     );
-    setUnread((current) => Math.max(0, current - group.unread));
+    // Rozet satır sayar: okunmamış bir satırı açmak rozeti bir azaltır (kaç kayıt içerdiğine bakılmaz).
+    setUnread((current) => Math.max(0, current - 1));
     // Gezinmeyi bekletmez; büyük gün grupları eylemin kimlik sınırına uygun parçalarda işaretlenir.
     const restore = () => {
       setGroups((current) =>
         current.map((item) => (item.key === group.key ? { ...item, unread: group.unread } : item)),
       );
-      setUnread((current) => Math.min(INBOX_UNREAD_CAP, current + group.unread));
+      setUnread((current) => Math.min(INBOX_UNREAD_CAP, current + 1));
     };
     void (async () => {
       try {

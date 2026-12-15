@@ -60,6 +60,8 @@ export const RATE_LIMITS = {
   },
   /** Hesap adı değişikliği (kart 353): her değişiklik işlem kaydı yazar; kullanıcı başına saatte 10. */
   accountName: { name: 'account-name', limit: 10, windowMs: 60 * 60 * 1000 },
+  /** Alıcı adı araması (kart 663): kullanıcı başına dakikada 20. */
+  messageRecipientSearch: { name: 'message-recipient-search', limit: 20, windowMs: 60_000 },
   /** Mesaj isteği (kart 582): kişi başı günde 10 yeni istek. */
   messageRequest: {
     name: 'message-request',
