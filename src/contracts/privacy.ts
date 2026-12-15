@@ -38,7 +38,7 @@ export const CONSENT_DOCUMENTS = [
 ] as const;
 export type ConsentDocument = (typeof CONSENT_DOCUMENTS)[number];
 
-/** Kayıtta ZORUNLU onaylar; yoksa kullanıcı uygulamayı kullanamaz (onay ekranına yönlenir). */
+/** Zorunlu kayıtlar: aydınlatmanın okunduğu beyanı ve kullanım şartlarının kabulü. */
 export const REQUIRED_CONSENT_DOCUMENTS = [
   'PRIVACY_NOTICE',
   'TERMS_OF_USE',
@@ -50,12 +50,12 @@ export const REQUIRED_CONSENT_DOCUMENTS = [
  * kapalı (elle giriş açık), online randevuda mentor kendi linkini girer.
  */
 export const CURRENT_CONSENT_VERSIONS = {
-  PRIVACY_NOTICE: 'taslak-1',
-  TERMS_OF_USE: 'taslak-1',
-  CROSS_BORDER_TRANSFER: 'taslak-1',
-  JOB_SEEKER_VISIBILITY: 'taslak-1',
-  JOB_SEEKER_COMPANY_VISIBILITY: 'taslak-1',
-  PROFILE_PHOTO_VISIBILITY: 'taslak-1',
+  PRIVACY_NOTICE: 'taslak-2',
+  TERMS_OF_USE: 'taslak-2',
+  CROSS_BORDER_TRANSFER: 'taslak-2',
+  JOB_SEEKER_VISIBILITY: 'taslak-2',
+  JOB_SEEKER_COMPANY_VISIBILITY: 'taslak-2',
+  PROFILE_PHOTO_VISIBILITY: 'taslak-2',
 } as const satisfies Record<ConsentDocument, string>;
 
 /** Veritabanı CHECK'iyle aynı biçim (`Consent_version_check`). */
@@ -72,7 +72,7 @@ export const consentDecisionSchema = z.object({
 
 /**
  * Onay ver / yenile / (isteğe bağlı rızayı) geri çek. Her karar YENİ bir satırdır. Zorunlu belge
- * `granted: false` ile gönderilemez (`CONSENT_REQUIRED`; zorunlu rızanın geri çekilmesi hesap silmedir).
+ * `granted: false` ile gönderilemez (`CONSENT_REQUIRED`). Aydınlatma kaydı açık rıza yerine kullanılmaz.
  */
 export const recordConsentsSchema = z.object({
   decisions: z

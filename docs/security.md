@@ -244,14 +244,16 @@ alınan mesaj ve şikâyet kopyası dökülmez. Metin bağlantıları yalnız g�
 Mezun rehberi tercihi varsayılan kapalıdır; açma ve kapama yalnız hesap sahibinin işlemidir. Yalnız aynı
 üniversiteden doğrulanmış etkin üyeler, tercihi açık ve etkin mezunların adını ve mesleki kart bilgilerini görür.
 E-posta, telefon ve sosyal bağlantılar rehber yanıtında bulunmaz; mevcut alan görünürlüğü ve iletişim talebi
-kuralları değişmez. Aydınlatma metni değiştiğinde sürüm artırılır ve güncel onay yeniden alınır.
+kuralları değişmez. Aydınlatma metni değiştiğinde sürüm artırılır ve güncel metnin okunduğu yeniden kaydedilir.
 
 - **Veri sorumlusu** şimdilik proje sahibidir (gerçek kişi; K-03 kararı, `docs/decisions.md`); aydınlatma metni buna göre
-  yazılır; iletişim ve başvuru adresi platform hesabıdır (kişisel adres metinde geçmez), son hâli hoca/üniversite onayıyla tamamlanır. Taslak sürümü (`taslak-1`) ad dolunca artmaz: sürüm,
-  onaylı metin köke taşınırken artar (BACKLOG `PILOT-LEGAL`).
-- **Rızalar sürümlüdür ve yalnız eklenir.** Kayıtta aydınlatma metni ve kullanım şartları
-  onaylanır. **Yurt dışına aktarım açık rızası** ayrı ve isteğe bağlıdır: CV'nin LLM sağlayıcısına
-  gönderilmesi ve Google Takvim davetinde e-posta işlenmesi buna bağlıdır. Rıza yoksa CV
+  yazılır. İletişim ve başvuru adresi platform hesabıdır. Son hâli hoca ve hukuk incelemesiyle
+  tamamlanır (BACKLOG `PILOT-LEGAL`). Metin değişikliklerinin yürürlükteki sürüm kaydı `src/contracts/privacy.ts` dosyasındadır.
+- **Rıza ve zorunlu metin kayıtları sürümlüdür ve yalnız eklenir.** Kayıtta aydınlatmanın okunduğu
+  kaydedilir ve kullanım şartları kabul edilir. **Yurt dışına aktarım açık rızası** ayrı ve isteğe bağlıdır.
+  CV’den yerelde çıkarılıp maskelenen metnin işleme sağlayıcısına gönderilmesi ve Google Takvim daveti
+  buna bağlıdır. Düzenli dış aktarımın KVKK m. 9 dayanağı pilot öncesinde hukuk incelemesinde belirlenir.
+  Rıza yoksa CV
   ayrıştırma kapalıdır (elle giriş açık) ve online randevuda mentor kendi linkini girer. Metin
   sürümü değişince kullanıcı yeniden onaya yönlenir.
 - **Görünürlük seviyeleri:** `PRIVATE` (yalnız sahibi; yönetici yalnız görev ekranında, maskeli) ·

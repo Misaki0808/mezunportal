@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { startEmailWorker, stopEmailWorker } from './email-worker';
 import { expect, test, type Page } from './fixture';
-import { loginAs } from './login';
+import { loginAs, requiredConsentBoxes } from './login';
 import { waitForHydratedForm } from './hydration';
 import messages from '../../messages/tr.json' with { type: 'json' };
 
@@ -169,7 +169,7 @@ test('390: özgün senaryo: üyelik formunda "Onayların kaydedildi." toast\'ı 
     await page.goto('/');
     await expect(page).toHaveURL(/\/onay(?:\?.*)?$/);
     await waitForHydratedForm(page, 'Seçimlerimi kaydet');
-    const required = page.getByRole('checkbox', { name: 'Okudum ve onaylıyorum.', exact: true });
+    const required = requiredConsentBoxes(page);
     await required.nth(0).check();
     await required.nth(1).check();
     await page.getByRole('button', { name: 'Seçimlerimi kaydet' }).click();

@@ -1,3 +1,4 @@
+import { requiredConsentBoxes } from './login';
 import { randomUUID } from 'node:crypto';
 
 import { startEmailWorker, stopEmailWorker } from './email-worker';
@@ -95,7 +96,7 @@ test('öğrenci e-posta bağlantısıyla girer ve üyeliğini doğrular', async 
     await waitForHydratedForm(page, 'Seçimlerimi kaydet');
     // Onay beklerken alt sekme çubuğu yok: sekmeler yine onaya geri yollar.
     await expect(page.locator('[data-bottom-nav]')).toHaveCount(0);
-    const consents = page.getByRole('checkbox', { name: 'Okudum ve onaylıyorum.', exact: true });
+    const consents = requiredConsentBoxes(page);
     await consents.nth(0).check();
     await consents.nth(1).check();
     await page.getByRole('button', { name: 'Seçimlerimi kaydet' }).click();

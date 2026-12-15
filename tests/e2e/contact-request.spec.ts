@@ -1,4 +1,4 @@
-import { loginAs } from './login';
+import { loginAs, requiredConsentBoxes } from './login';
 import { expect, test } from './fixture';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../src/generated/prisma/client';
@@ -148,7 +148,7 @@ test('zorunlu metin sürümü değişince hesap yeniden onaya yönlenir; isteğe
   await expect(page).toHaveURL(/\/onay\?donus=%2Fhesap$/);
   await waitForHydratedForm(page, 'Seçimlerimi kaydet');
   await expect(page.getByRole('heading', { name: 'Onaylarını yenile', exact: true })).toBeVisible();
-  await page.getByRole('checkbox', { name: 'Okudum ve onaylıyorum.', exact: true }).nth(1).check();
+  await requiredConsentBoxes(page).nth(1).check();
   await page
     .getByRole('checkbox', { name: 'Yurt dışına aktarım için açık rıza veriyorum.' })
     .uncheck();
