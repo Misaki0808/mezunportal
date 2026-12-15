@@ -441,7 +441,7 @@ test.describe('kullanım hissi: geri bildirim anları (390)', () => {
       const send = page.getByRole('button', { name: 'İncelemeye gönder' });
       await send.dblclick();
       await expectPendingNow(page);
-      await page.waitForURL('**/ilanlarim');
+      await page.waitForURL((url) => url.pathname === '/ilanlarim' && url.searchParams.has('ilan'));
       await expect.soft(page.getByText('İlanın incelemeye gönderildi.')).toBeVisible();
     } finally {
       const record = await db.jobPosting.findFirst({ where: { title }, select: { id: true } });

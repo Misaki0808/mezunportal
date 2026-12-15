@@ -645,7 +645,7 @@ describe('yazar: taslak', () => {
     const w = await world();
     const a = await draft(w, w.alumni);
     const b = await submitted(w);
-    await draft(w, w.academic);
+    const other = await draft(w, w.academic);
     const all = await listMyJobPostings(deps, w.alumni, {});
     expect(all.items.map((i) => i.id).sort()).toEqual([a.id, b].sort());
     expect(
@@ -656,7 +656,12 @@ describe('yazar: taslak', () => {
     expect(page.nextCursor).not.toBeNull();
     const next = await listMyJobPostings(deps, w.alumni, { limit: 1, cursor: page.nextCursor! });
     expect(next.items).toHaveLength(1);
-    expect(next.items[0]!.id).not.toBe(page.items[0]!.id);
+    const older = next.items[0]!.id;
+    expect(older).not.toBe(page.items[0]!.id);
+    const focused = await listMyJobPostings(deps, w.alumni, { limit: 1, focusId: older });
+    expect(focused.items.map((i) => i.id)).toEqual([older, page.items[0]!.id]);
+    expect(focused.nextCursor).toBe(page.nextCursor);
+    expect(await listMyJobPostings(deps, w.alumni, { limit: 1, focusId: other.id })).toEqual(page);
   });
 });
 

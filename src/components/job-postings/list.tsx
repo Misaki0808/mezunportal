@@ -12,9 +12,16 @@ import type {
 import { Card, Badge, IconChip, EmptyState, Pagination, buttonClasses } from '@/components/ui';
 import { PostingFilters } from './filters';
 import { SharedBy } from './shared-by';
-import { SECTION_PARAM, sectionHref } from './model';
+import { SECTION_PARAM, postingListQuery, sectionHref } from './model';
 
-export function PostingCard({ posting }: { posting: JobPostingCard }) {
+export function PostingCard({
+  posting,
+  listQuery = '',
+}: {
+  posting: JobPostingCard;
+  listQuery?: string;
+}) {
+  const href = `/ilanlar/${encodeURIComponent(posting.id)}${listQuery}`;
   const t = useTranslations('jobs');
   const ui = useTranslations('ui');
   const tagLabels = useTranslations('profileTags');
@@ -65,7 +72,7 @@ export function PostingCard({ posting }: { posting: JobPostingCard }) {
           <h2 className="mt-0.5 break-words text-lg font-bold leading-tight text-fg sm:mt-1 sm:text-xl">
             <Link
               className="press-control flex min-h-11 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-primary"
-              href={`/ilanlar/${encodeURIComponent(posting.id)}`}
+              href={href}
             >
               <span className="line-clamp-2 sm:line-clamp-none">{posting.title}</span>
               <span aria-hidden="true" className="ml-auto pl-2 text-primary sm:hidden">
@@ -116,7 +123,7 @@ export function PostingCard({ posting }: { posting: JobPostingCard }) {
           className="min-w-0 max-w-[55%] break-words text-right text-xs text-fg-muted sm:order-first sm:max-w-full sm:basis-full sm:text-left sm:text-sm"
         />
         <Link
-          href={`/ilanlar/${encodeURIComponent(posting.id)}`}
+          href={href}
           aria-label={ui('namedAction', { action: t('open'), target: posting.title })}
           className="press-control hidden min-h-11 shrink-0 sm:inline-flex items-center gap-1 font-semibold text-primary hover:underline"
         >
@@ -202,22 +209,8 @@ export function PostingList({
     filters.remote ||
     filters.withinDays !== undefined,
   );
-  function pageHref(target: number) {
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(filters)) {
-      if (
-        key !== 'page' &&
-        key !== 'pageSize' &&
-        key !== 'section' &&
-        value !== undefined &&
-        value !== false
-      )
-        params.set(key, String(value));
-    }
-    params.set('tur', sectionParam);
-    if (target > 1) params.set('page', String(target));
-    return `/ilanlar${params.size ? `?${params}` : ''}`;
-  }
+  const listQuery = postingListQuery(filters, section, page.page);
+  const pageHref = (target: number) => `/ilanlar${postingListQuery(filters, section, target)}`;
   return (
     <div className="w-full">
       <header className="mb-3 flex items-start justify-between gap-3 sm:mb-8 sm:gap-4">
@@ -276,7 +269,7 @@ export function PostingList({
       ) : page.items.length ? (
         <div className="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
           {page.items.map((posting) => (
-            <PostingCard key={posting.id} posting={posting} />
+            <PostingCard key={posting.id} posting={posting} listQuery={listQuery} />
           ))}
         </div>
       ) : (

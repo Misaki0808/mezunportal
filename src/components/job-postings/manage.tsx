@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useQueueFocus } from '@/components/admin/use-queue-focus';
 import { useRefillWhenEmpty } from '@/components/admin/use-refill-when-empty';
 import {
@@ -41,17 +41,20 @@ import {
   PageHeader,
   Textarea,
   buttonClasses,
+  cn,
   useToast,
 } from '@/components/ui';
 
 export function MyPostings({
   initial,
+  focusId,
   canPost,
   editableDepartmentIds,
   close,
   list,
 }: {
   initial: MyJobPostingPage;
+  focusId?: string;
   /** Sınıfı yetmeyen öğrencide (eski taslağı olsa da) oluşturma eylemleri gizlenir; varsayılan yok (kapalı başlar). */
   canPost: boolean;
   /** Sunucunun yazarlık kuralından gelen bölüm listesi; sonradan yüklenen kartlarda da geçerli. */
@@ -69,6 +72,17 @@ export function MyPostings({
   const [error, setError] = useState('');
   const [pending, start] = useTransition();
   const { rootRef, complete } = useQueueFocus(pending);
+  const targetRef = useRef<HTMLLIElement>(null);
+  const [highlighted, setHighlighted] = useState(Boolean(focusId));
+  useEffect(() => {
+    const target = targetRef.current;
+    if (!target) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'instant' : 'smooth' });
+    const timer = window.setTimeout(() => setHighlighted(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [focusId]);
   function loadMore() {
     if (!cursor) return;
     start(async () => {
@@ -79,7 +93,10 @@ export function MyPostings({
         setError(errors(result.errorCode));
         return;
       }
-      setItems((items) => [...items, ...result.data.items]);
+      setItems((items) => [
+        ...items,
+        ...result.data.items.filter((item) => !items.some((row) => row.id === item.id)),
+      ]);
       setCursor(result.data.nextCursor);
     });
   }
@@ -124,8 +141,13 @@ export function MyPostings({
           {items.map((item) => (
             <li
               key={item.id}
+              ref={item.id === focusId ? targetRef : undefined}
+              tabIndex={item.id === focusId ? -1 : undefined}
               data-queue-row={item.id}
-              className="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface p-5 shadow-card"
+              className={cn(
+                'flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface p-5 shadow-card',
+                item.id === focusId && highlighted && 'ring-2 ring-primary',
+              )}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
