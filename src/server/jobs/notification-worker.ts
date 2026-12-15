@@ -14,6 +14,7 @@ import { purgeExpiredAuth } from '../services/auth-cleanup';
 import { purgeFailedNotificationIntents } from '../services/notification-intent-cleanup';
 import { detachOldEvents } from '../services/event';
 import { expireJobPostings } from '../services/job-postings';
+import { notifyInterestedJobPostings } from '../repositories/job-postings';
 import { runDailyPoints } from '../services/points';
 import { runSuspicionScan } from '../services/points-scan';
 import { scheduleFeedbackPrompts } from './feedback-task';
@@ -68,6 +69,7 @@ export async function createNotificationRuntime() {
     'points.suspicionScan': () => runSuspicionScan({ db: getDb() }),
     // İlanlar (P2-04): son başvuru günü geçen ilanı kapat (günlük, İstanbul; idempotent).
     'postings.expire': () => expireJobPostings({ db: getDb() }),
+    'postings.interest': () => notifyInterestedJobPostings(getDb()),
     'applications.remind': () => scheduleApplicationWindows(getDb()),
     'monthly.digest': () => scheduleMonthlyDigests(getDb()),
     'awards.freeze': () => freezeDueAwardCycles(getDb()),
@@ -93,16 +95,18 @@ export async function createNotificationRuntime() {
               ? '0 9 1 * *'
               : name === 'messages.remind'
                 ? '*/10 * * * *'
-                : [
-                      'linkedin.purge',
-                      'notification.relay',
-                      'appointment.feedback',
-                      'havuz.publish',
-                      'cvReview.expire',
-                      'awards.freeze',
-                    ].includes(name)
-                  ? '* * * * *'
-                  : '0 3 * * *',
+                : name === 'postings.interest'
+                  ? '*/5 * * * *'
+                  : [
+                        'linkedin.purge',
+                        'notification.relay',
+                        'appointment.feedback',
+                        'havuz.publish',
+                        'cvReview.expire',
+                        'awards.freeze',
+                      ].includes(name)
+                    ? '* * * * *'
+                    : '0 3 * * *',
         {},
         { tz: 'Europe/Istanbul', missed: 'once' },
       );

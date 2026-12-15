@@ -17,6 +17,7 @@ export const NOTIFICATION_TYPES = [
   'JOB_POSTING',
   'REFERRAL',
   'JOB_MATCH',
+  'JOB_POSTING_INTEREST',
   'APPLICATION_WINDOW',
   'MONTHLY_DIGEST',
   'MESSAGE_REQUEST',
@@ -42,6 +43,7 @@ export const NOTIFICATION_CATALOG = {
   JOB_POSTING: { mandatory: false, defaultEnabled: true },
   REFERRAL: { mandatory: false, defaultEnabled: true },
   JOB_MATCH: { mandatory: false, defaultEnabled: false },
+  JOB_POSTING_INTEREST: { mandatory: false, defaultEnabled: true },
   APPLICATION_WINDOW: { mandatory: false, defaultEnabled: true },
   MONTHLY_DIGEST: { mandatory: false, defaultEnabled: true },
   MESSAGE_REQUEST: { mandatory: false, defaultEnabled: true },
@@ -61,7 +63,16 @@ export function notificationEnabled(type: NotificationType, stored?: boolean | n
 export const NOTIFICATION_GROUPS = [
   { id: 'mentoring', types: ['APPOINTMENT', 'CV_REVIEW', 'FAQ', 'REFERRAL'] },
   { id: 'messages', types: ['MESSAGE_REQUEST', 'MESSAGE_REMINDER', 'CONTACT_REQUEST'] },
-  { id: 'jobs', types: ['JOB_MATCH', 'APPLICATION_WINDOW', 'JOB_POSTING', 'MONTHLY_DIGEST'] },
+  {
+    id: 'jobs',
+    types: [
+      'JOB_POSTING_INTEREST',
+      'JOB_MATCH',
+      'APPLICATION_WINDOW',
+      'JOB_POSTING',
+      'MONTHLY_DIGEST',
+    ],
+  },
   {
     id: 'profile',
     types: [

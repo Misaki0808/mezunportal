@@ -46,7 +46,12 @@ import {
 } from './job-posting-moderation';
 import { previewJobPostingContact, requestJobPostingContact } from './job-posting-contact';
 import { awardForJobPosting, runPointBackfill } from './points';
-import { searchJobPostingRows, visibleJobPostingIds } from '../repositories/job-postings';
+import {
+  notifyInterestedJobPostings,
+  searchJobPostingRows,
+  visibleJobPostingIds,
+} from '../repositories/job-postings';
+import { listMyInbox } from './inbox';
 
 const db = createTestPrisma();
 afterAll(() => db.$disconnect());
@@ -2010,6 +2015,99 @@ describe('postings.expire', () => {
       expired: expect.any(Number),
     });
     expect((await db.jobPosting.findUniqueOrThrow({ where: { id } })).status).toBe('EXPIRED');
+  });
+});
+
+describe('ilgilenilen ilan bildirimi', () => {
+  const kind = 'jobPostingInterest';
+  const anInterest = (requesterId: string, postingId: string, ownerId: string) =>
+    db.contactRequest.create({
+      data: {
+        requesterId,
+        targetId: ownerId,
+        jobPostingId: postingId,
+        source: 'JOB_POSTING',
+        sourceTitle: 'İlan',
+        sourceOrganization: 'Kurum',
+        fields: ['EMAIL'],
+        createdAt: NOW,
+      },
+    });
+
+  it('iki gün kala ve kapanınca yalnız ilgili etkin üyeye gider, aynı gün tek satır gösterir', async () => {
+    const w = await world();
+    const due = await published(w, w.alumni, {
+      deadlineOn: '2030-06-22',
+      applyMethod: 'CONTACT_REQUEST',
+      applyUrl: null,
+    });
+    const closed = await published(w);
+    const later = await published(w, w.alumni, { deadlineOn: '2030-06-23' });
+    const expiry = await published(w, w.alumni, { deadlineOn: '2030-06-20' });
+    const off = await w.make('STUDENT', 'Bildirimi kapatan');
+    const unrelated = await w.make('STUDENT', 'İlgisiz öğrenci');
+    for (const [userId, postingId] of [
+      [w.student, due],
+      [w.student, closed],
+      [w.student, later],
+      [w.student, expiry],
+      [off, due],
+    ] as const) {
+      await setSavedJobPosting(deps, userId, { postingId, saved: true });
+    }
+    await db.savedJobPosting.createMany({
+      data: [
+        { userId: w.foreignStudent, jobPostingId: due, createdAt: NOW },
+        { userId: w.unverified, jobPostingId: due, createdAt: NOW },
+      ],
+    });
+    await db.notificationPreference.create({
+      data: { userId: off, type: 'JOB_POSTING_INTEREST', enabled: false },
+    });
+    await anInterest(w.student, due, w.alumni);
+    await anInterest(w.otherStudent, due, w.alumni);
+    await closeJobPosting(deps, w.alumni, { postingId: closed });
+
+    await Promise.all([notifyInterestedJobPostings(db, NOW), notifyInterestedJobPostings(db, NOW)]);
+    const inbox = await listMyInbox({ db }, w.student);
+    expect(inbox.unread).toBe(1);
+    const own = inbox.groups.filter((row) => row.kind === kind);
+    expect(own).toHaveLength(1);
+    expect(own[0]).toMatchObject({ count: 2, jobPostingInterest: { deadline: 1, closed: 1 } });
+    expect((await listMyInbox({ db }, w.otherStudent)).groups).toContainEqual(
+      expect.objectContaining({ kind, count: 1, jobPostingInterest: { deadline: 1, closed: 0 } }),
+    );
+    expect(
+      await db.inAppNotification.count({
+        where: { kind, userId: { in: [off, unrelated, w.unverified, w.foreignStudent] } },
+      }),
+    ).toBe(0);
+
+    const midnight = new Date('2030-06-20T21:00:00.000Z');
+    await expireJobPostings({ db: dbForJobIds([expiry]), now: () => midnight });
+    await notifyInterestedJobPostings(db, midnight);
+    await expect(notifyInterestedJobPostings(db, midnight)).resolves.toBe(0);
+    expect(
+      await db.inAppNotification.count({
+        where: { kind, userId: w.student, refId: `closed:${expiry}` },
+      }),
+    ).toBe(1);
+    expect(
+      (await listMyInbox({ db }, w.student)).groups.filter((row) => row.kind === kind),
+    ).toHaveLength(2);
+  });
+
+  it('kayıt kaldırılmışsa veya ilan moderasyonda kaldıysa bildirim oluşmaz', async () => {
+    const w = await world();
+    const due = await published(w, w.alumni, { deadlineOn: '2030-06-22' });
+    const pending = await submitted(w, w.alumni, { deadlineOn: '2030-06-22' });
+    await setSavedJobPosting(deps, w.student, { postingId: due, saved: true });
+    await setSavedJobPosting(deps, w.student, { postingId: due, saved: false });
+    await db.savedJobPosting.create({
+      data: { userId: w.student, jobPostingId: pending, createdAt: NOW },
+    });
+    await notifyInterestedJobPostings(db, NOW);
+    expect(await db.inAppNotification.count({ where: { kind, userId: w.student } })).toBe(0);
   });
 });
 

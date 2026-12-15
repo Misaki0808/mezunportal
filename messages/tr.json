@@ -2747,6 +2747,10 @@
         "label": "Sana uyan yeni ilanlar",
         "description": "Profil etiketlerine uyan yeni ilanlar için bildirim kutunda satır ve günde en çok bir e-posta. Kendiliğinden kapalı gelir; istersen aç."
       },
+      "JOB_POSTING_INTEREST": {
+        "label": "Kaydettiğin ilanlar",
+        "description": "Kaydettiğin veya iletişim talebi gönderdiğin ilanlarda son başvuru yaklaşınca ya da ilan kapanınca bildirim kutunda haber ver."
+      },
       "APPLICATION_WINDOW": {
         "label": "Başvuru dönemi hatırlatmaları",
         "description": "Takip ettiğin şirket veya sektörün başvuru dönemleri başladığında haber ver."
@@ -4359,10 +4363,16 @@
       "labelMany": "Bildirimler, 99’dan fazla okunmamış",
       "overflow": "99+"
     },
+    "postingInterestDeadline": "İlgilendiğin {count} ilanın son başvurusuna 2 gün kaldı.",
+    "postingInterestClosed": "İlgilendiğin {count} ilan kapandı.",
     "kinds": {
       "jobMatchPosting": {
         "one": "Profiline uyan yeni bir ilan var.",
         "many": "Profiline uyan {count} yeni ilan var."
+      },
+      "jobPostingInterest": {
+        "one": "İlgilendiğin bir ilanda güncelleme var.",
+        "many": "İlgilendiğin ilanlarda {count} güncelleme var."
       },
       "jobPostingPublished": {
         "one": "İlanın yayında.",

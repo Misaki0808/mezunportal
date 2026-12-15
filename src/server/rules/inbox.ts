@@ -1,4 +1,9 @@
-import { INBOX_KIND_IDS, type InboxKindId } from '@/contracts/inbox';
+import {
+  INBOX_KIND_IDS,
+  JOB_POSTING_INTEREST_INBOX_KIND,
+  type InboxGroupView,
+  type InboxKindId,
+} from '@/contracts/inbox';
 
 import { istanbulDay } from './jobPosting';
 
@@ -19,6 +24,7 @@ type KindDefinition = {
   list: string;
 };
 const encode = (value: string) => encodeURIComponent(value);
+const savedPostingsList = '/ilanlar?kaydedilen=1';
 
 function appointment(): KindDefinition {
   return {
@@ -30,6 +36,14 @@ function appointment(): KindDefinition {
 
 export const INBOX_KINDS = {
   jobMatchPosting: { category: 'job', list: '/ilanlar', item: (id) => `/ilanlar/${encode(id)}` },
+  [JOB_POSTING_INTEREST_INBOX_KIND]: {
+    category: 'job',
+    list: savedPostingsList,
+    item: (ref) =>
+      ref.startsWith('deadline:')
+        ? `/ilanlar/${encode(ref.slice('deadline:'.length))}`
+        : savedPostingsList,
+  },
   jobPostingPublished: { category: 'job', list: '/ilanlarim' },
   jobPostingRejected: { category: 'job', list: '/ilanlarim' },
   jobPostingExpired: { category: 'job', list: '/ilanlarim' },
@@ -90,6 +104,7 @@ export type InboxGroup = {
   /** İstanbul takvim günü (`YYYY-MM-DD`). */
   day: string;
   count: number;
+  jobPostingInterest?: InboxGroupView['jobPostingInterest'];
   unread: number;
   /** Okundu işaretlemede kullanılan kayıt kimlikleri (sahiplik sunucuda yeniden denetlenir). */
   ids: string[];
@@ -128,9 +143,18 @@ export function groupInbox(items: readonly InboxItemRow[]): InboxGroup[] {
     });
   }
   const refs = new Map(items.map((item) => [item.id, item.refId]));
-  return [...groups.values()].map((group) => ({
-    ...group,
-    // Tek bildirimde kendi kaydına bağlanır; toplanmış satırda liste sayfasına.
-    href: inboxHref(group.kind, refs.get(group.ids[0]!) ?? '', group.count),
-  }));
+  return [...groups.values()].map((group) => {
+    const href = inboxHref(group.kind, refs.get(group.ids[0]!) ?? '', group.count);
+    if (group.kind !== JOB_POSTING_INTEREST_INBOX_KIND) return { ...group, href };
+    const closed = new Set<string>();
+    const deadline = new Set<string>();
+    for (const id of group.ids) {
+      const [kind, postingId] = (refs.get(id) ?? '').split(':');
+      if (!postingId) continue;
+      if (kind === 'closed') closed.add(postingId);
+      else if (kind === 'deadline') deadline.add(postingId);
+    }
+    for (const id of closed) deadline.delete(id);
+    return { ...group, href, jobPostingInterest: { closed: closed.size, deadline: deadline.size } };
+  });
 }

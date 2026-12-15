@@ -82,6 +82,16 @@ describe('günlük bakım işlerinin kaydı', () => {
       { tz: 'Europe/Istanbul', missed: 'once' },
     );
   });
+  it('ilgilenilen ilan olaylarını İstanbul saatinde beş dakikada bir kontrol eder', async () => {
+    await createNotificationRuntime();
+    expect(mocks.createQueue).toHaveBeenCalledWith('postings.interest', expect.any(Object));
+    expect(mocks.schedule).toHaveBeenCalledWith(
+      'postings.interest',
+      '*/5 * * * *',
+      {},
+      { tz: 'Europe/Istanbul', missed: 'once' },
+    );
+  });
   it('ödül listesi dondurma işini her dakika zamanlar', async () => {
     await createNotificationRuntime();
     expect(mocks.schedule).toHaveBeenCalledWith(

@@ -1,10 +1,13 @@
 import 'server-only';
 
+import { JOB_POSTING_INTEREST_INBOX_KIND } from '@/contracts/inbox';
+import { notificationEnabled } from '@/contracts/notifications';
+import { CURRENT_CONSENT_VERSIONS, REQUIRED_CONSENT_DOCUMENTS } from '@/contracts/privacy';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 
 import { FUZZY_MIN_LENGTH, WORD_SIMILARITY_THRESHOLD, tokensOf } from './search';
 import { turkishCollate } from './turkish-collation';
-import { istanbulDay } from '../rules/jobPosting';
+import { addDays, istanbulDay } from '../rules/jobPosting';
 import { COMPANY_BLOCKED_EMAIL_DOMAINS } from '../rules/company-account';
 
 /**
@@ -104,6 +107,73 @@ export async function visibleJobPostingIds(
   return rows.map((row) => row.id);
 }
 
+/**
+ * İlan olayları yalnız kaydetmiş veya ilan üzerinden iletişim talebi açmış etkin üyeye gider.
+ * Tür ve olay kimliği benzersizdir. Aynı İstanbul günündeki olayları ortak kutu tek satırda toplar.
+ */
+export async function notifyInterestedJobPostings(
+  db: Pick<PrismaClient, '$executeRaw'>,
+  now: Date = new Date(),
+): Promise<number> {
+  const today = istanbulDay(now);
+  const due = addDays(today, 2);
+  const recent = new Date(now.getTime() - 86_400_000);
+  const kind = JOB_POSTING_INTEREST_INBOX_KIND;
+  const preference = 'JOB_POSTING_INTEREST';
+  const open = Prisma.join(visiblePostingWhere(today, now), ' AND ');
+  const consent = Prisma.join(
+    REQUIRED_CONSENT_DOCUMENTS.map(
+      (document) => Prisma.sql`(
+    SELECT c."granted" AND c."version" = ${CURRENT_CONSENT_VERSIONS[document]}
+    FROM "Consent" c
+    WHERE c."userId" = u."id" AND c."documentType" = ${document}::"ConsentDocument"
+    ORDER BY c."createdAt" DESC, c."granted" ASC, c."id" DESC
+    LIMIT 1
+  ) IS TRUE`,
+    ),
+    ' AND ',
+  );
+
+  return db.$executeRaw`
+    WITH events AS (
+      SELECT i."id", f."universityId", 'deadline:' || i."id" AS "refId", ${now}::timestamp AS "at"
+      ${FROM}
+      WHERE i."deadlineOn" = ${due}::date AND ${open}
+      UNION ALL
+      SELECT i."id", f."universityId", 'closed:' || i."id", i."endedAt"
+      ${FROM}
+      WHERE i."status" IN ('CLOSED', 'EXPIRED') AND i."publishedAt" IS NOT NULL
+        AND i."endedAt" > ${recent} AND i."endedAt" <= ${now}
+    ), interested AS (
+      SELECT s."userId", e."universityId", e."refId", e."at"
+      FROM events e JOIN "SavedJobPosting" s ON s."jobPostingId" = e."id" AND s."createdAt" <= e."at"
+      UNION
+      SELECT r."requesterId", e."universityId", e."refId", e."at"
+      FROM events e JOIN "ContactRequest" r ON r."jobPostingId" = e."id" AND r."createdAt" <= e."at"
+      WHERE r."source" = 'JOB_POSTING' AND r."requesterCompanyId" IS NULL
+    )
+    INSERT INTO "InAppNotification" ("id", "userId", "kind", "refId", "key", "createdAt")
+    SELECT gen_random_uuid()::text, u."id", ${kind}, i."refId",
+      ${kind} || ':' || i."refId" || ':' || u."id", i."at"
+    FROM interested i
+    JOIN "User" u ON u."id" = i."userId"
+    LEFT JOIN "NotificationPreference" p
+      ON p."userId" = u."id" AND p."type" = ${preference}::"NotificationType"
+    WHERE u."deletedAt" IS NULL
+      AND (NOT u."banned" OR u."banExpires" <= ${now})
+      AND COALESCE(p."enabled", ${notificationEnabled(preference)})
+      AND EXISTS (
+        SELECT 1 FROM "Membership" m
+        JOIN "Department" d ON d."id" = m."departmentId"
+        JOIN "Faculty" f ON f."id" = d."facultyId"
+        WHERE m."userId" = u."id" AND m."endedAt" IS NULL
+          AND m."verificationStatus" = 'VERIFIED' AND f."universityId" = i."universityId"
+      )
+      AND ${consent}
+    ORDER BY u."id"
+    FOR SHARE OF u
+    ON CONFLICT ("key") DO NOTHING`;
+}
 function visible(universityIds: readonly string[], today: string, now: Date): Prisma.Sql[] {
   return [
     ...visiblePostingWhere(today, now),

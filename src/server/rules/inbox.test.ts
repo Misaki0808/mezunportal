@@ -204,3 +204,17 @@ describe('groupInbox: aynı tür + aynı İstanbul günü tek satır', () => {
     );
   });
 });
+
+it('aynı ilanın hatırlatması ve kapanışı aynı gün tek satırda son durumu gösterir', () => {
+  const at = new Date('2030-06-20T09:00:00Z');
+  const group = groupInbox([
+    { id: 'a', kind: 'jobPostingInterest', refId: 'closed:p1', createdAt: at, readAt: null },
+    { id: 'b', kind: 'jobPostingInterest', refId: 'deadline:p1', createdAt: at, readAt: null },
+    { id: 'c', kind: 'jobPostingInterest', refId: 'deadline:p2', createdAt: at, readAt: null },
+  ]);
+  expect(group).toHaveLength(1);
+  expect(group[0]).toMatchObject({
+    ids: ['a', 'b', 'c'],
+    jobPostingInterest: { deadline: 1, closed: 1 },
+  });
+});

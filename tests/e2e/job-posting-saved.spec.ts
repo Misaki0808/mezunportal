@@ -50,6 +50,7 @@ test('679 · ilanı listeden tek tıkla kaydet, Kaydettiklerim’i gör, ayrınt
   const listing = `/ilanlar?${params}`;
   await page.goto(listing);
   const savedTab = page.getByRole('link', { name: 'Kaydettiklerim' });
+  const viewerId = seedUserId('student');
   await expect(savedTab).toBeInViewport({ ratio: 1 });
   expect((await savedTab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await savedTab.click();
@@ -68,7 +69,7 @@ test('679 · ilanı listeden tek tıkla kaydet, Kaydettiklerim’i gör, ayrınt
   await capture(page, info.project.name, 'kart');
   const savedCount = () =>
     db.savedJobPosting.count({
-      where: { userId: seedUserId('student'), jobPostingId: posting.id },
+      where: { userId: viewerId, jobPostingId: posting.id },
     });
   await page.setViewportSize({ width: 360, height: 780 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
@@ -92,4 +93,29 @@ test('679 · ilanı listeden tek tıkla kaydet, Kaydettiklerim’i gör, ayrınt
   await page.getByRole('link', { name: 'İlanlara dön' }).click();
   await expect(page).toHaveURL(/\/ilanlar\?kaydedilen=1$/);
   await expect(page.getByText('Henüz kaydettiğin ilan yok')).toBeVisible();
+
+  // İşin olay oluşturması DB testinde doğrulanır. Burada gerçek kutu ve tercih ekranı çizilir.
+  const kind = 'jobPostingInterest';
+  await db.inAppNotification.deleteMany({ where: { userId: viewerId, kind } });
+  try {
+    await db.inAppNotification.createMany({
+      data: [`deadline:${posting.id}`, 'closed:onceki-ilan'].map((refId) => ({
+        userId: viewerId,
+        kind,
+        refId,
+        key: `${kind}:${refId}:${viewerId}`,
+      })),
+    });
+    await page.goto('/bildirimler');
+    const group = page.getByRole('link', {
+      name: /İlgilendiğin 1 ilanın son başvurusuna 2 gün kaldı\. İlgilendiğin 1 ilan kapandı\./,
+    });
+    await expect(group).toHaveCount(1);
+    await expect(group).toBeVisible();
+    await capture(page, info.project.name, 'bildirim');
+    await page.goto('/hesap/bildirimler');
+    await expect(page.getByRole('switch', { name: 'Kaydettiğin ilanlar' })).toBeChecked();
+  } finally {
+    await db.inAppNotification.deleteMany({ where: { userId: viewerId, kind } });
+  }
 });

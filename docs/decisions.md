@@ -1659,3 +1659,12 @@ takvim denemeleri sıfırlanır. İki tarafın güncel son aktarım kararı etki
 bağlantı veya takvim etkinliği bulunmamalı. Süpürme bağlantıyı kaydedip danışana mevcut
 bağlantı bildirimini gönderir. Danışan ayrıntıda otomatik hazırlık veya mentorun ekleyeceği
 bağlantı durumunu görür.
+
+## 2026-12-15 · İlgilenilen ilanların son başvurusu ve kapanışı (kart 679)
+
+Kaydetme, kişiye özel bir liste ve açık ilgi işareti sağlar. İlanı kaydeden veya ilan üzerinden iletişim talebi
+gönderen üye, son başvuruya iki İstanbul günü kala ve ilan kapandığında ya da süresi dolduğunda kutuda bildirim
+görür. Bu ilgi açıkça belirtildiği için “Kaydettiğin ilanlar” tercihi varsayılan açıktır. Genel ilan eşleşmesi
+tercihi ayrı kalır. Beş dakikalık görev olayları tekrar etmeyecek şekilde kaydeder. İki olay türü aynı İstanbul
+gününde tek satırda görünür. Kapanıştan sonra Kaydettiklerim
+yalnız hâlâ görüntülenebilen ilanları gösterir.
