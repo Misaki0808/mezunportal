@@ -19,9 +19,12 @@ export const INBOX_CATEGORIES = [
   'calendar',
 ] as const;
 
+export const JOB_POSTING_INTEREST_INBOX_KIND = 'jobPostingInterest' as const;
+
 /** Bildirim türleri (kapalı liste). Katalog (`server/rules/inbox`) ve metinler (`inbox.kinds.<tür>`) bu listeyle birebir eşleşir. */
 export const INBOX_KIND_IDS = [
   'jobMatchPosting',
+  JOB_POSTING_INTEREST_INBOX_KIND,
   'jobPostingPublished',
   'jobPostingRejected',
   'jobPostingExpired',
@@ -61,6 +64,10 @@ export const inboxGroupSchema = z
     /** İstanbul takvim günü (`YYYY-MM-DD`). */
     day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     count: z.number().int().min(1),
+    jobPostingInterest: z
+      .object({ deadline: z.number().int().nonnegative(), closed: z.number().int().nonnegative() })
+      .strict()
+      .optional(),
     unread: z.number().int().min(0),
     /** Okundu işaretlemede kullanılacak kayıt kimlikleri. */
     ids: z.array(z.string().min(1)).min(1),

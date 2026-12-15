@@ -192,6 +192,15 @@ export function InboxList({ initial, today }: { initial: InboxPage; today: strin
                   .map((group) => {
                     const { icon, tone } = CATEGORY[group.category];
                     const unreadGroup = group.unread > 0;
+                    const interest = group.jobPostingInterest;
+                    const interestMessages = [
+                      interest?.deadline
+                        ? t('postingInterestDeadline', { count: interest.deadline })
+                        : '',
+                      interest?.closed
+                        ? t('postingInterestClosed', { count: interest.closed })
+                        : '',
+                    ].filter(Boolean);
                     return (
                       <li key={group.key}>
                         <Link
@@ -209,9 +218,11 @@ export function InboxList({ initial, today }: { initial: InboxPage; today: strin
                               unreadGroup ? 'font-semibold text-fg' : 'text-fg-muted',
                             )}
                           >
-                            {t(`kinds.${group.kind}.${group.count === 1 ? 'one' : 'many'}`, {
-                              count: group.count,
-                            })}
+                            {interestMessages.length
+                              ? interestMessages.join(' ')
+                              : t(`kinds.${group.kind}.${group.count === 1 ? 'one' : 'many'}`, {
+                                  count: group.count,
+                                })}
                             {/* Aynı metinli satırlar (farklı günlerde tek ilan) ekran okuyucuda gün bilgisiyle ayrışır. */}
                             <span className="sr-only">, {label}</span>
                           </span>

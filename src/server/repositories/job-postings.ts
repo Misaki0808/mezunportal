@@ -1,10 +1,13 @@
 import 'server-only';
 
+import { JOB_POSTING_INTEREST_INBOX_KIND } from '@/contracts/inbox';
+import { notificationEnabled } from '@/contracts/notifications';
+import { CURRENT_CONSENT_VERSIONS, REQUIRED_CONSENT_DOCUMENTS } from '@/contracts/privacy';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 
 import { FUZZY_MIN_LENGTH, WORD_SIMILARITY_THRESHOLD, tokensOf } from './search';
 import { turkishCollate } from './turkish-collation';
-import { istanbulDay } from '../rules/jobPosting';
+import { addDays, istanbulDay } from '../rules/jobPosting';
 import { COMPANY_BLOCKED_EMAIL_DOMAINS } from '../rules/company-account';
 
 /**
@@ -59,6 +62,12 @@ function visiblePostingWhere(today: string, now: Date): Prisma.Sql[] {
   return [
     Prisma.sql`i."status" = 'PUBLISHED'`,
     Prisma.sql`i."deadlineOn" >= ${today}::date`,
+    ...eligiblePostingWhere(now),
+  ];
+}
+
+function eligiblePostingWhere(now: Date): Prisma.Sql[] {
+  return [
     // P2-14 (performans): ilişkili EXISTS/skaler alt sorgular yerine KÜME üyeliği. Anlamları aynıdır; fark, planlayıcının her ilan için
     // iç içe döngü kurmak yerine bir kez karma (hash) yarı birleştirme yapabilmesidir (1.000 yayında ilanda 1,2 sn → onlarca ms).
     Prisma.sql`i."authorId" IN (SELECT u."id" FROM "User" u WHERE u."deletedAt" IS NULL
@@ -104,6 +113,73 @@ export async function visibleJobPostingIds(
   return rows.map((row) => row.id);
 }
 
+/**
+ * İlan olayları yalnız kaydetmiş veya ilan üzerinden iletişim talebi açmış etkin üyeye gider.
+ * Tür ve olay kimliği benzersizdir. Aynı İstanbul günündeki olayları ortak kutu tek satırda toplar.
+ */
+export async function notifyInterestedJobPostings(
+  db: Pick<PrismaClient, '$executeRaw'>,
+  now: Date = new Date(),
+): Promise<number> {
+  const today = istanbulDay(now);
+  const due = addDays(today, 2);
+  const recent = new Date(now.getTime() - 86_400_000);
+  const kind = JOB_POSTING_INTEREST_INBOX_KIND;
+  const preference = 'JOB_POSTING_INTEREST';
+  const open = Prisma.join(visiblePostingWhere(today, now), ' AND ');
+  const consent = Prisma.join(
+    REQUIRED_CONSENT_DOCUMENTS.map(
+      (document) => Prisma.sql`(
+    SELECT c."granted" AND c."version" = ${CURRENT_CONSENT_VERSIONS[document]}
+    FROM "Consent" c
+    WHERE c."userId" = u."id" AND c."documentType" = ${document}::"ConsentDocument"
+    ORDER BY c."createdAt" DESC, c."granted" ASC, c."id" DESC
+    LIMIT 1
+  ) IS TRUE`,
+    ),
+    ' AND ',
+  );
+
+  return db.$executeRaw`
+    WITH events AS (
+      SELECT i."id", f."universityId", 'deadline:' || i."id" AS "refId", ${now}::timestamp AS "at"
+      ${FROM}
+      WHERE i."deadlineOn" = ${due}::date AND ${open}
+      UNION ALL
+      SELECT i."id", f."universityId", 'closed:' || i."id", i."endedAt"
+      ${FROM}
+      WHERE i."status" IN ('CLOSED', 'EXPIRED') AND i."publishedAt" IS NOT NULL
+        AND i."endedAt" > ${recent} AND i."endedAt" <= ${now}
+    ), interested AS (
+      SELECT s."userId", e."universityId", e."refId", e."at"
+      FROM events e JOIN "SavedJobPosting" s ON s."jobPostingId" = e."id" AND s."createdAt" <= e."at"
+      UNION
+      SELECT r."requesterId", e."universityId", e."refId", e."at"
+      FROM events e JOIN "ContactRequest" r ON r."jobPostingId" = e."id" AND r."createdAt" <= e."at"
+      WHERE r."source" = 'JOB_POSTING' AND r."requesterCompanyId" IS NULL
+    )
+    INSERT INTO "InAppNotification" ("id", "userId", "kind", "refId", "key", "createdAt")
+    SELECT gen_random_uuid()::text, u."id", ${kind}, i."refId",
+      ${kind} || ':' || i."refId" || ':' || u."id", i."at"
+    FROM interested i
+    JOIN "User" u ON u."id" = i."userId"
+    LEFT JOIN "NotificationPreference" p
+      ON p."userId" = u."id" AND p."type" = ${preference}::"NotificationType"
+    WHERE u."deletedAt" IS NULL
+      AND (NOT u."banned" OR u."banExpires" <= ${now})
+      AND COALESCE(p."enabled", ${notificationEnabled(preference)})
+      AND EXISTS (
+        SELECT 1 FROM "Membership" m
+        JOIN "Department" d ON d."id" = m."departmentId"
+        JOIN "Faculty" f ON f."id" = d."facultyId"
+        WHERE m."userId" = u."id" AND m."endedAt" IS NULL
+          AND m."verificationStatus" = 'VERIFIED' AND f."universityId" = i."universityId"
+      )
+      AND ${consent}
+    ORDER BY u."id"
+    FOR SHARE OF u
+    ON CONFLICT ("key") DO NOTHING`;
+}
 function visible(universityIds: readonly string[], today: string, now: Date): Prisma.Sql[] {
   return [
     ...visiblePostingWhere(today, now),
@@ -255,10 +331,70 @@ export async function searchJobPostingRows(
   });
 }
 
+export async function listSavedJobPostingRows(
+  db: Pick<PrismaClient, '$queryRaw'>,
+  input: {
+    userId: string;
+    universityIds: readonly string[];
+    today: string;
+    now: Date;
+    page: number;
+    pageSize: number;
+    focusId?: string;
+  },
+): Promise<{ rows: (JobPostingRow & { closedOn: string | null })[]; total: number; page: number }> {
+  const { userId, universityIds, today, now, page, pageSize, focusId } = input;
+  if (!universityIds.length) return { rows: [], total: 0, page };
+  const from = Prisma.sql`${FROM} JOIN "SavedJobPosting" s
+    ON s."jobPostingId" = i."id" AND s."userId" = ${userId}`;
+  const where = Prisma.join(
+    [
+      Prisma.sql`f."universityId" = ANY(${[...universityIds]}::text[])`,
+      Prisma.sql`i."status" IN ('PUBLISHED', 'CLOSED', 'EXPIRED') AND i."publishedAt" IS NOT NULL`,
+      ...eligiblePostingWhere(now),
+    ],
+    ' AND ',
+  );
+  const order = Prisma.sql`"closedOn" IS NOT NULL, "createdAt" DESC, "id" ASC`;
+  // İşçi henüz EXPIRED yazmadıysa ilan İstanbul'da son başvuru gününün bitiminde kapanmış sayılır.
+  const closedOn = Prisma.sql`CASE
+    WHEN i."endedAt" IS NOT NULL THEN to_char(i."endedAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD')
+    WHEN i."deadlineOn" < ${today}::date THEN to_char(i."deadlineOn" + 1, 'YYYY-MM-DD')
+  END`;
+  const pageNumber = focusId
+    ? Prisma.sql`COALESCE((
+        SELECT ("position" - 1) / ${pageSize} + 1
+        FROM (SELECT "id", "closedOn", row_number() OVER (ORDER BY ${order}) AS "position"
+              FROM eligible) ranked
+        WHERE "id" = ${focusId} AND "closedOn" IS NOT NULL
+      ), ${page}::bigint)`
+    : Prisma.sql`${page}::bigint`;
+  const rows = await db.$queryRaw<
+    (JobPostingRow & { closedOn: string | null; total: bigint; page: bigint })[]
+  >`
+    WITH eligible AS (
+      SELECT i."id", s."createdAt", ${closedOn} AS "closedOn" ${from} WHERE ${where}
+    ), location AS (SELECT ${pageNumber} AS "page"),
+    hits AS (
+      SELECT eligible.*, count(*) OVER () AS "total"
+      FROM eligible ORDER BY ${order}
+      LIMIT ${pageSize} OFFSET (((SELECT "page" FROM location) - 1) * ${pageSize})
+    )
+    SELECT ${CARD_COLUMNS}, hits."closedOn", hits."total", location."page"
+    FROM hits JOIN "JobPosting" i ON i."id" = hits."id" CROSS JOIN location
+    ORDER BY hits."closedOn" IS NOT NULL, hits."createdAt" DESC, hits."id" ASC`;
+  if (rows[0]) return { rows, total: Number(rows[0].total), page: Number(rows[0].page) };
+  if (page === 1) return { rows: [], total: 0, page };
+  const count = await db.$queryRaw<
+    { total: bigint }[]
+  >`SELECT count(*) AS "total" ${from} WHERE ${where}`;
+  return { rows: [], total: Number(count[0]?.total ?? 0), page };
+}
+
 /** Bir ilanı okuyucu görünürlüğüyle getirir (kapsam dışı, yayında olmayan ya da süresi dolmuş → `null`; varlık sızmaz). */
 export async function findJobPostingRow(
   db: Pick<PrismaClient, '$queryRaw'>,
-  input: { universityIds: readonly string[]; today: string; now: Date; id: string },
+  input: { universityIds: readonly string[]; today: string; now: Date; id: string; lock?: boolean },
 ): Promise<JobPostingDetailRow | null> {
   if (input.universityIds.length === 0) return null;
   const where = Prisma.join(
@@ -266,7 +402,8 @@ export async function findJobPostingRow(
     ' AND ',
   );
   const rows = await db.$queryRaw<JobPostingDetailRow[]>(Prisma.sql`
-    SELECT ${CARD_COLUMNS}, i."description", i."applyUrl", i."authorId" ${FROM} WHERE ${where}`);
+    SELECT ${CARD_COLUMNS}, i."description", i."applyUrl", i."authorId" ${FROM} WHERE ${where}
+    ${input.lock ? Prisma.sql`FOR SHARE OF i` : Prisma.empty}`);
   return rows[0] ?? null;
 }
 

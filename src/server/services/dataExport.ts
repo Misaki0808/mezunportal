@@ -381,7 +381,14 @@ export async function buildDataExport(
   const contribution = await loadContributionExport(db, userId, iso);
   const faq = await loadFaqExport(db, userId, iso);
   const havuz = await loadHavuzExport(db, userId);
-  const jobPostings = await loadJobPostingExport(db, userId, iso);
+  const [jobPostings, savedJobPostings] = await Promise.all([
+    loadJobPostingExport(db, userId, iso),
+    db.savedJobPosting.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: 'asc' }, { jobPostingId: 'asc' }],
+      select: { jobPostingId: true, createdAt: true },
+    }),
+  ]);
   const [eventRegistrations, eventAttendances, eventsCreated, eventsReviewed] = await Promise.all([
     db.campusEventRegistration.findMany({
       where: { userId },
@@ -610,6 +617,10 @@ export async function buildDataExport(
     faq,
     havuz,
     jobPostings,
+    savedJobPostings: savedJobPostings.map(({ jobPostingId, createdAt }) => ({
+      jobPostingId,
+      createdAt: createdAt.toISOString(),
+    })),
     referrals: referrals.map(({ alumnusId, createdAt, ...row }) => ({
       ...row,
       role: alumnusId === userId ? ('ALUMNI' as const) : ('STUDENT' as const),

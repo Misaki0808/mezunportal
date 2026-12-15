@@ -35,6 +35,7 @@ export default async function DetailPage({
     targetDepartments,
     description,
     applyUrl,
+    saved,
   } = result.data;
   const contact =
     applyMethod === 'CONTACT_REQUEST'
@@ -67,6 +68,7 @@ export default async function DetailPage({
         targetDepartments,
         description,
         applyUrl,
+        saved,
       }}
     />
   );

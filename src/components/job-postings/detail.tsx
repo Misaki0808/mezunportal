@@ -10,6 +10,7 @@ import {
 } from '@/contracts/job-postings';
 import { BackLink, Badge, PageHeader, buttonClasses } from '@/components/ui';
 import { ReportPosting } from './report';
+import { SavePostingButton } from './save-posting-button';
 import { SharedBy } from './shared-by';
 
 export function PostingDetail({
@@ -50,10 +51,17 @@ export function PostingDetail({
         eyebrow={t('eyebrow')}
         title={posting.title}
         actions={
-          action || messageEntry ? (
+          action || messageEntry || posting.saved !== undefined ? (
             <div className="flex flex-wrap gap-2">
               {action}
               {messageEntry}
+              {posting.saved !== undefined && (
+                <SavePostingButton
+                  postingId={posting.id}
+                  title={posting.title}
+                  initialSaved={posting.saved}
+                />
+              )}
             </div>
           ) : undefined
         }

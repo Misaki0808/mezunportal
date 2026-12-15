@@ -284,6 +284,9 @@ export type SaveJobPostingDraftInput = z.input<typeof saveJobPostingDraftSchema>
 export const jobPostingIdSchema = z.object({ postingId }).strict();
 export type JobPostingIdInput = z.input<typeof jobPostingIdSchema>;
 
+export const setSavedJobPostingSchema = jobPostingIdSchema.extend({ saved: z.boolean() }).strict();
+export type SetSavedJobPostingInput = z.input<typeof setSavedJobPostingSchema>;
+
 const targetDepartmentSchema = z.object({ id: z.string(), name: z.string() }).strict();
 
 /** Yazarın kendi ilanı (içerik tam; durum, ret gerekçesi ve zamanlar). */
@@ -428,6 +431,8 @@ export const jobPostingCardSchema = z
     /** Dış bağlantılı (`URL`) ilanda bağlantının alan adı (`www.` olmadan); aksi halde `null`. Tam bağlantı yalnız ayrıntıdadır. */
     sourceHost: z.string().nullable(),
     matchTags: z.array(z.object({ slug: z.string(), label: z.string().nullable() })).optional(),
+    /** Yalnız oturum sahibinin kaydetme durumu. */
+    saved: z.boolean().optional(),
     targetDepartments: z.array(targetDepartmentSchema),
   })
   .strict();
@@ -447,6 +452,22 @@ export const jobPostingPageSchema = z
   })
   .strict();
 export type JobPostingPage = z.infer<typeof jobPostingPageSchema>;
+
+export const listSavedJobPostingsSchema = z
+  .object({ page: searchJobPostingsSchema.shape.page, focusId: postingId.optional() })
+  .strict();
+export type ListSavedJobPostingsInput = z.input<typeof listSavedJobPostingsSchema>;
+const savedJobPostingSchema = z.discriminatedUnion('closed', [
+  jobPostingCardSchema.extend({ closed: z.literal(false), saved: z.literal(true) }),
+  jobPostingCardSchema
+    .pick({ id: true, title: true, organizationName: true })
+    .extend({ closed: z.literal(true), closedOn: z.string() }),
+]);
+export type SavedJobPosting = z.infer<typeof savedJobPostingSchema>;
+export const savedJobPostingPageSchema = jobPostingPageSchema
+  .pick({ total: true, page: true, pageSize: true })
+  .extend({ items: z.array(savedJobPostingSchema), hasSavedPostings: z.boolean() });
+export type SavedJobPostingPage = z.infer<typeof savedJobPostingPageSchema>;
 
 /**
  * Süzgeç seçenekleri (ekran açılır listeleri için): arayanın üniversitesindeki YAYINDA ve süresi dolmamış ilanlarda geçen kurumlar,
@@ -659,6 +680,8 @@ export const JOB_POSTING_ACTION_ACCESS = {
   closeJobPosting: 'AUTHOR',
   listMyJobPostings: 'AUTHOR',
   searchJobPostings: 'VERIFIED_MEMBER',
+  setSavedJobPosting: 'VERIFIED_MEMBER',
+  listSavedJobPostings: 'VERIFIED_MEMBER',
   getJobPostingFilterOptions: 'VERIFIED_MEMBER',
   getJobPosting: 'VERIFIED_MEMBER',
   reportJobPosting: 'VERIFIED_MEMBER',
@@ -713,6 +736,8 @@ export const JOB_POSTING_ACTION_ERRORS = {
   ],
   listMyJobPostings: [...AUTH_ERRORS, 'VALIDATION_INVALID'],
   searchJobPostings: [...AUTH_ERRORS, 'VALIDATION_INVALID'],
+  setSavedJobPosting: [...AUTH_ERRORS, 'VALIDATION_INVALID', 'RESOURCE_NOT_FOUND'],
+  listSavedJobPostings: [...AUTH_ERRORS, 'VALIDATION_INVALID'],
   getJobPostingFilterOptions: [...AUTH_ERRORS],
   getJobPosting: [...AUTH_ERRORS, 'VALIDATION_INVALID', 'RESOURCE_NOT_FOUND'],
   reportJobPosting: [

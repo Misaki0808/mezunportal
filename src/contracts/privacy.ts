@@ -635,6 +635,9 @@ export const dataExportSchema = z.strictObject({
       })
       .strict(),
   ),
+  savedJobPostings: z
+    .array(z.object({ jobPostingId: z.string(), createdAt: z.string() }).strict())
+    .default([]),
   /** Referans beyanları: yalnız ilgili kişinin katıldığı kayıtlar. */
   referrals: z.array(
     z

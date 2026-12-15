@@ -20,6 +20,20 @@ export { addDays } from '@/server/rules/jobPosting';
 
 /** Sekme adresi parametresi (`/ilanlar?tur=kisisel`): paylaşılabilir; yoksa sunucu bölümü seçer. */
 export const SECTION_PARAM = { PERSONAL: 'kisisel', EXTERNAL: 'disaridan' } as const;
+export const SAVED_POSTINGS_PARAM = 'kaydedilen';
+
+export function savedPostingsQuery(page: number): string {
+  return `?${SAVED_POSTINGS_PARAM}=1${page > 1 ? `&page=${page}` : ''}`;
+}
+
+export function savedPostingsHref(page = 1): string {
+  return `/ilanlar${savedPostingsQuery(page)}`;
+}
+
+export function savedPostingPage(params: URLSearchParams): number | undefined {
+  if (params.get(SAVED_POSTINGS_PARAM) !== '1') return undefined;
+  return parseJobFilters(params).page ?? 1;
+}
 export function sectionFromParam(value: string | null): JobPostingSection | undefined {
   return value === SECTION_PARAM.PERSONAL
     ? 'PERSONAL'
@@ -57,7 +71,10 @@ export function postingReturnQuery(raw: PostingSearchParams = {}): string {
   for (const [key, value] of Object.entries(raw)) {
     if (typeof value === 'string') params.set(key, value);
   }
-  return postingListQuery(parseJobFilters(params));
+  const savedPage = savedPostingPage(params);
+  return savedPage === undefined
+    ? postingListQuery(parseJobFilters(params))
+    : savedPostingsQuery(savedPage);
 }
 
 /** Süzgeçleri koruyup yalnız bölümü değiştiren bağlantı (sayfa sıfırlanır). */

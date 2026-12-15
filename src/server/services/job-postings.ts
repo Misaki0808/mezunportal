@@ -3,6 +3,7 @@ import 'server-only';
 import {
   JOB_POSTING_AUTHOR_ROLES,
   JOB_POSTING_MAX_DAYS,
+  JOB_POSTING_PAGE_SIZE_DEFAULT,
   JOB_POSTING_SUBMIT_LIMIT,
   JOB_POSTING_SUBMIT_WINDOW_DAYS,
   JOB_POSTING_TARGETS_MAX,
@@ -19,6 +20,9 @@ import {
   jobPostingIdSchema,
   jobPostingPageSchema,
   listMyJobPostingsSchema,
+  listSavedJobPostingsSchema,
+  savedJobPostingPageSchema,
+  setSavedJobPostingSchema,
   myJobPostingPageSchema,
   myJobPostingViewSchema,
   reportJobPostingOutputSchema,
@@ -35,6 +39,9 @@ import {
   type JobPostingIdInput,
   type JobPostingPage,
   type ListMyJobPostingsInput,
+  type ListSavedJobPostingsInput,
+  type SavedJobPostingPage,
+  type SetSavedJobPostingInput,
   type MyJobPostingPage,
   type MyJobPostingView,
   type ReportJobPostingInput,
@@ -50,6 +57,7 @@ import { codedConflict, codedForbidden, codedNotFound, codedValidation } from '@
 import {
   findJobPostingRow,
   jobPostingFilterOptionRows,
+  listSavedJobPostingRows,
   searchJobPostingRows,
 } from '../repositories/job-postings';
 import { createPermissions } from '../permissions/guards';
@@ -545,17 +553,21 @@ export async function searchJobPostings(
     type: 'JOB_POSTING_SEARCH',
     props: { results: resultBucketOf(total) },
   });
-  const matchedTags = await sharedJobMatchTags(
-    deps.db,
-    userId,
-    rows.map((row) => row.id),
-    now,
-  );
+  const ids = rows.map((row) => row.id);
+  const [matchedTags, saved] = await Promise.all([
+    sharedJobMatchTags(deps.db, userId, ids, now),
+    deps.db.savedJobPosting.findMany({
+      where: { userId, jobPostingId: { in: ids } },
+      select: { jobPostingId: true },
+    }),
+  ]);
+  const savedIds = new Set(saved.map((row) => row.jobPostingId));
   return jobPostingPageSchema.parse({
     items: rows.map((row) =>
       jobPostingCardSchema.parse({
         ...toCard(row, today),
         matchTags: matchedTags.get(row.id) ?? [],
+        saved: savedIds.has(row.id),
       }),
     ),
     total,
@@ -563,6 +575,75 @@ export async function searchJobPostings(
     pageSize: parsed.pageSize,
     section,
     counts,
+  });
+}
+
+/** Oturum sahibinin açık kayıtları ve kapanan ilanların sınırlı özeti. */
+export async function listSavedJobPostings(
+  deps: JobPostingDeps,
+  userId: string,
+  input: ListSavedJobPostingsInput,
+): Promise<SavedJobPostingPage> {
+  const { page, focusId } = listSavedJobPostingsSchema.parse(input);
+  const pageSize = JOB_POSTING_PAGE_SIZE_DEFAULT;
+  return asMember(deps, userId, async (tx, actor, now) => {
+    const today = istanbulDay(now);
+    const result = await listSavedJobPostingRows(tx, {
+      userId,
+      universityIds: await viewerUniversityIds(tx, actor),
+      today,
+      now,
+      page,
+      pageSize,
+      focusId,
+    });
+    const hasSavedPostings =
+      result.total > 0 ||
+      (await tx.savedJobPosting.findFirst({ where: { userId }, select: { userId: true } })) !==
+        null;
+    return savedJobPostingPageSchema.parse({
+      items: result.rows.map((row) =>
+        row.closedOn
+          ? {
+              id: row.id,
+              title: row.title,
+              organizationName: row.organizationName,
+              closed: true,
+              closedOn: row.closedOn,
+            }
+          : { ...toCard(row, today), closed: false, saved: true },
+      ),
+      total: result.total,
+      page: result.page,
+      pageSize,
+      hasSavedPostings,
+    });
+  });
+}
+
+/** Durum komutu tekrarlanabilir; kaldırma yalnız kendi kaydını etkiler. */
+export async function setSavedJobPosting(
+  deps: JobPostingDeps,
+  userId: string,
+  input: SetSavedJobPostingInput,
+): Promise<{ saved: boolean }> {
+  const { postingId, saved } = setSavedJobPostingSchema.parse(input);
+  return asMember(deps, userId, async (tx, actor, now) => {
+    const key = { userId, jobPostingId: postingId };
+    if (!saved) {
+      await tx.savedJobPosting.deleteMany({ where: key });
+      return { saved };
+    }
+    const posting = await findJobPostingRow(tx, {
+      universityIds: await viewerUniversityIds(tx, actor),
+      today: istanbulDay(now),
+      now,
+      id: postingId,
+      lock: true,
+    });
+    if (!posting) throw codedNotFound('RESOURCE_NOT_FOUND');
+    await tx.savedJobPosting.createMany({ data: { ...key, createdAt: now }, skipDuplicates: true });
+    return { saved };
   });
 }
 
@@ -608,8 +689,15 @@ export async function getJobPosting(
   );
   if (!row) throw codedNotFound('RESOURCE_NOT_FOUND');
   emitEvent(deps.db, userId, { type: 'JOB_POSTING_VIEWED', props: {} });
-  const matchedTags = await sharedJobMatchTags(deps.db, userId, [row.id], now);
+  const [matchedTags, saved] = await Promise.all([
+    sharedJobMatchTags(deps.db, userId, [row.id], now),
+    deps.db.savedJobPosting.findUnique({
+      where: { userId_jobPostingId: { userId, jobPostingId: row.id } },
+      select: { jobPostingId: true },
+    }),
+  ]);
   return jobPostingDetailSchema.parse({
+    saved: saved !== null,
     ...toCard(row, today),
     matchTags: matchedTags.get(row.id) ?? [],
     description: row.description,

@@ -202,6 +202,7 @@ model User {
   havuzLikes                HavuzLike[]
   havuzReports              HavuzReport[]
   jobPostings               JobPosting[]               @relation("JobPostingAuthor")
+  savedJobPostings          SavedJobPosting[]
   moderatedJobPostings      JobPosting[]               @relation("JobPostingModerator")
   endedJobPostings          JobPosting[]               @relation("JobPostingEnder")
   jobPostingReports         JobPostingReport[]         @relation("JobPostingReporter")
@@ -488,6 +489,7 @@ enum NotificationType {
   JOB_POSTING
   REFERRAL
   JOB_MATCH
+  JOB_POSTING_INTEREST
   APPLICATION_WINDOW
   MONTHLY_DIGEST
   MESSAGE_REQUEST
@@ -2023,6 +2025,7 @@ model JobPosting {
   tags            JobPostingTag[]
   matches         JobMatch[]
   reports         JobPostingReport[]
+  savedBy         SavedJobPosting[]
   contactRequests ContactRequest[]
   referrals       ReferralClaim[]
 
@@ -2033,6 +2036,20 @@ model JobPosting {
   @@index([status, deadlineOn])
   @@index([searchVector], type: Gin, map: "JobPosting_searchVector_idx")
   @@index([searchKeys(ops: raw("gin_trgm_ops"))], type: Gin, map: "JobPosting_searchKeys_trgm")
+}
+
+/// Kişiye özel ilan kaydı; aynı ilan aynı kullanıcıya bir kez eklenir.
+model SavedJobPosting {
+  userId       String
+  jobPostingId String
+  createdAt    DateTime @default(now())
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobPosting JobPosting @relation(fields: [jobPostingId], references: [id], onDelete: Cascade)
+
+  @@id([userId, jobPostingId])
+  @@index([userId, createdAt(sort: Desc), jobPostingId])
+  @@index([jobPostingId])
 }
 
 /// İlanın hedef bölümleri (süzgeç ve eşleştirme için; görünürlük K-07 üniversite düzeyindedir). Hepsi yazarın üniversitesindendir.

@@ -12,7 +12,8 @@ import type {
 import { Card, Badge, IconChip, EmptyState, Pagination, buttonClasses } from '@/components/ui';
 import { PostingFilters } from './filters';
 import { SharedBy } from './shared-by';
-import { SECTION_PARAM, postingListQuery, sectionHref } from './model';
+import { SECTION_PARAM, postingListQuery, savedPostingsHref, sectionHref } from './model';
+import { SavePostingButton } from './save-posting-button';
 
 export function PostingCard({
   posting,
@@ -45,7 +46,7 @@ export function PostingCard({
         >
           {initials}
         </IconChip>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           {/* Proje / ekip arkadaşı ilanında girişim/ekip adı isteğe bağlıdır; boşsa satır çizilmez. */}
           {posting.organizationName && (
             <p
@@ -81,6 +82,13 @@ export function PostingCard({
             </Link>
           </h2>
         </div>
+        {posting.saved !== undefined && (
+          <SavePostingButton
+            postingId={posting.id}
+            title={posting.title}
+            initialSaved={posting.saved}
+          />
+        )}
       </div>
       <div className="flex flex-wrap gap-1.5 sm:gap-2">
         <Badge title={posting.location ?? undefined} className="max-w-full">
@@ -133,46 +141,72 @@ export function PostingCard({
     </Card>
   );
 }
-/**
- * İki bölüm (kişisel / dışarıdan ilanlar) sekmeleri. Sekmeler adres değiştirir (`?tur=`), bu yüzden bağlantıdır ve paylaşılabilir;
- * arama ve süzgeçler korunur, sayfa sıfırlanır. Sayılar aynı arama ve süzgeçlere göredir. Telefonda iki eşit sekme (≥ 44 px).
- */
-function SectionTabs({ filters, page }: { filters: SearchJobPostingsInput; page: JobPostingPage }) {
+export function PostingSections({
+  filters = {},
+  page,
+}: {
+  filters?: SearchJobPostingsInput;
+  page?: Pick<JobPostingPage, 'section' | 'counts'>;
+}) {
   const t = useTranslations('jobs');
   const tabs = [
-    { section: 'PERSONAL', label: t('sectionPersonal'), count: page.counts.personal },
-    { section: 'EXTERNAL', label: t('sectionExternal'), count: page.counts.external },
+    {
+      section: 'PERSONAL',
+      label: t('sectionPersonal'),
+      compactLabel: t('sectionPersonalCompact'),
+      count: page?.counts.personal,
+      href: sectionHref(filters, 'PERSONAL'),
+    },
+    {
+      section: 'EXTERNAL',
+      label: t('sectionExternal'),
+      compactLabel: t('sectionExternalCompact'),
+      count: page?.counts.external,
+      href: sectionHref(filters, 'EXTERNAL'),
+    },
+    {
+      section: 'SAVED',
+      label: t('savedSection'),
+      compactLabel: t('savedSection'),
+      count: undefined,
+      href: savedPostingsHref(),
+    },
   ] as const;
   return (
     <div className="mb-2 sm:mb-5">
       <nav
         aria-label={t('sectionsLabel')}
-        className="grid grid-cols-2 gap-1 rounded-card border border-border bg-surface-strong p-1"
+        className="grid grid-cols-3 gap-1 rounded-card border border-border bg-surface-strong p-1"
       >
         {tabs.map((tab) => {
-          const current = tab.section === page.section;
+          const current = tab.section === (page?.section ?? 'SAVED');
           return (
             <Link
               key={tab.section}
-              href={sectionHref(filters, tab.section)}
+              href={tab.href}
               aria-current={current ? 'page' : undefined}
+              aria-label={tab.count === undefined ? tab.label : `${tab.label} (${tab.count})`}
               data-section-tab={tab.section}
-              className={`press-control flex min-h-11 flex-row items-center justify-center gap-1 rounded-control px-2 py-1 text-center text-sm font-semibold focus-visible:outline-2 focus-visible:outline-primary sm:gap-2 sm:text-base ${current ? 'bg-primary text-on-primary shadow-sm' : 'text-fg hover:bg-surface'}`}
+              className={`press-control flex min-h-11 min-w-0 flex-wrap content-center items-center justify-center gap-x-1 rounded-control px-1 py-1 text-center text-sm font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-primary sm:gap-x-2 sm:px-2 sm:text-base ${current ? 'bg-primary text-on-primary shadow-sm' : 'text-fg hover:bg-surface'}`}
             >
-              <span>{tab.label}</span>
-              <span
-                className={`text-xs sm:text-sm ${current ? 'text-on-primary' : 'text-fg-muted'}`}
-              >
-                ({tab.count})
-              </span>
+              <span className="sm:hidden">{tab.compactLabel}</span>
+              <span className="hidden sm:inline">{tab.label}</span>
+              {tab.count !== undefined && (
+                <span
+                  className={`text-xs sm:text-sm ${current ? 'text-on-primary' : 'text-fg-muted'}`}
+                >
+                  ({tab.count})
+                </span>
+              )}
             </Link>
           );
         })}
       </nav>
-      {/* Telefonda ilk ekrana iki kart sığmalı: açıklama yalnız sm ve üstünde. */}
-      <p className="mt-2 hidden text-sm text-fg-muted sm:block">
-        {t(page.section === 'PERSONAL' ? 'sectionPersonalHint' : 'sectionExternalHint')}
-      </p>
+      {page && (
+        <p className="mt-2 hidden text-sm text-fg-muted sm:block">
+          {t(page.section === 'PERSONAL' ? 'sectionPersonalHint' : 'sectionExternalHint')}
+        </p>
+      )}
     </div>
   );
 }
@@ -242,7 +276,7 @@ export function PostingList({
           </div>
         )}
       </header>
-      <SectionTabs filters={filters} page={page} />
+      <PostingSections filters={filters} page={page} />
       <PostingFilters
         filters={filters}
         section={section}

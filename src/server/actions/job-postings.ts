@@ -9,6 +9,8 @@ import {
   listJobPostingModerationQueueSchema,
   listJobPostingReportsSchema,
   listMyJobPostingsSchema,
+  listSavedJobPostingsSchema,
+  setSavedJobPostingSchema,
   reportJobPostingSchema,
   resolveJobPostingReportSchema,
   reviewJobPostingSchema,
@@ -30,6 +32,9 @@ import {
   type ListJobPostingModerationQueueInput,
   type ListJobPostingReportsInput,
   type ListMyJobPostingsInput,
+  type ListSavedJobPostingsInput,
+  type SavedJobPostingPage,
+  type SetSavedJobPostingInput,
   type MyJobPostingPage,
   type MyJobPostingView,
   type ReportJobPostingInput,
@@ -130,6 +135,32 @@ export async function searchJobPostings(
     return actionOk(await jobPostings.searchJobPostings(deps(), actor.userId, parsed.data));
   } catch (error) {
     return failAction(error, 'searchJobPostings');
+  }
+}
+
+export async function listSavedJobPostings(
+  input: ListSavedJobPostingsInput = {},
+): Promise<ActionResult<SavedJobPostingPage>> {
+  try {
+    const actor = await requireVerifiedMember();
+    const parsed = parseInput(listSavedJobPostingsSchema, input);
+    if (!parsed.ok) return parsed.failure;
+    return actionOk(await jobPostings.listSavedJobPostings(deps(), actor.userId, parsed.data));
+  } catch (error) {
+    return failAction(error, 'listSavedJobPostings');
+  }
+}
+
+export async function setSavedJobPosting(
+  input: SetSavedJobPostingInput,
+): Promise<ActionResult<{ saved: boolean }>> {
+  try {
+    const actor = await requireVerifiedMember();
+    const parsed = parseInput(setSavedJobPostingSchema, input);
+    if (!parsed.ok) return parsed.failure;
+    return actionOk(await jobPostings.setSavedJobPosting(deps(), actor.userId, parsed.data));
+  } catch (error) {
+    return failAction(error, 'setSavedJobPosting');
   }
 }
 

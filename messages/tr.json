@@ -2779,6 +2779,10 @@
         "label": "Sana uyan yeni ilanlar",
         "description": "Profil etiketlerine uyan yeni ilanlar için bildirim kutunda satır ve günde en çok bir e-posta. Kendiliğinden kapalı gelir; istersen aç."
       },
+      "JOB_POSTING_INTEREST": {
+        "label": "Kaydettiğin ilanlar",
+        "description": "Kaydettiğin veya iletişim talebi gönderdiğin ilanlarda son başvuru yaklaşınca ya da ilan kapanınca bildirim kutunda haber ver."
+      },
       "APPLICATION_WINDOW": {
         "label": "Başvuru dönemi hatırlatmaları",
         "description": "Takip ettiğin şirket veya sektörün başvuru dönemleri başladığında haber ver."
@@ -3766,8 +3770,21 @@
     "compactSubtitle": "Kişisel ve dışarıdan ilanlar; hepsi bölüm onaylı.",
     "studentReason": "İlanları 4. sınıflar ve mezunlar paylaşabilir. Gördüğün bir ilanı 4. sınıftan bir arkadaşına iletebilirsin.",
     "sectionsLabel": "İlan bölümleri",
+    "postingSaved": "Kaydedildi",
+    "save": "Kaydet",
+    "savePosting": "{title} ilanını kaydet",
+    "removeSaved": "Kaldır",
+    "removeSavedPosting": "{title} ilanını kaldır",
+    "savedSection": "Kaydettiklerim",
+    "savedClosed": "Kapandı",
+    "savedEmptyTitle": "Henüz kaydettiğin ilan yok",
+    "savedEmptyDescription": "Beğendiğin ilanı kaydet, son günü yaklaşınca haber verelim.",
+    "savedUnavailableTitle": "Kayıtlı ilanların şu anda görüntülenemiyor",
+    "browsePostings": "İlanlara göz at",
     "sectionPersonal": "Kişisel ilanlar",
+    "sectionPersonalCompact": "Kişisel",
     "sectionExternal": "Dışarıdan ilanlar",
+    "sectionExternalCompact": "Dışarıdan",
     "sectionPersonalOne": "Kişisel ilan",
     "sectionExternalOne": "Dışarıdan ilan",
     "sectionPersonalHint": "Kişilerin kendi açtığı ilanlar: girişim, ekip, staj ya da iş. Başvuru, ilanı açan kişiye iletişim talebiyle gider.",
@@ -4384,10 +4401,16 @@
       "labelMany": "Bildirimler, 99’dan fazla okunmamış",
       "overflow": "99+"
     },
+    "postingInterestDeadline": "İlgilendiğin {count} ilanın son başvurusuna 2 gün kaldı.",
+    "postingInterestClosed": "İlgilendiğin {count} ilan kapandı.",
     "kinds": {
       "jobMatchPosting": {
         "one": "Profiline uyan yeni bir ilan var.",
         "many": "Profiline uyan {count} yeni ilan var."
+      },
+      "jobPostingInterest": {
+        "one": "İlgilendiğin bir ilanda güncelleme var.",
+        "many": "İlgilendiğin ilanlarda {count} güncelleme var."
       },
       "jobPostingPublished": {
         "one": "İlanın yayında.",
