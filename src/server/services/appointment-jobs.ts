@@ -17,6 +17,7 @@ import {
 } from './appointment';
 import type { AppointmentNotice } from './appointment-notifier';
 import { readConsentRecords } from './consent-records';
+import { lockGoogleCalendarConnection } from './google-calendar-connection';
 
 /**
  * Randevu arka plan işleri (pg-boss süpürmesi `appointment.sweep` bunları çağırır; her biri tek başına, tekrar
@@ -67,19 +68,43 @@ async function bothTransferConsents(deps: AppointmentDeps, row: AppointmentRow):
   return true;
 }
 
-async function giveUpOnCalendar(deps: AppointmentDeps, id: string, now: Date, attempts: number) {
+async function giveUpOnCalendar(
+  deps: AppointmentDeps,
+  id: string,
+  now: Date,
+  attempts: number,
+  disconnected = false,
+): Promise<boolean> {
   const parties = await deps.db.appointment.findUnique({
     where: { id },
     select: { mentorId: true, menteeId: true },
   });
-  if (!parties) return;
+  if (!parties) return false;
   let notices: AppointmentNotice[] = [];
   await deps.db.$transaction(async (tx) => {
     await lockUsers(tx, [parties.mentorId, parties.menteeId]);
+    if (disconnected) await lockGoogleCalendarConnection(tx);
     await tx.$queryRaw`SELECT "id" FROM "Appointment" WHERE "id" = ${id} FOR UPDATE`;
     const row = await tx.appointment.findUnique({ where: { id }, select: appointmentSelect });
-    if (!row || row.status !== 'CONFIRMED' || row.meetUrl !== null || row.calendarFailedAt !== null)
+    if (
+      !row ||
+      row.status !== 'CONFIRMED' ||
+      row.meetUrl !== null ||
+      row.calendarEventId !== null ||
+      row.calendarFailedAt !== null
+    )
       return;
+    if (disconnected) {
+      const freshConnection = await tx.integrationConnection.findFirst({
+        where: { provider: 'GOOGLE_CALENDAR', status: 'ACTIVE', connectedAt: { gte: now } },
+        select: { id: true },
+      });
+      if (freshConnection) {
+        // Bu deneme bağlanma sırasında hâlâ sürüyordu ve yeniden deneme sorgusuna girmemişti.
+        await tx.appointment.update({ where: { id }, data: { calendarAttempts: 0 } });
+        return;
+      }
+    }
     await tx.appointment.update({
       where: { id },
       data: { calendarFailedAt: now, calendarAttempts: attempts },
@@ -88,6 +113,7 @@ async function giveUpOnCalendar(deps: AppointmentDeps, id: string, now: Date, at
     await stageAppointmentNotices(tx, notices);
   });
   await dispatchNotices(deps, notices);
+  return notices.length > 0;
 }
 
 export async function syncCalendarEvents(
@@ -140,15 +166,13 @@ export async function syncCalendarEvents(
     if (!claimed) continue;
     const { row, attempts } = claimed;
     if (claimed.exhausted) {
-      await giveUpOnCalendar(deps, id, now, attempts);
-      result.failed += 1;
+      if (await giveUpOnCalendar(deps, id, now, attempts)) result.failed += 1;
       continue;
     }
 
     // Yurt dışına aktarım rızası yoksa takvim çağrısı yapılmaz; mentor kendi linkini girer.
     if (!(await bothTransferConsents(deps, row))) {
-      await giveUpOnCalendar(deps, id, now, attempts);
-      result.failed += 1;
+      if (await giveUpOnCalendar(deps, id, now, attempts)) result.failed += 1;
       continue;
     }
     // 2) Dış çağrı (işlem dışı, sınırlı zaman aşımı).
@@ -164,21 +188,35 @@ export async function syncCalendarEvents(
         },
         { signal: AbortSignal.timeout(15_000) },
       );
-      // 3) Sonucu yaz; bu arada iptal edildiyse etkinliği geri sil.
-      const stored = await deps.db.appointment.updateMany({
-        where: { id, status: 'CONFIRMED', meetUrl: null },
-        data: { meetUrl: event.meetUrl, calendarEventId: event.eventId },
+      // 3) Sonuç ve danışan bildirimi aynı işlemde yazılır.
+      const notices = await deps.db.$transaction(async (tx) => {
+        const stored = await tx.appointment.updateMany({
+          where: { id, status: 'CONFIRMED', meetUrl: null, calendarEventId: null },
+          data: { meetUrl: event.meetUrl, calendarEventId: event.eventId, calendarFailedAt: null },
+        });
+        if (stored.count === 0) return [];
+        const notices = [noticeFor('linkAdded', row, 'MENTEE', { meetUrl: event.meetUrl })];
+        await stageAppointmentNotices(tx, notices);
+        return notices;
       });
-      if (stored.count === 0) {
-        await deps.calendar.deleteEvent(event.eventId).catch(() => undefined);
+      if (notices.length === 0) {
+        const recorded = await deps.db.appointment.findUnique({
+          where: { id },
+          select: { calendarEventId: true },
+        });
+        // Aynı idempotent etkinliği başka süpürme kaydettiyse onu silme.
+        if (recorded?.calendarEventId !== event.eventId)
+          await deps.calendar.deleteEvent(event.eventId).catch(() => undefined);
         continue;
       }
+      await dispatchNotices(deps, notices);
       result.created += 1;
     } catch (error) {
       const retryable = error instanceof CalendarError ? error.retryable : true;
       if (!retryable || attempts >= CALENDAR_MAX_ATTEMPTS) {
-        await giveUpOnCalendar(deps, id, now, attempts);
-        result.failed += 1;
+        const disconnected =
+          error instanceof CalendarError && error.code === 'CALENDAR_NOT_CONNECTED';
+        if (await giveUpOnCalendar(deps, id, now, attempts, disconnected)) result.failed += 1;
       }
       // Yeniden denenebilir ve hak varsa sonraki süpürmede tekrar denenir.
     }

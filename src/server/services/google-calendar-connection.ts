@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { randomUUID } from 'node:crypto';
 import {
   disconnectGoogleCalendarOutputSchema,
   disconnectGoogleCalendarSchema,
@@ -11,6 +12,7 @@ import {
   type GoogleCalendarStatus,
   type GoogleConnectOutcome,
 } from '@/contracts/google-calendar';
+import { CURRENT_CONSENT_VERSIONS } from '@/contracts/privacy';
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { getAuthEnv } from '@/lib/env';
 
@@ -27,6 +29,7 @@ import {
 } from '../external/calendar/google-oauth';
 import { loadSystemAdmin, nowOf, TX_OPTIONS } from './admin-access';
 import { recordAdminAction } from './audit';
+import { stageInboxNotification } from './notification-intent';
 
 /**
  * Google Takvim bağlantısı (kart 174): sistem yöneticisi tek seferlik OAuth ile bağlar; yenileme jetonu `IntegrationConnection`
@@ -54,6 +57,13 @@ export type GoogleConnectionDeps = {
 const PROVIDER = 'GOOGLE_CALENDAR' as const;
 const SECRET_CONTEXT = 'IntegrationConnection:GOOGLE_CALENDAR:refreshToken';
 
+/** Bağlantının açılması ve eski bağlantının randevuya hata yazması aynı sıradan geçer. */
+export async function lockGoogleCalendarConnection(
+  tx: Pick<Prisma.TransactionClient, '$queryRaw'>,
+) {
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('integration:google-calendar', 0))::text`;
+}
+
 export function readGoogleSettings(): GoogleSettings {
   const auth = getAuthEnv();
   const provider = process.env.CALENDAR_PROVIDER?.trim();
@@ -78,6 +88,36 @@ const isConfigured = (s: GoogleSettings) => s.mode === 'GOOGLE' && !!s.clientId 
  * `null` döner: takvim çağrısı yapılmaz, randevu mentorun elle linkine düşer.
  */
 export function createGoogleTokenStore(db: PrismaClient, secret: string) {
+  const readConnection = () =>
+    db.integrationConnection.findUnique({
+      where: { provider: PROVIDER },
+      select: { status: true, refreshTokenEnc: true },
+    });
+
+  async function markDisconnected(
+    refreshTokenEnc: string,
+    lastErrorCode: 'GOOGLE_TOKEN_REJECTED' | 'GOOGLE_TOKEN_UNREADABLE',
+  ) {
+    await db.$transaction(async (tx) => {
+      const changed = await tx.integrationConnection.updateMany({
+        where: { provider: PROVIDER, status: 'ACTIVE', refreshTokenEnc },
+        data: { status: 'NEEDS_RECONNECT', lastErrorCode },
+      });
+      if (changed.count === 0) return;
+
+      const admins = await tx.user.findMany({
+        where: {
+          deletedAt: null,
+          OR: [{ banned: false }, { banExpires: { lte: new Date() } }],
+          adminGrants: { some: { scope: 'SYSTEM', revokedAt: null } },
+        },
+        select: { id: true },
+      });
+      const entry = { kind: 'googleCalendarDisconnected', refId: randomUUID() } as const;
+      for (const { id } of admins) await stageInboxNotification(tx, id, entry);
+    }, TX_OPTIONS);
+  }
+
   return {
     async isConnected(): Promise<boolean> {
       const row = await db.integrationConnection.findUnique({
@@ -87,27 +127,28 @@ export function createGoogleTokenStore(db: PrismaClient, secret: string) {
       return row?.status === 'ACTIVE';
     },
     async loadRefreshToken(): Promise<string | null> {
-      const row = await db.integrationConnection.findUnique({
-        where: { provider: PROVIDER },
-        select: { status: true, refreshTokenEnc: true },
-      });
+      const row = await readConnection();
       if (!row || row.status !== 'ACTIVE') return null;
       try {
         return decryptSecret(row.refreshTokenEnc, secret, SECRET_CONTEXT);
       } catch (error) {
         if (!(error instanceof SecretBoxError)) throw error;
-        await db.integrationConnection.updateMany({
-          where: { provider: PROVIDER },
-          data: { status: 'NEEDS_RECONNECT', lastErrorCode: 'GOOGLE_TOKEN_UNREADABLE' },
-        });
+        await markDisconnected(row.refreshTokenEnc, 'GOOGLE_TOKEN_UNREADABLE');
         return null;
       }
     },
-    async markRejected(): Promise<void> {
-      await db.integrationConnection.updateMany({
-        where: { provider: PROVIDER },
-        data: { status: 'NEEDS_RECONNECT', lastErrorCode: 'GOOGLE_TOKEN_REJECTED' },
-      });
+    async markRejected(refreshToken: string): Promise<void> {
+      const row = await readConnection();
+      if (!row || row.status !== 'ACTIVE') return;
+      // Eski isteğin reddi, bu sırada bağlanan farklı bir jetonu geçersiz kılamaz.
+      try {
+        if (decryptSecret(row.refreshTokenEnc, secret, SECRET_CONTEXT) !== refreshToken) return;
+      } catch (error) {
+        if (!(error instanceof SecretBoxError)) throw error;
+        await markDisconnected(row.refreshTokenEnc, 'GOOGLE_TOKEN_UNREADABLE');
+        return;
+      }
+      await markDisconnected(row.refreshTokenEnc, 'GOOGLE_TOKEN_REJECTED');
     },
   };
 }
@@ -216,7 +257,9 @@ export async function completeGoogleAuthorization(
   const label = await readCalendarLabel(tokens.accessToken, deps.fetchImpl);
   const enc = encryptSecret(tokens.refreshToken, settings.secret, SECRET_CONTEXT);
   await deps.db.$transaction(async (tx: Prisma.TransactionClient) => {
-    const admin = await loadSystemAdmin(tx, adminId, now);
+    const admin = await loadSystemAdmin(tx, adminId, nowOf(deps));
+    await lockGoogleCalendarConnection(tx);
+    const connectedAt = nowOf(deps);
     await tx.integrationConnection.upsert({
       where: { provider: PROVIDER },
       create: {
@@ -225,7 +268,7 @@ export async function completeGoogleAuthorization(
         accountLabel: label,
         scope: tokens.scope,
         connectedById: adminId,
-        connectedAt: now,
+        connectedAt,
       },
       update: {
         status: 'ACTIVE',
@@ -233,10 +276,34 @@ export async function completeGoogleAuthorization(
         accountLabel: label,
         scope: tokens.scope,
         connectedById: adminId,
-        connectedAt: now,
+        connectedAt,
         lastErrorCode: null,
       },
     });
+    // İki taraf için de belgenin son kararı geçerli olmalı. Eşit zamanda geri alma önceliklidir.
+    await tx.$executeRaw`
+      UPDATE "Appointment" AS appointment
+      SET "calendarFailedAt" = NULL, "calendarAttempts" = 0, "updatedAt" = ${connectedAt}
+      WHERE appointment."status" = 'CONFIRMED'
+        AND appointment."mode" = 'ONLINE'
+        AND appointment."startsAt" > ${connectedAt}
+        AND appointment."meetUrl" IS NULL
+        AND appointment."calendarEventId" IS NULL
+        AND appointment."calendarFailedAt" IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1
+          FROM (VALUES (appointment."mentorId"), (appointment."menteeId")) AS party("userId")
+          LEFT JOIN LATERAL (
+            SELECT consent."granted", consent."version"
+            FROM "Consent" AS consent
+            WHERE consent."userId" = party."userId"
+              AND consent."documentType" = 'CROSS_BORDER_TRANSFER'
+            ORDER BY consent."createdAt" DESC, consent."granted", consent."id" DESC
+            LIMIT 1
+          ) AS latest ON TRUE
+          WHERE latest."granted" IS DISTINCT FROM TRUE
+            OR latest."version" IS DISTINCT FROM ${CURRENT_CONSENT_VERSIONS.CROSS_BORDER_TRANSFER}
+        )`;
     await recordAdminAction(tx, {
       actor: admin,
       action: 'INTEGRATION_CONNECT',

@@ -1609,3 +1609,15 @@ Katılma bağlantısı onaydan görüşmenin bitişine kadar görünür. Bitiş 
 onaylı kalsa da ayrıntı görüşmenin bittiğini gösterir. Geri bildirim formu mevcut bir saatlik bekleme
 sonunda açılır. Yeni istek için aynı mentorun hâlâ talebe açık ve danışana uygun bir saati olması gerekir.
 Kapanan görüşmenin yeni istek eylemi telefonda alt gezinmenin üstünde durur.
+
+## 2026-12-15 · Google Takvim kopuş uyarısı ve yeniden deneme (kart 668)
+
+Yenileme jetonu reddedilince ya da çözülemeyince etkin bağlantı yeniden bağlanma durumuna alınır.
+Durum değişikliği ve sistem yöneticilerinin uygulama içi uyarısı aynı işlemdedir. Böylece tekrar
+eden hatalar aynı kopuşu çoğaltmaz ve bildirim bağlantı paneline açılır.
+
+Sistem yöneticisi yeniden bağladığında yalnız gelecekteki onaylı çevrimiçi görüşmelerin başarısız
+takvim denemeleri sıfırlanır. İki tarafın güncel son aktarım kararı etkin olmalı ve görüşmede
+bağlantı veya takvim etkinliği bulunmamalı. Süpürme bağlantıyı kaydedip danışana mevcut
+bağlantı bildirimini gönderir. Danışan ayrıntıda otomatik hazırlık veya mentorun ekleyeceği
+bağlantı durumunu görür.
