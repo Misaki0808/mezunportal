@@ -2,6 +2,7 @@ import { capPage } from '@/lib/list-params';
 import {
   JOB_POSTING_PAGE_MAX,
   jobPostingContentSchema,
+  jobPostingIdSchema,
   saveJobPostingDraftSchema,
   searchJobPostingsSchema,
   type JobPostingSection,
@@ -40,8 +41,13 @@ export function sectionFromParam(value: string | null): JobPostingSection | unde
       ? 'EXTERNAL'
       : undefined;
 }
-/** Süzgeçleri koruyup yalnız bölümü değiştiren bağlantı (sayfa sıfırlanır). */
-export function sectionHref(filters: SearchJobPostingsInput, section: JobPostingSection): string {
+export type PostingSearchParams = Record<string, string | string[] | undefined>;
+
+export function postingListQuery(
+  filters: SearchJobPostingsInput,
+  section = filters.section,
+  page = filters.page,
+): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
     if (
@@ -54,8 +60,34 @@ export function sectionHref(filters: SearchJobPostingsInput, section: JobPosting
     )
       params.set(key, String(value));
   }
-  params.set('tur', SECTION_PARAM[section]);
-  return `/ilanlar?${params}`;
+  if (section) params.set('tur', SECTION_PARAM[section]);
+  if (page && page > 1) params.set('page', String(page));
+  return params.size ? `?${params}` : '';
+}
+
+/** Ayrıntıdan dönerken yalnız ilan listesinin doğrulanmış süzgeçlerini taşı. */
+export function postingReturnQuery(raw: PostingSearchParams = {}): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === 'string') params.set(key, value);
+  }
+  const savedPage = savedPostingPage(params);
+  return savedPage === undefined
+    ? postingListQuery(parseJobFilters(params))
+    : savedPostingsQuery(savedPage);
+}
+
+/** Süzgeçleri koruyup yalnız bölümü değiştiren bağlantı (sayfa sıfırlanır). */
+export function sectionHref(filters: SearchJobPostingsInput, section: JobPostingSection): string {
+  return `/ilanlar${postingListQuery(filters, section, 1)}`;
+}
+
+export function submittedPostingId(value: string | string[] | undefined): string | undefined {
+  return jobPostingIdSchema.shape.postingId.safeParse(value).data;
+}
+
+export function myPostingsFocusHref(postingId: string): string {
+  return `/ilanlarim?ilan=${encodeURIComponent(postingId)}`;
 }
 
 /** Ekrandaki sıralama: ilk hataya odaklanmak ve sunucudan gelen yolu aynı adıma taşımak için. */

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { TEST_PERSONAS } from '../../prisma/seed-data';
 import { computeClassStanding } from '../../src/server/rules/classYear';
 import { expect, test } from './fixture';
+import { capturePostingEvidence } from './posting-evidence';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../src/generated/prisma/client';
 import { waitForHydratedControl, waitForHydratedForm } from './hydration';
@@ -46,14 +47,22 @@ test('ilan taslağında NFD başlık sınırı ve NFC kaydı', async ({ page }) 
   }
 });
 
-test('mezun ilan verir, yönetici yayımlar ve öğrenci bulur', async ({ browser }) => {
-  test.setTimeout(120_000);
+test('mezun ilan verir, yönetici yayımlar ve öğrenci bulur', async ({
+  browser,
+  baseURL,
+}, testInfo) => {
+  test.setTimeout(180_000);
   const title = `Staj ${randomUUID().replaceAll('-', '').slice(0, 10)}`;
   const originalWriter = await db.user.findUniqueOrThrow({
     where: { email: 'alumni-mentor@test.mezunportal.local' },
   });
   const contexts = await Promise.all(
     [0, 1, 2].map(() => browser.newContext({ viewport: { width: 390, height: 844 } })),
+  );
+  await Promise.all(
+    contexts.map((context) =>
+      context.addCookies([{ name: 'theme', value: 'system', url: baseURL! }]),
+    ),
   );
   const [alumni, admin, student] = await Promise.all(contexts.map((c) => c.newPage()));
   let postingId: string | undefined;
@@ -124,14 +133,25 @@ test('mezun ilan verir, yönetici yayımlar ve öğrenci bulur', async ({ browse
     await alumni!.getByRole('checkbox', { name: 'Yazılım geliştirme' }).check();
     await alumni!.getByLabel('İlanın asıl sayfası').fill('https://example.org/staj');
     await alumni!.getByRole('button', { name: 'Devam et' }).click();
+    if (testInfo.project.name === 'webkit-iphone') {
+      await alumni!.emulateMedia({ reducedMotion: 'reduce' });
+    }
     await alumni!.getByRole('button', { name: 'İncelemeye gönder' }).click();
-    await alumni!.waitForURL('**/ilanlarim');
+    await alumni!.waitForURL(
+      (url) => url.pathname === '/ilanlarim' && url.searchParams.has('ilan'),
+    );
+    const postedCard = alumni!.getByRole('listitem').filter({ hasText: title });
+    await expect(postedCard).toBeInViewport({ ratio: 0.8 });
+    await expect(postedCard).toBeFocused();
+    await expect(postedCard).toHaveClass(/ring-primary/);
+    await capturePostingEvidence(alumni!, testInfo, 'mezun-ilan-incelemede-kart');
     await expect(alumni!.getByText(title)).toBeVisible();
     await expect(
       alumni!.locator('li').filter({ hasText: title }).getByText('İncelemede', { exact: true }),
     ).toBeVisible();
     const record = await db.jobPosting.findFirstOrThrow({ where: { title } });
     postingId = record.id;
+    expect(new URL(alumni!.url()).searchParams.get('ilan')).toBe(postingId);
     await login(admin!, 'systemAdmin');
     await admin!.goto('/yonetim/ilanlar');
     const card = admin!.locator('li').filter({ hasText: title });
@@ -188,8 +208,23 @@ test('mezun ilan verir, yönetici yayımlar ve öğrenci bulur', async ({ browse
       true,
     );
     await student!.setViewportSize({ width: 390, height: 844 });
-    await student!.getByRole('heading', { name: title }).getByRole('link').click();
-    await student!.waitForURL(`**/ilanlar/${postingId}`);
+    const staj = student!.getByRole('button', { name: 'Staj', exact: true });
+    await staj.click();
+    await expect(staj).toHaveAttribute('aria-pressed', 'true');
+    const filtered = student!.url();
+    const listing = student!.getByRole('heading', { name: title }).getByRole('link');
+    await listing.click();
+    await student!.waitForURL((url) => url.pathname === `/ilanlar/${postingId}`);
+    await capturePostingEvidence(student!, testInfo, 'ogrenci-dis-ayrinti');
+    await student!.getByRole('link', { name: 'İlanlara dön' }).click();
+    await expect(student!).toHaveURL(filtered);
+    await expect(student!.locator('[data-section-tab="EXTERNAL"]')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(staj).toHaveAttribute('aria-pressed', 'true');
+    await capturePostingEvidence(student!, testInfo, 'ogrenci-donus-filtre-korundu');
+    await listing.click();
     await expect(student!.getByText('Neden sana uygun?')).toBeVisible();
     await expect(student!.getByText('Yazılım geliştirme', { exact: true })).toBeVisible();
     const apply = student!.getByRole('link', { name: /Başvur/ });
@@ -219,17 +254,26 @@ test('mezun ilan verir, yönetici yayımlar ve öğrenci bulur', async ({ browse
     await expect(student!.getByText(title)).toBeVisible();
     expect(await student!.content()).not.toContain(writer.id);
     await waitForHydratedForm(student!, 'Talep gönder');
-    await student!.getByRole('button', { name: 'Talep gönder' }).click();
+    const bar = student!.locator('[data-action-bar]');
+    const send = bar.getByRole('button', { name: 'Talep gönder' });
+    await expect(send).toBeInViewport({ ratio: 1 });
+    const nav = await student!.locator('[data-bottom-nav]').boundingBox();
+    const sendBounds = (await send.boundingBox())!;
+    expect(sendBounds.y + sendBounds.height).toBeLessThanOrEqual(nav!.y);
+    await capturePostingEvidence(student!, testInfo, 'ogrenci-iletisim-formu');
+    await send.click();
     const contactField = student!.getByRole('checkbox', { name: 'E-posta' });
     await expect(contactField).toBeFocused();
     await expect(contactField).toHaveAttribute('aria-invalid', 'true');
     await expect(contactField).toHaveAccessibleDescription(/en az bir/i);
-    await student!.getByRole('checkbox', { name: 'E-posta' }).check();
-    await student!.getByRole('button', { name: 'Talep gönder' }).click();
-    await expect(
-      student!.getByRole('status').filter({ hasText: 'Talebin gönderildi' }),
-    ).toBeVisible();
-    await student!.getByRole('link', { name: 'Taleplerime git' }).click();
+    await contactField.check();
+    const contactUrl = student!.url();
+    await send.click();
+    const pending = bar.getByRole('status').filter({ hasText: 'Onay bekliyor' });
+    await expect(pending).toBeInViewport({ ratio: 1 });
+    await expect(student!).toHaveURL(contactUrl);
+    await capturePostingEvidence(student!, testInfo, 'ogrenci-talep-yerinde-bekliyor');
+    await bar.getByRole('link', { name: 'Taleplerim' }).click();
     await student!.waitForURL('**/hesap/iletisim?box=OUTGOING');
     // Başka kaynakta bilinen kişi aynı listede bulunabilir; gizlilik bu ilan bağlamında ölçülür.
     const outgoingCard = student!.locator('div.rounded-card').filter({ hasText: title });
@@ -367,7 +411,9 @@ test('4. sınıf öğrenci başka platformdaki ilanı dış bağlantıyla payla�
     if (shots) await student!.screenshot({ path: `${shots}/ogrenci-form-390.png`, fullPage: true });
     await student!.getByRole('button', { name: 'Devam et' }).click();
     await student!.getByRole('button', { name: 'İncelemeye gönder' }).click();
-    await student!.waitForURL('**/ilanlarim');
+    await student!.waitForURL(
+      (url) => url.pathname === '/ilanlarim' && url.searchParams.has('ilan'),
+    );
     await expect(
       student!.locator('li').filter({ hasText: title }).getByText('İncelemede', { exact: true }),
     ).toBeVisible();
@@ -409,7 +455,7 @@ test('4. sınıf öğrenci başka platformdaki ilanı dış bağlantıyla payla�
     );
     if (shots) await reader!.screenshot({ path: `${shots}/okuyucu-kart-390.png`, fullPage: true });
     await readerCard.getByRole('heading', { name: title }).getByRole('link').click();
-    await reader!.waitForURL(`**/ilanlar/${postingId}`);
+    await reader!.waitForURL((url) => url.pathname === `/ilanlar/${postingId}`);
     await expect(reader!.getByText('Paylaşan')).toBeVisible();
     await expect(reader!.getByText(/kabul garantisi yoktur/)).toBeVisible();
     const apply = reader!.getByRole('link', { name: /Başvur/ });
@@ -712,7 +758,7 @@ test('mobil ilk ekranda iki ilan kartı ve erişilebilir filtre alt sayfası gö
       for (const id of ids) {
         const article = page
           .locator('article')
-          .filter({ has: page.locator(`a[href="/ilanlar/${id}"]`) });
+          .filter({ has: page.locator(`a[href^="/ilanlar/${id}?"]`) });
         await expect(article).toBeInViewport({ ratio: 1 });
         const box = await article.boundingBox();
         expect(box!.y + box!.height).toBeLessThanOrEqual(nav!.y);
@@ -860,7 +906,9 @@ test('4. sınıf öğrencinin kişisel projesi onaydan sonra yalnız rolüyle g�
     await expect(student!.getByLabel(/İlanın asıl sayfası/)).toHaveCount(0);
     await student!.getByRole('button', { name: 'Devam et' }).click();
     await student!.getByRole('button', { name: 'İncelemeye gönder' }).click();
-    await student!.waitForURL('**/ilanlarim');
+    await student!.waitForURL(
+      (url) => url.pathname === '/ilanlarim' && url.searchParams.has('ilan'),
+    );
     const record = await db.jobPosting.findFirstOrThrow({ where: { title, authorId: author.id } });
     postingId = record.id;
     expect(record).toMatchObject({

@@ -340,6 +340,7 @@ export const listMyJobPostingsSchema = z
   .object({
     status: z.enum(JOB_POSTING_STATUSES, { error: INVALID }).optional(),
     cursor: adminPageInput.cursor,
+    focusId: postingId.optional(),
     limit: z
       .number({ error: INVALID })
       .int({ error: INVALID })

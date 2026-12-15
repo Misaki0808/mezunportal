@@ -6,6 +6,7 @@ import { ErrorState } from '@/components/ui';
 import { isCodedError } from '@/lib/errors';
 import { requireVerifiedCompany } from '@/server/permissions/company';
 import { BrandLogo } from '@/components/brand/logo';
+import { KeyboardState } from '@/components/layout/keyboard-state';
 
 export default async function CompanyLayout({ children }: { children: ReactNode }) {
   try {
@@ -27,8 +28,9 @@ export default async function CompanyLayout({ children }: { children: ReactNode 
     { href: '/firma/hesap', label: t('accountTitle') },
   ];
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-4 p-4 lg:flex-row lg:gap-8">
-      <aside className="shrink-0 rounded-card border border-border bg-surface p-4 lg:min-h-[calc(100dvh-2rem)] lg:w-60">
+    <div data-no-nav className="mx-auto flex max-w-7xl flex-col gap-4 p-4 lg:flex-row lg:gap-8">
+      <KeyboardState />
+      <aside className="shrink-0 rounded-card border border-border bg-surface p-4 text-fg lg:min-h-[calc(100dvh-2rem)] lg:w-60">
         <Link href="/firma" className="mb-4 inline-flex min-h-11 items-center">
           <BrandLogo className="h-7 w-auto" label={nav('brand')} />
         </Link>
@@ -36,7 +38,7 @@ export default async function CompanyLayout({ children }: { children: ReactNode 
           {links.map((link) => (
             <Link
               key={link.href}
-              className="press-row inline-flex min-h-11 items-center rounded-control px-3 py-2 font-medium"
+              className="press-row inline-flex min-h-11 items-center rounded-control bg-surface px-3 py-2 font-medium text-fg"
               href={link.href}
             >
               {link.label}
@@ -44,7 +46,9 @@ export default async function CompanyLayout({ children }: { children: ReactNode 
           ))}
         </nav>
       </aside>
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1 bg-bg pb-[var(--action-bar-h,0px)] text-fg lg:pb-0">
+        {children}
+      </div>
     </div>
   );
 }

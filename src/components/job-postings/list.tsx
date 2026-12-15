@@ -12,18 +12,17 @@ import type {
 import { Card, Badge, IconChip, EmptyState, Pagination, buttonClasses } from '@/components/ui';
 import { PostingFilters } from './filters';
 import { SharedBy } from './shared-by';
-import { SECTION_PARAM, savedPostingsHref, savedPostingsQuery, sectionHref } from './model';
+import { SECTION_PARAM, postingListQuery, savedPostingsHref, sectionHref } from './model';
 import { SavePostingButton } from './save-posting-button';
 
 export function PostingCard({
   posting,
-  savedPage,
+  listQuery = '',
 }: {
   posting: JobPostingCard;
-  savedPage?: number;
+  listQuery?: string;
 }) {
-  const savedQuery = savedPage ? savedPostingsQuery(savedPage) : '';
-  const href = `/ilanlar/${encodeURIComponent(posting.id)}${savedQuery}`;
+  const href = `/ilanlar/${encodeURIComponent(posting.id)}${listQuery}`;
   const t = useTranslations('jobs');
   const ui = useTranslations('ui');
   const tagLabels = useTranslations('profileTags');
@@ -234,22 +233,8 @@ export function PostingList({
     filters.remote ||
     filters.withinDays !== undefined,
   );
-  function pageHref(target: number) {
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(filters)) {
-      if (
-        key !== 'page' &&
-        key !== 'pageSize' &&
-        key !== 'section' &&
-        value !== undefined &&
-        value !== false
-      )
-        params.set(key, String(value));
-    }
-    params.set('tur', sectionParam);
-    if (target > 1) params.set('page', String(target));
-    return `/ilanlar${params.size ? `?${params}` : ''}`;
-  }
+  const listQuery = postingListQuery(filters, section, page.page);
+  const pageHref = (target: number) => `/ilanlar${postingListQuery(filters, section, target)}`;
   return (
     <div className="w-full">
       <header className="mb-3 flex items-start justify-between gap-3 sm:mb-8 sm:gap-4">
@@ -308,7 +293,7 @@ export function PostingList({
       ) : page.items.length ? (
         <div className="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
           {page.items.map((posting) => (
-            <PostingCard key={posting.id} posting={posting} />
+            <PostingCard key={posting.id} posting={posting} listQuery={listQuery} />
           ))}
         </div>
       ) : (

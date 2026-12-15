@@ -17,12 +17,12 @@ export function PostingDetail({
   posting,
   canRequestContact = false,
   messageEntry,
-  listHref = '/ilanlar',
+  listQuery = '',
 }: {
   posting: JobPostingDetail;
   canRequestContact?: boolean;
   messageEntry?: ReactNode;
-  listHref?: string;
+  listQuery?: string;
 }) {
   const t = useTranslations('jobs');
   const tagLabels = useTranslations('profileTags');
@@ -30,7 +30,7 @@ export function PostingDetail({
     posting.applyMethod === 'URL' && posting.applyUrl ? parseApplyUrl(posting.applyUrl) : null;
   const contact =
     posting.applyMethod === 'CONTACT_REQUEST' && canRequestContact
-      ? `/ilanlar/${encodeURIComponent(posting.id)}/iletisim`
+      ? `/ilanlar/${encodeURIComponent(posting.id)}/iletisim${listQuery}`
       : null;
   const action = url ? (
     <a href={url} target="_blank" rel="noopener noreferrer" className={buttonClasses()}>
@@ -46,7 +46,7 @@ export function PostingDetail({
   const personal = jobPostingSectionOf(posting.applyMethod) === 'PERSONAL';
   return (
     <article className="w-full min-w-0">
-      <BackLink href={listHref}>{t('back')}</BackLink>
+      <BackLink href={`/ilanlar${listQuery}`}>{t('back')}</BackLink>
       <PageHeader
         eyebrow={t('eyebrow')}
         title={posting.title}
