@@ -388,10 +388,13 @@ Dış servislerin nasıl bağlanacağı ve projedeki servislerin sözleşmesi.
 - **Hata yolu:** randevu onaylı kalır; `calendar.retry` sınırlı dener; olmazsa mentora “linki elle
   ekle” bildirimi. Yurt dışı rızası olmayan kullanıcıda takvim çağrısı yapılmaz, mentor kendi
   linkini girer.
+- Yenileme jetonu reddedilir veya çözülemezse etkin sistem yöneticilerine kopuş başına bir uygulama
+  içi uyarı gider. Yeniden bağlanınca iki tarafın aktarım rızası geçerli olan, gelecekteki onaylı
+  çevrimiçi görüşmelerden daha önce başarısız olmuş bağlantısız kayıtlar tekrar denenir.
 - **Env:** `CALENDAR_PROVIDER` (`google` | `fake` | boş), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
   Etkinlik platform hesabının birincil takviminde (`primary`) açılır; kimlik `idempotencyKey`'den türer
-  (çift etkinlik olmaz). Bağlı değilse ya da yetki geri alınmışsa `CALENDAR_NOT_CONNECTED`: yeniden
-  denenmez, mentor linki elle ekler. Bağlama rehberi: `docs/engineering.md` "Yerel ortam".
+  (çift etkinlik olmaz). `CALENDAR_NOT_CONNECTED` durumunda yönetici yeniden bağlayana kadar mentor
+  linki elle ekleyebilir. Bağlama rehberi: `docs/engineering.md` "Yerel ortam".
 
 ### 4. E-posta
 

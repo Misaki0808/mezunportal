@@ -2,9 +2,18 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { CURRENT_CONSENT_VERSIONS } from '@/contracts/privacy';
 import { createTestPrisma } from '@/test/db';
-import { addMembership, createInstitution, createUser, type Institution } from '@/test/fixtures';
+import {
+  addGrant,
+  addMembership,
+  createInstitution,
+  createUser,
+  grantRequiredConsents,
+  type Institution,
+} from '@/test/fixtures';
 
+import { createFakeCalendar } from '../external/calendar/fake';
 import { createGoogleCalendar, googleEventId } from '../external/calendar/google';
+import { buildAuthorization, GOOGLE_CALENDAR_SCOPE } from '../external/calendar/google-oauth';
 import {
   cancelAppointment,
   requestAppointment,
@@ -20,6 +29,11 @@ import {
   syncCalendarEvents,
 } from './appointment-jobs';
 import { createRecordingNotifier } from './appointment-notifier';
+import {
+  completeGoogleAuthorization,
+  createGoogleTokenStore,
+  type GoogleSettings,
+} from './google-calendar-connection';
 
 // Gerçek Google çağrısı YOK: Google REST'i taklit eden sahte fetch ile gerçek adaptör, gerçek randevu servisi ve gerçek veritabanı
 // birlikte çalışır (kart 174: oluştur/sil, iptalde silme, hata yolunda randevu bozulmaz, bağlı değilken elle link, jeton loglanmaz).
@@ -42,7 +56,12 @@ const tokenOk = () => json(200, { access_token: ACCESS, expires_in: 3600 });
 const eventOk = () =>
   json(200, { conferenceData: { entryPoints: [{ entryPointType: 'video', uri: MEET }] } });
 
-function google(options: { connected?: boolean; replies: Reply[] }) {
+function google(options: {
+  connected?: boolean;
+  replies: Reply[];
+  store?: ReturnType<typeof createGoogleTokenStore>;
+  afterRejected?: () => Promise<void>;
+}) {
   const calls: { url: string; method: string; body: string }[] = [];
   const queue = [...options.replies];
   const fetchImpl = (async (url: string | URL, init: RequestInit = {}) => {
@@ -60,8 +79,14 @@ function google(options: { connected?: boolean; replies: Reply[] }) {
   const calendar = createGoogleCalendar({
     clientId: 'kimlik',
     clientSecret: 'sir',
-    loadRefreshToken: async () => (options.connected === false ? null : REFRESH),
-    onTokenRejected: rejected,
+    loadRefreshToken:
+      options.store?.loadRefreshToken ??
+      (async () => (options.connected === false ? null : REFRESH)),
+    onTokenRejected: async (token) => {
+      await rejected();
+      await options.store?.markRejected(token);
+      await options.afterRejected?.();
+    },
     fetchImpl,
     sleep: async () => undefined,
   });
@@ -89,7 +114,7 @@ async function person(role: 'STUDENT' | 'ALUMNI', transferConsent = true) {
     });
   return userId;
 }
-async function confirmed(g: ReturnType<typeof google>, menteeConsent = true) {
+async function confirmed(g: Pick<ReturnType<typeof google>, 'calendar'>, menteeConsent = true) {
   const deps: AppointmentDeps = {
     db,
     now: () => NOW,
@@ -117,6 +142,46 @@ async function confirmed(g: ReturnType<typeof google>, menteeConsent = true) {
   return { deps, mentor, mentee, id: view.id };
 }
 const row = (id: string) => db.appointment.findUniqueOrThrow({ where: { id } });
+
+const settings: GoogleSettings = {
+  mode: 'GOOGLE',
+  clientId: 'sentetik-istemci',
+  clientSecret: 'sentetik-istemci-sirri',
+  appUrl: 'https://mezunportal.example',
+  secret: 'sentetik-sunucu-sirri-otuz-iki-karakter',
+};
+async function systemAdmin() {
+  const admin = await createUser(db);
+  await addMembership(db, { userId: admin, departmentId: inst.deptA1, role: 'ACADEMIC' });
+  await addGrant(db, { userId: admin, scope: 'SYSTEM' });
+  await grantRequiredConsents(db, admin);
+  return admin;
+}
+async function connect(admin: string, refreshToken: string) {
+  const flow = buildAuthorization({
+    clientId: settings.clientId!,
+    appUrl: settings.appUrl,
+    secret: settings.secret,
+    userId: admin,
+    now: NOW.getTime(),
+  });
+  const replies = [
+    json(200, { access_token: ACCESS, refresh_token: refreshToken, scope: GOOGLE_CALENDAR_SCOPE }),
+    json(200, { summary: 'sentetik-takvim' }),
+  ];
+  return completeGoogleAuthorization(
+    {
+      db,
+      now: () => NOW,
+      settings: () => settings,
+      fetchImpl: async () => replies.shift()!,
+    },
+    admin,
+    { code: 'sentetik-kod', state: flow.nonce, cookieValue: flow.cookie.value, error: null },
+  );
+}
+const alertCount = (admin: string) =>
+  db.inAppNotification.count({ where: { userId: admin, kind: 'googleCalendarDisconnected' } });
 
 describe('gerçek Google adaptörü + randevu akışı (sahte Google)', () => {
   it('onaylanan online randevuya Meet bağlantısı eklenir; davetliler mentor ve öğrenci; tekrar süpürmede çift etkinlik yok', async () => {
@@ -216,6 +281,100 @@ describe('gerçek Google adaptörü + randevu akışı (sahte Google)', () => {
     expect(await syncCalendarEvents(deps, { ids: [id] })).toEqual({ created: 0, failed: 1 });
     expect(g.rejected).toHaveBeenCalledTimes(1);
     expect(await row(id)).toMatchObject({ status: 'CONFIRMED', meetUrl: null });
+  });
+
+  it('kopuş bir uyarı üretir; yeniden bağlanınca yalnız uygun randevu link ve bildirim alır', async () => {
+    const admin = await systemAdmin();
+    expect(await connect(admin, REFRESH)).toBe('connected');
+    const store = createGoogleTokenStore(db, settings.secret);
+    const disconnected = google({ replies: [json(400, { error: 'invalid_grant' })], store });
+    const fails = { calendar: createFakeCalendar({ fail: 'rejected' }) };
+    const eligible = await confirmed(disconnected);
+    const withoutConsent = await confirmed(fails, false);
+    const revoked = await confirmed(fails);
+    const manuallyLinked = await confirmed(fails);
+    const started = await confirmed(fails);
+    for (const { deps, id } of [eligible, withoutConsent, revoked, manuallyLinked, started])
+      expect(await syncCalendarEvents(deps, { ids: [id] })).toEqual({ created: 0, failed: 1 });
+    await store.markRejected(REFRESH);
+    expect(await alertCount(admin)).toBe(1);
+
+    // Eski eşit zamanlı satırda geri alma kazanır. Sadece “bir rıza var mı?” sorgusu bunu kaçırırdı.
+    const consent = await db.consent.findFirstOrThrow({
+      where: { userId: revoked.mentee, documentType: 'CROSS_BORDER_TRANSFER' },
+    });
+    await db.consent.create({
+      data: {
+        userId: revoked.mentee,
+        documentType: 'CROSS_BORDER_TRANSFER',
+        version: consent.version,
+        granted: false,
+        createdAt: consent.createdAt,
+      },
+    });
+    await db.appointment.update({
+      where: { id: started.id },
+      data: { startsAt: NOW, endsAt: new Date(NOW.getTime() + 1_800_000) },
+    });
+    const manualUrl = 'https://meet.example.com/elle';
+    await setMeetLink(manuallyLinked.deps, manuallyLinked.mentor, {
+      appointmentId: manuallyLinked.id,
+      url: manualUrl,
+    });
+
+    expect(await connect(admin, 'sentetik-yeniden-baglanan-jeton')).toBe('connected');
+    expect(await row(eligible.id)).toMatchObject({ calendarAttempts: 0, calendarFailedAt: null });
+    for (const { id } of [withoutConsent, revoked, manuallyLinked, started])
+      expect(await row(id)).toMatchObject({ calendarAttempts: 1, calendarFailedAt: NOW });
+    expect((await row(manuallyLinked.id)).meetUrl).toBe(manualUrl);
+
+    const reconnected = google({ replies: [tokenOk(), eventOk()], store });
+    const ids = [eligible.id, withoutConsent.id, revoked.id, manuallyLinked.id, started.id];
+    const deps = { ...eligible.deps, calendar: reconnected.calendar };
+    expect(await syncCalendarEvents(deps, { ids })).toEqual({ created: 1, failed: 0 });
+    expect(await syncCalendarEvents(deps, { ids })).toEqual({ created: 0, failed: 0 });
+    expect(await row(eligible.id)).toMatchObject({
+      meetUrl: MEET,
+      calendarEventId: googleEventId(`appointment:${eligible.id}`),
+      calendarFailedAt: null,
+    });
+    expect(
+      await db.inAppNotification.count({
+        where: { userId: eligible.mentee, kind: 'appointmentLinkAdded', refId: eligible.id },
+      }),
+    ).toBe(1);
+    expect(apiCalls(reconnected)).toHaveLength(1);
+  });
+
+  it('yeniden bağlanma devam eden eski denemenin elle bağlantı durumunu geri yazmasını engeller', async () => {
+    const admin = await systemAdmin();
+    expect(await connect(admin, REFRESH)).toBe('connected');
+    const store = createGoogleTokenStore(db, settings.secret);
+    const marked = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const disconnected = google({
+      replies: [json(400, { error: 'invalid_grant' })],
+      store,
+      afterRejected: async () => {
+        marked.resolve();
+        await resume.promise;
+      },
+    });
+    const { id, deps } = await confirmed(disconnected);
+    const sweep = syncCalendarEvents(deps, { ids: [id] });
+    try {
+      await marked.promise;
+      expect(await alertCount(admin)).toBe(1);
+      expect(await row(id)).toMatchObject({ calendarAttempts: 1, calendarFailedAt: null });
+      expect(await connect(admin, 'sentetik-ikinci-yenileme-jetonu')).toBe('connected');
+    } finally {
+      resume.resolve();
+    }
+    expect(await sweep).toEqual({ created: 0, failed: 0 });
+    expect(await row(id)).toMatchObject({ calendarAttempts: 0, calendarFailedAt: null });
+    expect(
+      await db.inAppNotification.count({ where: { kind: 'appointmentLinkNeeded', refId: id } }),
+    ).toBe(0);
   });
 
   it('kalıcı red (403) anında vazgeçer; yurt dışı aktarım rızası olmayanda Google hiç çağrılmaz', async () => {

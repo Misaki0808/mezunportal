@@ -70,6 +70,8 @@ describe('inboxHref', () => {
     ['referralUpdated', 'r-1', 1, '/hesap/referanslar'],
     ['cvReviewAnswered', 'cv-1', 1, '/hesap/cv-inceleme'],
     ['applicationWindowReminder', '2026-11', 1, '/basvuru-takvimi'],
+    ['googleCalendarDisconnected', 'kopus-1', 1, '/yonetim/google'],
+    ['googleCalendarDisconnected', 'kopus-1', 2, '/yonetim/google'],
     ['messageRequest', 'conv-1', 1, '/mesajlar/conv-1'],
     ['messageRequest', 'conv-1', 3, '/mesajlar'],
   ] as const)('%s (%s, ×%i) → %s', (kind, refId, count, expected) => {
